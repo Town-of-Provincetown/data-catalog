@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "consumer": "bathy",
+  "revision": "town-gis-library@2026-12-01;ccs-delivery@2025-11-19;working-rewrite@2026-04-13",
+  "reads": [
+    {"id": "survey.harbor-delivery", "edition": "2026-12-14.1"},
+    {"id": "terrain.bathymetry-survey", "edition": "2026-12-14.1"},
+    {"id": "terrain.bathymetry-edited", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "inventory/bathy/comparison.json (read-only full-band pixel and TIFF IFD comparison between source and 2026-04-13 working 50 cm GeoTIFFs)",
+    "Documented NAVD88 m (positive up) vertical reference verification against MacMillan pier bathymetry fixture",
+    "Steward needs-owner-input provenance flag for terrain.bathymetry-edited"
+  ],
+  "exclusions": [
+    "Bulk 89.7 MB / 120.7 MB bathymetry GeoTIFFs and 5.60 GiB CCS delivery archive remain in authorized Town GIS storage",
+    "Supplementary survey contract/admin correspondence and personal contact identifiers excluded from public catalog",
+    "terrain.bathymetry-edited remains candidate pending Harbormaster GIS steward sign-off on 2026-04-13 rewrite provenance and canonical project binding"
+  ]
+}

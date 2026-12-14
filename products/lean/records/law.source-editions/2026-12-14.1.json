@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "law.source-editions",
+  "edition": "2026-12-14.1",
+  "title": "Pinned municipal and state law source checksums (tools/lex-lean)",
+  "owner": "lean",
+  "steward": "Town Clerk and Civic Legal Survey Team",
+  "provider": "Town of Provincetown (tools/lex-lean archive)",
+  "source_key": "tools-lex-lean-sha256sums",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 (lex-lean/SHA256SUMS and lex-lean/regulations_source/SHA256SUMS, retrieved 2026-12-13).",
+  "vintage": "2026-12-13",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean", "lex"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Compiled both SHA256SUMS manifests from tools/lex-lean at origin/prod (bc2b439) into a flat tabular index with verified byte sizes, page counts, cover revisions, and unverified effective_date placeholders.",
+  "quality": "All 9 SHA-256 checksums verified against git blobs at bc2b439; sources/Bylaws.pdf is byte-identical to regulations_source/general-by-laws-2026-10-05.pdf. Cover revision dates do not establish legal effective dates.",
+  "rights": {
+    "access": "public",
+    "license": "Catalog index metadata only; underlying PDF/statute redistribution remains unconfirmed",
+    "evidence": "Verified SHA-256 index derived from tools/lex-lean manifests at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Pinned checksum index stored in catalog; source PDF bytes are not redistributed",
+    "fields": [
+      "file_key",
+      "source_group",
+      "filename",
+      "sha256",
+      "byte_size",
+      "page_count",
+      "cover_revision",
+      "effective_date",
+      "effective_date_status",
+      "retrieved_date",
+      "provider",
+      "source_url",
+      "duplicate_of_key",
+      "redistribution_status",
+      "notes"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/source-editions.json",
+    "format": "json",
+    "sha256": "7cd4647d149e3e92e797510316e7729172078431758732b0cf5912c196f6d5b9"
+  },
+  "update": {
+    "cadence": "on municipal code revision",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned edition checksums and flag upstream URL digest mismatch."
+  }
+}

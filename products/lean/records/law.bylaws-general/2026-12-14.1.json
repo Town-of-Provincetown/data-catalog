@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.bylaws-general",
+  "edition": "2026-12-14.1",
+  "title": "Town of Provincetown General By-Laws (cover revision 2026-10-05)",
+  "owner": "lean",
+  "steward": "Town Clerk",
+  "provider": "Town of Provincetown",
+  "source_key": "general-by-laws-2026-10-05",
+  "citation": "Town of Provincetown Complete General By-Laws, Last Updated October 5, 2026 (DocumentCenter/View/2424, 102 pages).",
+  "vintage": "2026-10-05",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean", "lex"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Original municipal PDF archived in tools/lex-lean/regulations_source/general-by-laws-2026-10-05.pdf (identical to sources/Bylaws.pdf) and cataloged by reference with verified SHA-256.",
+  "quality": "SHA-256 29f8de9892c7fd74345a72adaa50a92ab049eba421e759b819f2ffda418423f2 and 102-page count verified; Town may replace PDF at the same DocumentCenter URL. Legal effective dates require Town Clerk verification.",
+  "rights": {
+    "access": "reference-only",
+    "license": "Municipal public document; downstream PDF byte redistribution unconfirmed",
+    "evidence": "Pinned in tools/lex-lean/regulations_source/SHA256SUMS and tools/lex-lean/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Town of Provincetown",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute raw PDF bytes in data-catalog; verify SHA-256 on fetch",
+    "fields": ["sha256", "page_count", "cover_revision", "effective_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.provincetown-ma.gov/DocumentCenter/View/2424/Complete-General-By-Laws",
+    "recipe": "Fetch PDF from Town DocumentCenter URL and verify SHA-256 equals 29f8de9892c7fd74345a72adaa50a92ab049eba421e759b819f2ffda418423f2 (102 pages, cover revision 2026-10-05). If digest differs, archive both versions and verify effective dates separately."
+  },
+  "update": {
+    "cadence": "on Town Meeting amendment / PDF update",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 reference and flag DocumentCenter URL mismatch for clerk review."
+  }
+}

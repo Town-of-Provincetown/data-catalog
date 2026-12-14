@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.bylaws-zoning",
+  "edition": "2026-12-14.1",
+  "title": "Town of Provincetown Zoning By-Laws (cover revision 2026-06-30)",
+  "owner": "lean",
+  "steward": "Town Clerk and Planning Board",
+  "provider": "Town of Provincetown",
+  "source_key": "zoning-by-law-2026-06-30",
+  "citation": "Town of Provincetown Zoning By-Laws, cover revision June 30, 2026 (DocumentCenter/View/20827, 138 pages).",
+  "vintage": "2026-06-30",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean", "lex"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Original municipal PDF archived in tools/lex-lean/regulations_source/zoning-by-law-2026-06-30.pdf and cataloged by reference with verified SHA-256.",
+  "quality": "SHA-256 2951ba5cc166c937a8ba69e70d8a578f6e3257b1a1e165bd49a23bd7857e14a5 and 138-page count verified; includes 24 figure/map pages rendered separately by Lex. Cover revision date does not establish legal effective dates.",
+  "rights": {
+    "access": "reference-only",
+    "license": "Municipal public document; downstream PDF byte redistribution unconfirmed",
+    "evidence": "Pinned in tools/lex-lean/regulations_source/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Town of Provincetown",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute raw PDF bytes in data-catalog; verify SHA-256 on fetch",
+    "fields": ["sha256", "page_count", "cover_revision", "effective_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.provincetown-ma.gov/DocumentCenter/View/20827/2026-06-30---Zoning-Bylaw---Jun-30-2026",
+    "recipe": "Fetch PDF from Town DocumentCenter URL and verify SHA-256 equals 2951ba5cc166c937a8ba69e70d8a578f6e3257b1a1e165bd49a23bd7857e14a5 (138 pages, cover revision 2026-06-30). Verify effective dates separately."
+  },
+  "update": {
+    "cadence": "on Town Meeting amendment / PDF update",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 reference and flag upstream digest change for review."
+  }
+}

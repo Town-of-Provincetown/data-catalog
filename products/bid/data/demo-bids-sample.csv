@@ -1,0 +1,6 @@
+sample_id,ref_code,title,bid_status,requirement_code,requirement_category,mandatory,addendum_number,qa_status,synthetic
+sample-01,DEMO-2026-001,Example Harbor Fender Piling Work,open,REQ-01,Technical,true,Addendum 1,answered,true
+sample-02,DEMO-2026-001,Example Harbor Fender Piling Work,open,REQ-02,Compliance,true,Addendum 2,awaiting,true
+sample-03,DEMO-2026-002,Example Patrol Vessel Engine Service,open,REQ-01,Schedule,true,none,answered,true
+sample-04,DEMO-2026-003,Example Pier Shore Power Upgrade,closed,REQ-01,Technical,true,Addendum 1,answered,true
+sample-05,DEMO-2026-004,Example Waterfront Float Inspection,draft,REQ-01,Compliance,false,none,none,true

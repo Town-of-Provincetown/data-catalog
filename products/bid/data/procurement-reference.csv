@@ -1,0 +1,20 @@
+vocabulary_group,code,label,ui_tone,scope_note
+BidStatus,draft,Draft,pending,Solicitation in preparation; not yet open for vendor participation
+BidStatus,open,Open,open,Active solicitation accepting vendor interest and Q&A before cutoff
+BidStatus,closed,Closed,closed,Submission window closed; read-only archive state
+ParticipationStatus,invited,Invited,pending,Vendor invited by procurement manager; awaiting response
+ParticipationStatus,interested,Interested,open,Vendor confirmed participation; receives addenda and Q&A updates
+ParticipationStatus,withdrawn,Withdrawn,danger,Vendor withdrew participation from solicitation
+RequirementCategory,Technical,Technical,info,Engineering material or vessel technical specification
+RequirementCategory,Compliance,Compliance,info,Licensing prevailing wage bonding or statutory requirement
+RequirementCategory,Schedule,Schedule,info,Phasing operational window or delivery schedule constraint
+RequirementCategory,Pricing,Pricing,info,Pricing form requirement (sealed pricing uploads excluded in Phase 1)
+RecipientScope,interested,Interested Vendors,info,Targets vendors with interested participation status
+RecipientScope,interested_and_invited,Interested and Invited Vendors,info,Targets both interested and invited vendors
+PersonaRole,manager,Procurement Manager,info,Town manager persona able to create bids answer Q&A and send addenda
+PersonaRole,vendor,Vendor Team Member,info,External vendor persona able to indicate interest and ask Q&A
+EmailKind,auth_code,Sign-in Verification Code,pending,6-digit ephemeral challenge notice (excluded from public catalog)
+EmailKind,invite,Invitation to Bid,pending,Initial solicitation notice sent to invited vendor team
+EmailKind,interest_confirm,Participation Confirmation,open,Confirmation generated when vendor marks interest
+EmailKind,qa_response,Q&A Official Response,open,Notification dispatched when manager answers a vendor question
+EmailKind,announcement,Addendum / Announcement,info,Packaged addendum notice archived on the solicitation record

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "demo.bids",
+  "edition": "2026-12-14.1",
+  "title": "Bid Manager sanitized fictional solicitation, requirement, and addendum sample",
+  "owner": "bid",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town-of-Provincetown/tools (bid-manager mock demonstration fixture)",
+  "source_key": "bid-manager-demo-sample",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3, bid-manager/src/api/mockData.ts (sanitized structural sample).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:50:00Z",
+  "role": "derived",
+  "synthetic": true,
+  "consumers": ["bid"],
+  "parents": [
+    {"id": "procurement.reference", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Generated five flat illustrative solicitation rows conforming to procurement.reference codes with fictional ref_code values (DEMO-2026-001..004); stripped all user records, contact addresses, vendor identities, simulated inbox logs, and browser localStorage session state.",
+  "quality": "100% synthetic example rows for schema and UI regression testing only; represents no real Town procurement solicitation or vendor submission.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Sanitized fictional example rows containing zero personal contact strings, vendor names, or operational records.",
+    "attribution": "Town of Provincetown Harbor Tools (synthetic Bid Manager sample)",
+    "redistribution": "permitted",
+    "cache": "Static synthetic sample CSV; may be cached offline.",
+    "fields": [
+      "sample_id",
+      "ref_code",
+      "title",
+      "bid_status",
+      "requirement_code",
+      "requirement_category",
+      "mandatory",
+      "addendum_number",
+      "qa_status",
+      "synthetic"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "example",
+    "basis": "Illustrative synthetic solicitation lifecycle example aligned to 2026-12-14"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/demo-bids-sample.csv",
+    "format": "csv",
+    "sha256": "8f9b7baa87b71e2a4981ab3bc9ad87f155c0b9e74e3beddb4276957af12fe49e"
+  },
+  "update": {
+    "cadence": "static demonstration edition",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain pinned synthetic example edition."
+  }
+}

@@ -1,0 +1,5 @@
+loc_id,town_pid,town_address,massgis_site_addr,addr_num,full_str,city,zip,join_key_rule
+M_308026_866032,05-1-002-0,1 COMMERCIAL ST,1 COMMERCIAL ST,1,COMMERCIAL ST,Provincetown,,1:1 parcel LOC_ID join; multiple structures share address
+M_308090_866752,06-2-055-0,25 TREMONT ST,25-UA1 TREMONT ST,25,TREMONT ST,Provincetown,,1:N condo units (25-UA1..UB6); join via LOC_ID not street string
+M_308473_867426,07-4-004-0,77 BRADFORD ST,77 BRADFORD ST,77,BRADFORD ST,Provincetown,,1:1 single-family parcel LOC_ID join
+M_308681_867807,,,,,,,,PRIV_ROW polygon without Town parcels20 or Assess address

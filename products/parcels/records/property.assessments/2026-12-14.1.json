@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "property.assessments",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown FY26 non-PII assessor valuation and land-use attributes (MassGIS M242Assess)",
+  "owner": "parcels",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "MassGIS (Bureau of Geographic Information) & Town of Provincetown Assessor",
+  "source_key": "M242Assess_CY26_FY26;M242UC_LUT_CY26_FY26",
+  "citation": "MassGIS M242Assess_CY26_FY26.dbf (4,984 FY26 rows), M242UC_LUT_CY26_FY26.dbf (610 use codes), and M242_LUT_CY26_FY26.dbf (16 domain lookup rows), DBF update 2026-05-14.",
+  "vintage": "FY26 (CY26)",
+  "retrieved_at": "2026-11-30T15:26:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["parcels", "built"],
+  "parents": [
+    {"id": "property.parcels", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts strictly public non-PII valuation, zoning, lot size, and use-code columns from M242Assess_CY26_FY26 grouped by LOC_ID. Multi-account condominium parcels aggregate account count (n_accounts) and sum BLDG_VAL/LAND_VAL/TOTAL_VAL across accounts while stripping personal owner, mailing address, and sale deed columns.",
+  "quality": "4,984 assessor rows span 2,371 unique non-blank LOC_IDs (569 multi-account condo/parcel groups up to 84 accounts) plus 25 rows with blank LOC_ID; 13 non-blank Assess LOC_IDs lack a TaxPar polygon and 60 TaxPar polygons lack an Assess row. Downstream joins must aggregate/deduplicate by LOC_ID.",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS Public Open Data",
+    "evidence": "Public MassGIS L3 standardized assessor table with strict non-PII allowlist; owner/mailing/sale deed columns (OWNER1, OWN_ADDR, OWN_CITY, OWN_STATE, OWN_ZIP, OWN_CO, LS_DATE, LS_PRICE, LS_BOOK, LS_PAGE) stripped before public output.",
+    "attribution": "MassGIS (Bureau of Geographic Information) · Town of Provincetown Assessor",
+    "redistribution": "permitted",
+    "cache": "Cleared 4-row non-PII LOC_ID join sample committed at products/parcels/data/assessments_join_sample.csv.",
+    "fields": [
+      "loc_id",
+      "prop_id",
+      "fy",
+      "use_code",
+      "zoning",
+      "n_accounts",
+      "bldg_val",
+      "land_val",
+      "total_val",
+      "lot_size",
+      "lot_units",
+      "taxpar_matched",
+      "join_case"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (FY26 standardized assessor extract)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/assessments_join_sample.csv",
+    "format": "csv",
+    "sha256": "7d3ce22bac5ffcf595ee7ffa2292aec9a0cc143b192104b0038f9537a343af34"
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain existing FY26 non-PII sample and block unredacted DBF publication."
+  }
+}

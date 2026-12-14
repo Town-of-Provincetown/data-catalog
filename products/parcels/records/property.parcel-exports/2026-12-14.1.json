@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "property.parcel-exports",
+  "edition": "2026-12-14.1",
+  "title": "Harbormaster WGS84 working shapefile and Google Earth KMZ parcel export profiles",
+  "owner": "parcels",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Harbormaster staff (derived from MassGIS FY26 and Town 2025 parcels)",
+  "source_key": "Provincetown_Parcels_FY26_WGS84;TOWN_Parcels_2025_WGS84_KMZ",
+  "citation": "Staff working reprojection Provincetown_Parcels_FY26_WGS84.shp (2,418 features, EPSG:4326) and Google Earth KMZ exports (Provincetown_Parcels_FY26.kmz, Provincetown_Parcels_FY26_web.kmz, TOWN_Parcels_2025_WGS84.kmz).",
+  "vintage": "FY26 / 2025-05",
+  "retrieved_at": "2026-12-01T12:00:00Z",
+  "role": "export",
+  "synthetic": false,
+  "consumers": ["parcels"],
+  "parents": [
+    {"id": "property.parcels", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Reprojects MassGIS M242TaxPar (EPSG:26986) pre-joined with M242Assess to EPSG:4326 working shapefile and Google Earth KMZ exports (standard 1,193,259 bytes and web 774,787 bytes); separately exports Town parcels20 (EPSG:2249) to TOWN_Parcels_2025_WGS84.kmz (439,018 bytes, 2,383 placemarks with PID, ADDRESS, LOC_ID, MAPBASE, JWS_TYPE).",
+  "quality": "Working WGS84 shapefile and MassGIS FY26 KMZ exports retain pre-joined personal owner/mailing attributes (OWNER1, OWN_ADDR, OWN_CITY, OWN_STATE) in DBF/popup tables and remain candidate metadata pending redaction; TOWN_Parcels_2025_WGS84.kmz omits owner fields.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown Internal Working Export (derived from MassGIS Public Data)",
+    "evidence": "Staff working shapefile and Google Earth KMZ exports verified in Town GIS library; FY26 derivatives retain personal owner/mailing columns requiring allowlist redaction before public publication.",
+    "attribution": "Town of Provincetown Harbormaster GIS · MassGIS",
+    "redistribution": "prohibited",
+    "cache": "Export artifacts remain in controlled Town GIS storage; not redistributed in public Git catalog.",
+    "fields": ["MAP_PAR_ID", "LOC_ID", "POLY_TYPE", "MAP_NO", "SITE_ADDR", "USE_CODE", "USE_DESC", "ZONING", "TOTAL_VAL", "N_ACCTS", "PID", "ADDRESS", "MAPBASE", "JWS_TYPE"],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.248258, 42.018669, -70.146191, 42.083100],
+    "vertical": "none",
+    "resolution": "WGS84 reference reprojection and Google Earth KMZ vector exports",
+    "nodata": "empty string or null for unassessed water/ROW polygons",
+    "uncertainty": "Assessor reference export only; reprojected from EPSG:26986 / EPSG:2249"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (FY26 DBF 2026-11-30; Town KMZ 2025-05 export)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Working WGS84 shapefile and MassGIS FY26 KMZ exports include pre-joined owner/mailing popup attributes and await allowlist sanitization before public redistribution."
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain candidate status and block unredacted KMZ/DBF redistribution."
+  }
+}

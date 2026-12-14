@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "property.addresses",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown situs parcel address alignment (Town parcels20 vs MassGIS M242Assess)",
+  "owner": "parcels",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Town of Provincetown GIS & MassGIS",
+  "source_key": "parcels20_ADDRESS;M242Assess_SITE_ADDR",
+  "citation": "Reconciled situs address columns from Town parcels20.shp (ADDRESS, STRNUM, STRNAME) and MassGIS M242Assess_CY26_FY26.dbf (SITE_ADDR, ADDR_NUM, FULL_STR, CITY, ZIP).",
+  "vintage": "FY26 / 2025-05",
+  "retrieved_at": "2026-12-01T12:00:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["parcels"],
+  "parents": [
+    {"id": "property.parcels", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Aligns situs parcel street addresses (excluding personal owner mailing addresses) between Town parcels20.shp and MassGIS M242Assess_CY26_FY26 via LOC_ID, illustrating 1:1, 1:N condo unit numbering, and blank-address ROW/water cases.",
+  "quality": "In Town parcels20 (2,383 rows), 11 rows have blank ADDRESS/LOC_ID and 2,372 non-blank rows map to 2,367 unique ADDRESS strings (5 addresses repeat across distinct parcels). Condo parcels carry unit suffixes in M242Assess SITE_ADDR (e.g. 25-UA1 TREMONT ST) versus parcel-level ADDRESS in parcels20 (25 TREMONT ST). Joins must key on LOC_ID rather than street address string.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown Public GIS Record / MassGIS Public Open Data",
+    "evidence": "Derived strictly from public situs street address fields (ADDRESS, SITE_ADDR, ADDR_NUM, FULL_STR); personal owner mailing fields excluded.",
+    "attribution": "Town of Provincetown GIS · MassGIS",
+    "redistribution": "permitted",
+    "cache": "Cleared 4-row situs address alignment sample committed at products/parcels/data/addresses_sample.csv.",
+    "fields": [
+      "loc_id",
+      "town_pid",
+      "town_address",
+      "massgis_site_addr",
+      "addr_num",
+      "full_str",
+      "city",
+      "zip",
+      "join_key_rule"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (FY26 / 2025-05 situs address alignment)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/addresses_sample.csv",
+    "format": "csv",
+    "sha256": "3c61cdd379a7f0175ea39675ce6fa339f6b50ab2eee9c6e8daaaebc1a9c28949"
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain verified situs alignment rules and enforce LOC_ID join requirement."
+  }
+}

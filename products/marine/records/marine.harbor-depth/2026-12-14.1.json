@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "marine.harbor-depth",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Harbor 256x256 seabed elevation grid (70.3125 ft cell, NAVD88 ft) for draft and under-keel clearance",
+  "owner": "marine",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (derived from fused topobathy DEM and NOAA CUDEM)",
+  "source_key": "public/data/marine/harbor_bathy.bin;manifest.json",
+  "citation": "MacMillan pipeline/build_marine_layers.py (256x256 harbor_bathy.bin over X[-10000,8000] Z[-4000,14000]) and src/sim/marineOps.ts UKC/wave fetch calculations",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["marine", "pack"],
+  "parents": [
+    {"id": "terrain.topobathy", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Samples the 3.125 ft core fused DEM (USGS 3DEP + NOAA CUDEM + CCS 2025 pier crop) over a ~31 ft half-window mean for Z <= 9975 ft and horizon_cudem_50ft.tif (bilinear, converted via M_TO_FT = 3.280839895) south of Z = 9975 ft onto a 256x256 cell-centered grid (dx = dz = 70.3125 ft, X in [-10000, 8000], Z in [-4000, 14000]), encoded as little-endian Int16 at scale 0.02 ft (offset 0.0, nodata -32768) in ft NAVD88. At runtime, marineOps.ts computes waterDepthFt = waterLevelNAVD88 - seabedNavd88Ft and under-keel clearance ukcFt = waterDepthFt - draftFt - 0.5 * waveHsFt; MLLW display conversion uses local assumption elev_MLLW = elev_NAVD88 + NAVD88_IN_MLW (4.95) + 0.33 = elev_NAVD88 + 5.28 ft.",
+  "quality": "Verified 256x256 dimensions (131,072 bytes), 70.3125 ft spacing, 0.02 ft scale, 0 nodata cells, and seabed elevation range [-155.22, +96.40] ft NAVD88 against macmillan/public/data/marine/harbor_bathy.bin at prod ce8cd11. Wave fetch/shoaling (SMB shallow-water fetch, shelterFactor) and under-keel clearance are simplified planning models; cross-datum survey source terrain.bathymetry-survey is linked via inventory/marine/dependencies.json:reads rather than record.parents.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+    "evidence": "Derived strictly from public USGS 3DEP, NOAA CUDEM, and MacMillan Pier public CCS crop in pipeline/build_marine_layers.py.",
+    "attribution": "Town of Provincetown · NOAA NCEI CUDEM · USGS 3DEP · Center for Coastal Studies",
+    "redistribution": "permitted",
+    "cache": "Binary grid bundled in MacMillan public/data/marine/harbor_bathy.bin; documented via reproducible build recipe here.",
+    "fields": ["row", "col", "x_ft", "z_ft", "seabed_navd88_ft"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.23, 42.01, -70.15, 42.06],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "256x256 cell-centered grid at 70.3125 ft spacing (X[-10000,8000], Z[-4000,14000])",
+    "nodata": "-32768 (Int16; 0 occurrences in published harbor_bathy.bin)",
+    "uncertainty": "70.3125 ft spatial averaging over 3.125 ft core / 50 ft horizon DEM; non-navigational planning grid only"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (static seabed elevation surface coupled dynamically to water.* tide levels)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://github.com/Town-of-Provincetown/macmillan/blob/ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0/pipeline/build_marine_layers.py",
+    "recipe": "Run pipeline/build_marine_layers.py build_harbor_bathy() to sample core_fused_3ft_ftnavd88.tif and horizon_cudem_50ft.tif onto 256x256 cell centers (70.3125 ft spacing) and write little-endian Int16 at 0.02 ft scale in ft NAVD88."
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing harbor_bathy.bin and marine/manifest.json."
+  }
+}

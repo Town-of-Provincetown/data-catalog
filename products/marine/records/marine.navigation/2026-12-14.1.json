@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "marine.navigation",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Harbor USCG aids to navigation reference, fairway routes, and mooring field layout",
+  "owner": "marine",
+  "steward": "Town of Provincetown Harbormaster Office & MacMillan Stewards",
+  "provider": "USCG Light List Vol. 1 & Town of Provincetown",
+  "source_key": "public/data/marine/navigation.json",
+  "citation": "MacMillan pipeline/build_marine_layers.py (10 USCG Light List Vol. 1 Aids to Navigation LLNR 13125-13165, 5 fairway splines, and 4 illustrative mooring fields) at prod ce8cd11",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["marine", "pack"],
+  "parents": [
+    {"id": "marine.harbor-depth", "edition": "2026-12-14.1"},
+    {"id": "property.landmarks", "edition": "2026-12-14.1"},
+    {"id": "coast.structures", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Combines 3 lighthouse coordinates from property.landmarks (Long Point, Wood End, Race Point), 3 breakwater/beacon positions from coast.structures, and 4 USCG channel buoy coordinates (G1, R2, G3, R4; verified <= -14 ft NAVD88 in harbor_bathy.bin) into 10 Aids to Navigation (USCG LLNR 13125-13165). Separately defines 5 planning fairway splines and 104 procedurally placed illustrative mooring spots across 4 named mooring fields in MacMillan navigation.json (kept separate from operational harbor mooring permits).",
+  "quality": "Verified all 10 navAids (lighthouses, breakwater lights, buoys <= -14 ft NAVD88) against macmillan/public/data/marine/navigation.json at prod ce8cd11. IMPORTANT: only the 10 USCG navAids are exported in nav_aids.geojson as non-navigational reference features; the 104 mooring coordinates in MacMillan navigation.json are procedurally generated illustrative placements (not surveyed mooring blocks or permit holder records) and are strictly non-navigational.",
+  "rights": {
+    "access": "public",
+    "license": "Public Domain (USCG Light List Vol. 1 reference attributes) + Town of Provincetown",
+    "evidence": "USCG Light List numbers (13125-13165) and public lighthouse/breakwater landmarks; procedural mooring spots and operational permit details excluded from nav_aids.geojson.",
+    "attribution": "U.S. Coast Guard Light List Vol. 1 · Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Cleared WGS84 GeoJSON of the 10 reference Aids to Navigation committed in products/marine/data/nav_aids.geojson.",
+    "fields": [
+      "id",
+      "name",
+      "kind",
+      "characteristic",
+      "color",
+      "uscg_ll_nr",
+      "focal_navd88_ft",
+      "seabed_navd88_ft",
+      "floating",
+      "has_existing_landmark",
+      "source_basis"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.25, 42.02, -70.16, 42.07],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "Point coordinates for 10 Aids to Navigation",
+    "nodata": "null",
+    "uncertainty": "Reference display coordinates only; NOT for marine navigation (use official NOAA ENC / USCG Local Notice to Mariners)"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (USCG Light List reference characteristics + 2026 seabed sampling)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/nav_aids.geojson",
+    "format": "geojson",
+    "sha256": "082b59da57f2de1db4b64808403a2a467733fe9c2cdc502666841608c3a81480"
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing nav_aids.geojson and display non-navigational warning."
+  }
+}

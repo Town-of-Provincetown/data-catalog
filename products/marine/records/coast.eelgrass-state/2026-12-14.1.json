@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "coast.eelgrass-state",
+  "edition": "2026-12-14.1",
+  "title": "MassDEP statewide eelgrass habitat polygons (Eelgrass_Pub3 FeatureServer/0)",
+  "owner": "marine",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Massachusetts Department of Environmental Protection (MassDEP) & MassGIS",
+  "source_key": "Eelgrass_Pub3/FeatureServer/0",
+  "citation": "MassDEP Eelgrass Mapping ArcGIS REST FeatureServer/0 (services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Eelgrass_Pub3/FeatureServer/0) queried in MacMillan pipeline/build_marine_layers.py",
+  "vintage": "2022",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["marine", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Queries MassDEP Eelgrass_Pub3 FeatureServer/0 over harbor bounds X[-10000,8000] Z[-4000,14000] requesting outSR=2249, simplifies and filters polygons (>= 2,500 sq ft) into 4 Provincetown Harbor eelgrass beds totaling 592.85 acres in MacMillan public/data/marine/eelgrass.json. Kept distinct from local Center for Coastal Studies eelgrass survey lines (coast.eelgrass-survey in habitat #16).",
+  "quality": "Verified 4 polygons totaling 592.85 acres against macmillan/public/data/marine/eelgrass.json at prod ce8cd11. State-level MassDEP polygon mapping reflects regional aerial photointerpretation cycles and may differ from fine-scale local CCS underwater acoustic/video eelgrass survey lines (coast.eelgrass-survey).",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS / MassDEP Public Open Data",
+    "evidence": "Public MassGIS ArcGIS Online FeatureServer endpoint queried without credentials in pipeline/build_marine_layers.py.",
+    "attribution": "Massachusetts Department of Environmental Protection (MassDEP) · MassGIS",
+    "redistribution": "permitted",
+    "cache": "Upstream ArcGIS REST response cached locally in gitignored .cache/gis/marine/; simplified 4-bed JSON bundled in MacMillan public/data/marine/eelgrass.json.",
+    "fields": ["OBJECTID", "id", "areaSqFt", "acres", "centroidXZ", "rings"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:26986",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing",
+    "horizontal_units": "metre",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.25, 42.02, -70.12, 42.08],
+    "vertical": "none",
+    "resolution": "Statewide MassDEP benthic habitat polygons (harbor beds >= 2,500 sq ft)",
+    "nodata": "null",
+    "uncertainty": "MassDEP aerial photointerpretation scale; distinct from local CCS eelgrass survey"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (MassDEP statewide eelgrass mapping inventory)"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Eelgrass_Pub3/FeatureServer/0",
+    "request": "query?geometry=<harbor_envelope>&geometryType=esriGeometryEnvelope&inSR=2249&spatialRel=esriSpatialRelIntersects&outSR=2249&outFields=OBJECTID&f=geojson",
+    "response_mapping": "4 simplified harbor eelgrass polygons (total 592.85 acres) mapped to Town XZ in public/data/marine/eelgrass.json",
+    "max_age_seconds": 2592000
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing simplified eelgrass.json harbor beds."
+  }
+}

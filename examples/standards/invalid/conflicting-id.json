@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "example.parcels",
+  "edition": "2026-01",
+  "title": "Example parcel reference",
+  "owner": "wind",
+  "steward": "Example mapping team",
+  "provider": "Example publisher",
+  "source_key": "parcels-demo",
+  "citation": "Demonstration only. No Town data.",
+  "vintage": "2026-01",
+  "retrieved_at": "2026-01-15T00:05:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["parcels"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Original example definition",
+  "quality": "Illustrative metadata for validator tests only",
+  "rights": {
+    "access": "reference-only",
+    "license": "Example terms",
+    "evidence": "Fictional exercise. Metadata only.",
+    "attribution": "Example publisher",
+    "redistribution": "prohibited",
+    "cache": "No cache",
+    "fields": ["parcel_id"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.3, 42, -70.1, 42.1],
+    "vertical": "none",
+    "resolution": "vector",
+    "nodata": "null",
+    "uncertainty": "unknown"
+  },
+  "time": {"meaning": "example", "basis": "UTC"},
+  "distribution": {
+    "kind": "reference",
+    "url": "https://example.org/parcels",
+    "recipe": "Request the January 2026 example from the provider."
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-01-15T00:06:00Z",
+    "on_failure": "Keep previous edition and flag stale."
+  }
+}

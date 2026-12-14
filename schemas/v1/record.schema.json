@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog edition v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "edition",
+    "title",
+    "owner",
+    "steward",
+    "provider",
+    "source_key",
+    "citation",
+    "vintage",
+    "retrieved_at",
+    "role",
+    "synthetic",
+    "consumers",
+    "parents",
+    "supersedes",
+    "status",
+    "transformation",
+    "quality",
+    "rights",
+    "spatial",
+    "time",
+    "distribution",
+    "update"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"},
+    "edition": {"type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"},
+    "title": {"type": "string", "pattern": "\\S"},
+    "owner": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+    "steward": {"type": "string", "pattern": "\\S"},
+    "provider": {"type": "string", "pattern": "\\S"},
+    "source_key": {"type": "string", "pattern": "\\S"},
+    "citation": {"type": "string", "pattern": "\\S"},
+    "vintage": {"type": "string", "pattern": "\\S"},
+    "retrieved_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "role": {"enum": ["source", "working", "project", "field-package", "derived", "export", "service"]},
+    "synthetic": {"type": "boolean"},
+    "consumers": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "parents": {"type": "array", "items": {"$ref": "#/$defs/edition"}, "uniqueItems": true, "minItems": 0},
+    "supersedes": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/edition"}]},
+    "status": {"enum": ["candidate", "approved", "excluded"]},
+    "transformation": {"type": "string", "pattern": "\\S"},
+    "quality": {"type": "string", "pattern": "\\S"},
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "license",
+        "evidence",
+        "attribution",
+        "redistribution",
+        "cache",
+        "fields",
+        "review"
+      ],
+      "properties": {
+        "access": {"enum": ["public", "reference-only", "restricted", "unknown"]},
+        "license": {"type": "string", "pattern": "\\S"},
+        "evidence": {"type": "string", "pattern": "\\S"},
+        "attribution": {"type": "string", "pattern": "\\S"},
+        "redistribution": {"enum": ["permitted", "prohibited", "unknown"]},
+        "cache": {"type": "string", "pattern": "\\S"},
+        "fields": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "\\S"},
+          "uniqueItems": true,
+          "minItems": 0
+        },
+        "review": {"enum": ["approved", "pending"]}
+      }
+    },
+    "spatial": {
+      "oneOf": [
+        {"const": "non-spatial"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "native_crs",
+            "working_crs",
+            "axes",
+            "horizontal_units",
+            "geometry",
+            "bbox_wgs84",
+            "vertical",
+            "resolution",
+            "nodata",
+            "uncertainty"
+          ],
+          "properties": {
+            "native_crs": {"type": "string", "pattern": "\\S"},
+            "working_crs": {"type": "string", "pattern": "\\S"},
+            "axes": {"type": "string", "pattern": "\\S"},
+            "horizontal_units": {"type": "string", "pattern": "\\S"},
+            "geometry": {
+              "enum": [
+                "Point",
+                "MultiPoint",
+                "LineString",
+                "MultiLineString",
+                "Polygon",
+                "MultiPolygon",
+                "Raster",
+                "Mixed",
+                "unknown"
+              ]
+            },
+            "bbox_wgs84": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+            "vertical": {
+              "oneOf": [
+                {"enum": ["none", "unknown"]},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["datum", "epoch", "units", "positive"],
+                  "properties": {
+                    "datum": {"type": "string", "pattern": "\\S"},
+                    "epoch": {"type": "string", "pattern": "\\S"},
+                    "units": {"type": "string", "pattern": "\\S"},
+                    "positive": {"enum": ["up", "down"]}
+                  }
+                }
+              ]
+            },
+            "resolution": {"type": "string", "pattern": "\\S"},
+            "nodata": {"type": "string", "pattern": "\\S"},
+            "uncertainty": {"type": "string", "pattern": "\\S"}
+          }
+        }
+      ]
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["meaning", "basis"],
+      "properties": {
+        "meaning": {
+          "enum": [
+            "static",
+            "observation",
+            "astronomical",
+            "forecast",
+            "derived",
+            "scenario",
+            "simulation",
+            "example"
+          ]
+        },
+        "basis": {"type": "string", "pattern": "\\S"},
+        "observed_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "run_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "issued_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "valid_from": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "valid_to": {"type": "string", "format": "date-time", "pattern": "Z$"}
+      }
+    },
+    "distribution": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "reason"],
+          "properties": {"kind": {"const": "metadata"}, "reason": {"type": "string", "pattern": "\\S"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "url", "recipe"],
+          "properties": {
+            "kind": {"const": "reference"},
+            "url": {"type": "string", "pattern": "^https://[^\\s]+$"},
+            "recipe": {"type": "string", "pattern": "\\S"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "url", "request", "response_mapping", "max_age_seconds"],
+          "properties": {
+            "kind": {"const": "service"},
+            "url": {"type": "string", "pattern": "^https://[^\\s]+$"},
+            "request": {"type": "string", "pattern": "\\S"},
+            "response_mapping": {"type": "string", "pattern": "\\S"},
+            "max_age_seconds": {"type": "integer", "minimum": 1}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "format", "sha256"],
+          "properties": {
+            "kind": {"const": "file"},
+            "path": {"type": "string", "pattern": "\\S"},
+            "format": {"enum": ["json", "geojson", "csv"]},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "url", "format", "sha256"],
+          "properties": {
+            "kind": {"const": "download"},
+            "url": {"type": "string", "pattern": "^https://[^\\s]+$"},
+            "format": {"type": "string", "pattern": "\\S"},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        }
+      ]
+    },
+    "update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cadence", "checked_at", "on_failure"],
+      "properties": {
+        "cadence": {"type": "string", "pattern": "\\S"},
+        "checked_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "on_failure": {"type": "string", "pattern": "\\S"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"synthetic": {"const": true}}},
+      "then": {
+        "properties": {"time": {"properties": {"meaning": {"enum": ["simulation", "scenario", "example"]}}}}
+      }
+    },
+    {
+      "if": {"properties": {"time": {"properties": {"meaning": {"const": "simulation"}}}}},
+      "then": {"properties": {"synthetic": {"const": true}}}
+    },
+    {
+      "if": {"properties": {"role": {"enum": ["working", "derived", "export"]}}},
+      "then": {"properties": {"parents": {"minItems": 1}}}
+    },
+    {
+      "if": {"properties": {"distribution": {"properties": {"kind": {"enum": ["file", "download"]}}}}},
+      "then": {
+        "properties": {
+          "rights": {
+            "properties": {
+              "access": {"const": "public"},
+              "redistribution": {"const": "permitted"},
+              "review": {"const": "approved"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"distribution": {"properties": {"kind": {"enum": ["service", "reference"]}}}}
+      },
+      "then": {
+        "properties": {
+          "rights": {
+            "properties": {"access": {"enum": ["public", "reference-only"]}, "review": {"const": "approved"}}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"status": {"const": "approved"}}},
+      "then": {"properties": {"distribution": {"properties": {"kind": {"not": {"const": "metadata"}}}}}}
+    },
+    {
+      "if": {"properties": {"distribution": {"properties": {"kind": {"const": "service"}}}}},
+      "then": {"properties": {"role": {"const": "service"}}}
+    }
+  ],
+  "$defs": {
+    "edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "edition"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"},
+        "edition": {"type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"}
+      }
+    }
+  }
+}

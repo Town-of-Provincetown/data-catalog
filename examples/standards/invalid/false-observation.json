@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "example.timeline",
+  "edition": "2026-01",
+  "title": "Synthetic timeline",
+  "owner": "wind",
+  "steward": "Example mapping team",
+  "provider": "Example publisher",
+  "source_key": "simulation-demo",
+  "citation": "Demonstration only. No Town data.",
+  "vintage": "2026-01",
+  "retrieved_at": "2026-01-15T00:05:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["wind"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Original example definition",
+  "quality": "Illustrative metadata for validator tests only",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Invented fixture for tests",
+    "attribution": "Example publisher",
+    "redistribution": "permitted",
+    "cache": "No cache",
+    "fields": ["hour", "speed_kt"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC",
+    "valid_from": "2026-01-15T00:00:00Z",
+    "valid_to": "2026-01-15T01:00:00Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/timeline.csv",
+    "format": "csv",
+    "sha256": "fc0f6dbfb7b3df15099eb610975983f35c1bc6fc8b89456a448fa150cadb7dd4"
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-01-15T00:06:00Z",
+    "on_failure": "Keep previous edition and flag stale."
+  }
+}

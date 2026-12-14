@@ -1,0 +1,609 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "baseline_issue": "#38",
+  "immutable": true,
+  "release": {
+    "version": "v1.0.0",
+    "tag": "v1.0.0",
+    "commit": "65961c843694383d19be2aac4217e8196acc9cbb",
+    "baseline_production_commit": "1c81d5fc22753d4911ac836ec5376645bcff5dec",
+    "canonical_edition": "2026-12-14.1",
+    "catalog_schema_version": 1,
+    "release_url": "https://github.com/Town-of-Provincetown/data-catalog/releases/tag/v1.0.0",
+    "published_at": "2026-12-14T19:57:59Z",
+    "assets": {
+      "index.json": {
+        "url": "https://github.com/Town-of-Provincetown/data-catalog/releases/download/v1.0.0/index.json",
+        "repo_path": "releases/v1/index.json",
+        "bytes": 331118,
+        "sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633"
+      },
+      "coverage.json": {
+        "url": "https://github.com/Town-of-Provincetown/data-catalog/releases/download/v1.0.0/coverage.json",
+        "repo_path": "releases/v1/coverage.json",
+        "bytes": 771,
+        "sha256": "f1d44a433ac18717ee9bdf0f69efbe70e9045010f53c410984edce7671f553b2"
+      },
+      "summary.md": {
+        "url": "https://github.com/Town-of-Provincetown/data-catalog/releases/download/v1.0.0/summary.md",
+        "repo_path": "releases/v1/summary.md",
+        "bytes": 4746,
+        "sha256": "cf7581fa25e21c018343e2cea8e83868e5d84e0417f059b81a796cb867a2d325"
+      },
+      "manifest.json": {
+        "url": "https://github.com/Town-of-Provincetown/data-catalog/releases/download/v1.0.0/manifest.json",
+        "repo_path": "releases/v1/manifest.json",
+        "bytes": 27626,
+        "sha256": "36d75be42a997124585fce04d2806efa8b1980553dc05ef3f37eb1427a06a772"
+      },
+      "checksums.sha256": {
+        "url": "https://github.com/Town-of-Provincetown/data-catalog/releases/download/v1.0.0/checksums.sha256",
+        "repo_path": "releases/v1/checksums.sha256",
+        "bytes": 4702,
+        "sha256": "86a22a5c63ba3ecc6c06d8576fb7bb0190abc70ceee815047639f52d53616520"
+      }
+    }
+  },
+  "counts": {
+    "v1_total_records": 80,
+    "v1_unique_logical_ids": 79,
+    "v1_approved_records": 67,
+    "v1_candidate_records": 11,
+    "v1_excluded_records": 2,
+    "v1_total_manifests": 30,
+    "v1_total_manifest_reads": 137,
+    "v1_file_artifacts": 39,
+    "v1_service_endpoints": 9,
+    "v2_surveyed_consumers": 30,
+    "v2_active_consumers": 28,
+    "v2_deferred_consumers": 2,
+    "v2_qgis_total_rows": 55,
+    "v2_qgis_excluded_rows": 14,
+    "v2_qgis_in_scope_rows": 41
+  },
+  "owner_approved_exceptions": [
+    {
+      "id": "exc-mooring-deferred",
+      "key": "mooring",
+      "v1_issue": "#17",
+      "v2_issue": "#54",
+      "status": "deferred-not-planned",
+      "reason": "Owner-approved exception in #38/#71: exclude moorings from V2 migration and completion requirements; preserve historical evidence without creating replacement tickets or requiring owner input."
+    },
+    {
+      "id": "exc-access-ch91-deferred",
+      "key": "access",
+      "v1_issue": "#19",
+      "v2_issue": "#59",
+      "status": "deferred-not-planned",
+      "reason": "Owner-approved exception in #38/#71: exclude Chapter 91 waterfront access from V2 migration and completion requirements; preserve historical evidence without creating replacement tickets or requiring owner input."
+    },
+    {
+      "id": "exc-qgis-deferred-layers",
+      "key": "qgis",
+      "v1_issue": "#20",
+      "v2_issue": "#60",
+      "status": "partial-exclusion",
+      "scope_file": "inventory/qgis/scope.json",
+      "excluded_layer_indices": {
+        "retired_qfield": [
+          3,
+          6,
+          26
+        ],
+        "temporary_session": [
+          54
+        ],
+        "deferred_moorings": [
+          9,
+          16,
+          18,
+          27,
+          32,
+          48,
+          49,
+          50,
+          51,
+          53
+        ]
+      },
+      "in_scope_rows": 41,
+      "total_rows": 55,
+      "reason": "Owner-approved exception in #20/#38/#71: exclude 3 retired QField links [3, 6, 26], temporary session hand_points [54], and 10 deferred mooring rows [9, 16, 18, 27, 32, 48, 49, 50, 51, 53]. 41 of 55 rows remain in V2 scope."
+    },
+    {
+      "id": "exc-bathy-source-only-clearance",
+      "key": "bathy",
+      "v1_issue": "#14",
+      "v2_issue": "#47",
+      "status": "resolved-source-only",
+      "comparison_file": "inventory/bathy/comparison.json",
+      "verifier_script": "products/bathy/verify_source.py",
+      "authoritative_id": "terrain.bathymetry-survey",
+      "working_derivative_id": "terrain.bathymetry-edited",
+      "source_sha256": "8cd939c52e82bfda7247d161701b70eb65bf7253b1ba4e9998aed4c7aea1daf4",
+      "source_bytes": 89712367,
+      "reason": "Owner decision in #14 (PR #110): only the original 50 cm CCS GeoTIFF (terrain.bathymetry-survey) is authoritative and cleared for public redistribution; retain terrain.bathymetry-edited as a restricted display derivative and preserve existing project bindings."
+    }
+  ],
+  "remaining_v2_review_items": [
+    {
+      "id": "oi-pier-relay-security-clearance",
+      "issue": "#28 / #29",
+      "owner": "pier / relay",
+      "records": [
+        "infrastructure.asset-registry",
+        "operations.asset-status"
+      ]
+    },
+    {
+      "id": "oi-towns-staging-authorityfacts",
+      "issue": "#32",
+      "owner": "towns",
+      "records": [
+        "municipality.public-facts"
+      ]
+    },
+    {
+      "id": "oi-lean-mgl-id-naming",
+      "issue": "#9 / #36",
+      "owner": "lean",
+      "records": [
+        "law.state-mgl-c90b"
+      ]
+    }
+  ],
+  "fixture_references": {
+    "file_artifacts": [
+      {
+        "id": "coast.access-reference",
+        "edition": "2026-12-14.1",
+        "owner": "access",
+        "format": "geojson",
+        "path": "products/access/data/town_landings_sample.geojson",
+        "bytes": 8784,
+        "sha256": "47215aaebcf7f3fd67e1f3239f8ec518ee57ed6dbdb88b4887cd79b17b049cad",
+        "synthetic": false
+      },
+      {
+        "id": "coast.shoreline",
+        "edition": "2026-12-14.1",
+        "owner": "replay",
+        "format": "geojson",
+        "path": "products/replay/data/long_point_shoreline.geojson",
+        "bytes": 13820,
+        "sha256": "e9a71a520dd2ea37aa962d35fe89ce635e2ae9b253ed2e20449d033c33944242",
+        "synthetic": false
+      },
+      {
+        "id": "coast.structures",
+        "edition": "2026-12-14.1",
+        "owner": "terrain",
+        "format": "geojson",
+        "path": "products/terrain/data/coastal_structures.geojson",
+        "bytes": 11029,
+        "sha256": "037c162292ed21410332dea55a41882659cfb8c04dda6f68632bb93e5157143d",
+        "synthetic": false
+      },
+      {
+        "id": "demo.bids",
+        "edition": "2026-12-14.1",
+        "owner": "bid",
+        "format": "csv",
+        "path": "products/bid/data/demo-bids-sample.csv",
+        "bytes": 663,
+        "sha256": "8f9b7baa87b71e2a4981ab3bc9ad87f155c0b9e74e3beddb4276957af12fe49e",
+        "synthetic": true
+      },
+      {
+        "id": "demo.extra-water",
+        "edition": "2026-12-14.1",
+        "owner": "wind",
+        "format": "json",
+        "path": "products/wind/data/extra-water-sample.json",
+        "bytes": 3877,
+        "sha256": "a32eb6d5f35b42e7ea230d98b987ae573bf59965e73d82186591fe9074b74f8c",
+        "synthetic": true
+      },
+      {
+        "id": "demo.shellfish-cases",
+        "edition": "2026-12-14.1",
+        "owner": "lean",
+        "format": "json",
+        "path": "products/lean/data/shellfish-cases.json",
+        "bytes": 3699,
+        "sha256": "b082cb6f622867aec68e219e06f8575f5b5f3ce53908c764454bca177625f2a6",
+        "synthetic": true
+      },
+      {
+        "id": "demo.tide-surge",
+        "edition": "2026-12-14.1",
+        "owner": "wind",
+        "format": "csv",
+        "path": "products/wind/data/tide-surge-sample.csv",
+        "bytes": 5725,
+        "sha256": "67013533eb6efc7437e85059ae5270857b92f4c17e228408dc4c6d7ef2eee652",
+        "synthetic": true
+      },
+      {
+        "id": "demo.wind-field",
+        "edition": "2026-12-14.1",
+        "owner": "wind",
+        "format": "csv",
+        "path": "products/wind/data/wind-field-sample.csv",
+        "bytes": 4205,
+        "sha256": "6429e3b9551535fa2ee246054150ac959a9bcbed90570eacb7eac60d29fb0663",
+        "synthetic": true
+      },
+      {
+        "id": "demo.workshop",
+        "edition": "2026-12-14.1",
+        "owner": "design",
+        "format": "json",
+        "path": "products/design/data/workshop-examples.json",
+        "bytes": 7416,
+        "sha256": "7ed027de579fd71e281c6f2e7d20b1a4ead5b88a6bde27bf1fc361ae20544916",
+        "synthetic": true
+      },
+      {
+        "id": "flood.exposure",
+        "edition": "2026-12-14.1",
+        "owner": "flood",
+        "format": "csv",
+        "path": "products/flood/data/exposure_benchmarks.csv",
+        "bytes": 4078,
+        "sha256": "ceb12609c9c760971c6e93a2f8c1cebe3c2893a1408d087a6f30442b7439dcc8",
+        "synthetic": false
+      },
+      {
+        "id": "flood.reach",
+        "edition": "2026-12-14.1",
+        "owner": "flood",
+        "format": "json",
+        "path": "products/flood/data/flood_grid_specs.json",
+        "bytes": 3061,
+        "sha256": "dc0765a3b1d08ba82f593562f5b4ab7f13d5fb3b636790465198e33c35ad5677",
+        "synthetic": false
+      },
+      {
+        "id": "flood.scenarios",
+        "edition": "2026-12-14.1",
+        "owner": "flood",
+        "format": "json",
+        "path": "products/flood/data/flood_scenarios.json",
+        "bytes": 2010,
+        "sha256": "dcb9b0e28515be51b3017b3b0b7d13036fa09c3bfbea19be94593812c2ac1ce7",
+        "synthetic": true
+      },
+      {
+        "id": "harbor.asset-types",
+        "edition": "2026-12-14.1",
+        "owner": "inventory",
+        "format": "json",
+        "path": "products/inventory/data/asset-types-vocabulary.json",
+        "bytes": 5064,
+        "sha256": "6d2fd9af9c791294156499487fd95c33d68df75b2b4f6ea0af1f8c81c8884ce9",
+        "synthetic": true
+      },
+      {
+        "id": "harbor.field-design",
+        "edition": "2026-12-14.1",
+        "owner": "mooring",
+        "format": "geojson",
+        "path": "products/mooring/data/field_design_sample.geojson",
+        "bytes": 1971,
+        "sha256": "e00aa8bd41d999e5467e9cb1d36345a2b106e82f772de577b73f0c046e3cd945",
+        "synthetic": true
+      },
+      {
+        "id": "harbor.float-layout",
+        "edition": "2026-12-14.1",
+        "owner": "marina",
+        "format": "geojson",
+        "path": "products/marina/data/float_layout_sample.geojson",
+        "bytes": 15753,
+        "sha256": "17904960784c8156efd08d6d4d78167ab4e57b30d0952099b634b568fda3fc7e",
+        "synthetic": false
+      },
+      {
+        "id": "harbor.mooring-evidence",
+        "edition": "2026-12-14.1",
+        "owner": "mooring",
+        "format": "json",
+        "path": "products/mooring/data/mooring_evidence_sources.json",
+        "bytes": 2438,
+        "sha256": "9cb4e9b4f6b3a8fb2acadc572f7a3f45f575b16d10f39478a528308288aa7b72",
+        "synthetic": true
+      },
+      {
+        "id": "harbor.permit-reference",
+        "edition": "2026-12-14.1",
+        "owner": "permits",
+        "format": "json",
+        "path": "products/permits/data/permit-reference-vocabulary.json",
+        "bytes": 4559,
+        "sha256": "6cd7299784822aea24387daad9e02d0181c96863fc416ae0dcc5fe252b68fbe4",
+        "synthetic": false
+      },
+      {
+        "id": "harbor.places",
+        "edition": "2026-12-14.1",
+        "owner": "inventory",
+        "format": "geojson",
+        "path": "products/inventory/data/synthetic-places-hierarchy.geojson",
+        "bytes": 2557,
+        "sha256": "0083e65dc62362d58411fcad98c2f6fec30b754cd5b203ccbbf3492ff1513bd9",
+        "synthetic": true
+      },
+      {
+        "id": "harbor.reconstruction",
+        "edition": "2026-12-14.1",
+        "owner": "marina",
+        "format": "geojson",
+        "path": "products/marina/data/reconstructions_sample.geojson",
+        "bytes": 8304,
+        "sha256": "5e97b46954ad7e440513f08e581532f64a3c0780c321d8967785026d0c8e4214",
+        "synthetic": false
+      },
+      {
+        "id": "harbor.replay",
+        "edition": "2026-12-14.1",
+        "owner": "replay",
+        "format": "csv",
+        "path": "products/replay/data/harbor_replay_days.csv",
+        "bytes": 37068,
+        "sha256": "8722d80f9e9180fef7778ae2e658586285bb2cc0f4606519af3c60ec143aa429",
+        "synthetic": false
+      },
+      {
+        "id": "harbor.vessel-types",
+        "edition": "2026-12-14.1",
+        "owner": "permits",
+        "format": "json",
+        "path": "products/permits/data/vessel-types-vocabulary.json",
+        "bytes": 5098,
+        "sha256": "0cc9292722a1e50390b0cc601ba5a7d1e3ad65059f694aa0e0212c09eb4be6c3",
+        "synthetic": false
+      },
+      {
+        "id": "infrastructure.pier",
+        "edition": "2026-12-14.1",
+        "owner": "pier",
+        "format": "geojson",
+        "path": "products/pier/data/pier_reference.geojson",
+        "bytes": 53415,
+        "sha256": "60c9e7bc34a091afc76e08cf31d1572932c4ff6dc59fd98b2ca98cfd3c2fd89e",
+        "synthetic": false
+      },
+      {
+        "id": "law.reader-structure",
+        "edition": "2026-12-14.1",
+        "owner": "lex",
+        "format": "json",
+        "path": "products/lex/data/reader-structure.json",
+        "bytes": 7085,
+        "sha256": "91d68f26584e5112a2240f6c3b050e9f37ecfb79ab60e1bfa6002b191ef76137",
+        "synthetic": false
+      },
+      {
+        "id": "law.source-editions",
+        "edition": "2026-12-14.1",
+        "owner": "lean",
+        "format": "json",
+        "path": "products/lean/data/source-editions.json",
+        "bytes": 7024,
+        "sha256": "7cd4647d149e3e92e797510316e7729172078431758732b0cf5912c196f6d5b9",
+        "synthetic": false
+      },
+      {
+        "id": "marine.navigation",
+        "edition": "2026-12-14.1",
+        "owner": "marine",
+        "format": "geojson",
+        "path": "products/marine/data/nav_aids.geojson",
+        "bytes": 6023,
+        "sha256": "082b59da57f2de1db4b64808403a2a467733fe9c2cdc502666841608c3a81480",
+        "synthetic": false
+      },
+      {
+        "id": "municipality.public-facts",
+        "edition": "2026-12-14.1",
+        "owner": "towns",
+        "format": "json",
+        "path": "products/towns/data/public-facts-sample.json",
+        "bytes": 2030,
+        "sha256": "4f537026855f9dee205a2266561a0ce295b7e62743255f0276f7cdb6d1dd6e85",
+        "synthetic": true
+      },
+      {
+        "id": "procurement.reference",
+        "edition": "2026-12-14.1",
+        "owner": "bid",
+        "format": "csv",
+        "path": "products/bid/data/procurement-reference.csv",
+        "bytes": 2038,
+        "sha256": "5439395dbd2ce3adb74a76ff846071e58bfd1dc11c76dca9461f36236f83e206",
+        "synthetic": false
+      },
+      {
+        "id": "projects.harbor",
+        "edition": "2026-12-14.1",
+        "owner": "qgis",
+        "format": "csv",
+        "path": "products/qgis/data/qgis_layer_dependencies.csv",
+        "bytes": 13030,
+        "sha256": "06a338b4b65a06d0d91320ae39ca760b3d2d4745751f7e716b70aa4595959c44",
+        "synthetic": false
+      },
+      {
+        "id": "property.addresses",
+        "edition": "2026-12-14.1",
+        "owner": "parcels",
+        "format": "csv",
+        "path": "products/parcels/data/addresses_sample.csv",
+        "bytes": 591,
+        "sha256": "3c61cdd379a7f0175ea39675ce6fa339f6b50ab2eee9c6e8daaaebc1a9c28949",
+        "synthetic": false
+      },
+      {
+        "id": "property.assessments",
+        "edition": "2026-12-14.1",
+        "owner": "parcels",
+        "format": "csv",
+        "path": "products/parcels/data/assessments_join_sample.csv",
+        "bytes": 577,
+        "sha256": "7d3ce22bac5ffcf595ee7ffa2292aec9a0cc143b192104b0038f9537a343af34",
+        "synthetic": false
+      },
+      {
+        "id": "property.buildings",
+        "edition": "2026-12-14.1",
+        "owner": "built",
+        "format": "geojson",
+        "path": "products/built/data/buildings_sample.geojson",
+        "bytes": 9052,
+        "sha256": "53a46f5f87cbecb4c274237d9576d34cf73fdc42139105f5f6aa25404d165281",
+        "synthetic": false
+      },
+      {
+        "id": "property.landmarks",
+        "edition": "2026-12-14.1",
+        "owner": "built",
+        "format": "geojson",
+        "path": "products/built/data/landmarks.geojson",
+        "bytes": 6801,
+        "sha256": "d213aeb663f31dc6ca7c6944dd0f553f5ae2f64458bca2835229750ed30ff584",
+        "synthetic": false
+      },
+      {
+        "id": "property.parcels",
+        "edition": "2026-12-14.1",
+        "owner": "parcels",
+        "format": "geojson",
+        "path": "products/parcels/data/parcel_join_sample.geojson",
+        "bytes": 14612,
+        "sha256": "1e4c9d87032e417a0dc64eb8850718518469b8272f9a2ec0aa3a6bccbc98cc98",
+        "synthetic": false
+      },
+      {
+        "id": "survey.depth-tile",
+        "edition": "2026-12-14.1",
+        "owner": "surveys",
+        "format": "geojson",
+        "path": "products/surveys/data/synthetic-depth-probe.geojson",
+        "bytes": 1602,
+        "sha256": "a2368861ed4c5344ca0b52824984809223e155b92030bfb87c3d009cea9feede",
+        "synthetic": true
+      },
+      {
+        "id": "survey.layer-contract",
+        "edition": "2026-12-14.1",
+        "owner": "surveys",
+        "format": "json",
+        "path": "products/surveys/data/survey-layer-contract.json",
+        "bytes": 3514,
+        "sha256": "63cc219b5bb4a95dd3dcabbe2bced7a8ed700ddecfdea8bbe6b7fff412cb4ed8",
+        "synthetic": true
+      },
+      {
+        "id": "terrain.topobathy",
+        "edition": "2026-12-14.1",
+        "owner": "terrain",
+        "format": "csv",
+        "path": "products/terrain/data/lod_tiles.csv",
+        "bytes": 3696,
+        "sha256": "8124d4a908a948d65aa4d66e9c1e466ce167da170d3d724d87c4cd8edbfa14a6",
+        "synthetic": false
+      },
+      {
+        "id": "views.harbor",
+        "edition": "2026-12-14.1",
+        "owner": "embeds",
+        "format": "csv",
+        "path": "products/embeds/data/harbor-views.csv",
+        "bytes": 2854,
+        "sha256": "6e5e5bb774e593c6f9126624d16ae6df78e25b969034ee256c2b888732faa311",
+        "synthetic": false
+      },
+      {
+        "id": "views.meeting-pack",
+        "edition": "2026-12-14.1",
+        "owner": "pack",
+        "format": "csv",
+        "path": "products/pack/data/meeting_pack_assets.csv",
+        "bytes": 18131,
+        "sha256": "8584bdbc10b0286c4be1d4d0471780612eed0e9164c77e570745b156547cadbd",
+        "synthetic": false
+      },
+      {
+        "id": "water.station-pvhm3",
+        "edition": "2026-12-14.1",
+        "owner": "water",
+        "format": "json",
+        "path": "products/water/data/station-pvhm3.json",
+        "bytes": 972,
+        "sha256": "c97ef83574669a3895479dacd537199f0918ad90e51d61ec125afc7d74e5a863",
+        "synthetic": false
+      }
+    ],
+    "standards_reference": [
+      {
+        "path": "standards/reference/README.md",
+        "bytes": 9588,
+        "sha256": "bd56129fb90f9603b52548e49be6f2b2829628f2b021f4ff6700b43d8a25eae7"
+      },
+      {
+        "path": "standards/reference/control-points.json",
+        "bytes": 3472,
+        "sha256": "1944eb5757e0af493130e073812be06caeadfe300a934e20a9fc41449984dd01"
+      },
+      {
+        "path": "standards/reference/crs-and-datums.json",
+        "bytes": 6727,
+        "sha256": "2886d903baab246f640070f26a23b71b284cda4d465fc7703515842a9651de49"
+      },
+      {
+        "path": "standards/reference/time-and-units.json",
+        "bytes": 4216,
+        "sha256": "b1c90c1f9b0a8a06903fc10f1eba5a6e24d303caf7f54c7170d038e023c43080"
+      }
+    ]
+  },
+  "clean_environment_resolution": {
+    "commands": [
+      "tmp=$(mktemp -d /private/tmp/v1-resolve-XXXXXX)",
+      "gh release download v1.0.0 --repo Town-of-Provincetown/data-catalog --dir \"$tmp\"",
+      "(cd \"$tmp\" && shasum -a 256 index.json coverage.json summary.md manifest.json checksums.sha256)"
+    ],
+    "expected_sha256": {
+      "index.json": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+      "coverage.json": "f1d44a433ac18717ee9bdf0f69efbe70e9045010f53c410984edce7671f553b2",
+      "summary.md": "cf7581fa25e21c018343e2cea8e83868e5d84e0417f059b81a796cb867a2d325",
+      "manifest.json": "36d75be42a997124585fce04d2806efa8b1980553dc05ef3f37eb1427a06a772",
+      "checksums.sha256": "86a22a5c63ba3ecc6c06d8576fb7bb0190abc70ceee815047639f52d53616520"
+    }
+  },
+  "procedures": {
+    "static_pages": {
+      "pin": "Pin release_version 'v1.0.0', asset SHA-256 digests, and exact record ID@edition strings in consumer build config or manifest; validate with `python -B -m tests.consumer.harness version`.",
+      "update": "Publish a new immutable edition YYYY-MM-DD.N (or catalog release tag), verify parity with `tests.consumer.harness compare`, and bump the pinned tag/edition in a dedicated PR.",
+      "rollback": "Revert the consumer pin PR or re-point to prior immutable edition 2026-12-14.1 / tag v1.0.0 and redeploy static Pages bundle; verify with `tests.consumer.harness rollback`."
+    },
+    "services": {
+      "pin": "Pin `v1.0.0` service descriptors (URL, station/parameter contract, UTC basis, and `update.max_age_seconds`) from `releases/v1/index.json`; keep credentials outside public builds.",
+      "update": "Test against updated service descriptor and `tests.consumer.harness stale-feed` / `unavailable-input` before switching production config.",
+      "rollback": "Restore previous pinned service endpoint/adapter version and redeploy service; confirm `stale-feed` and `confidentiality` pass."
+    },
+    "desktop_projects": {
+      "pin": "Work only on an isolated copy of the `.qgz` project; bind layers via relative paths to verified source-tier mirrors checked with `products/bathy/verify_source.py` and `inventory/qgis/scope.json`.",
+      "update": "Update layer paths in a staged project copy, verify 41 in-scope rows without touching excluded QField/hand_points/mooring rows, and export verification evidence.",
+      "rollback": "Keep the original `.qgz` project untouched; discard or revert the staged copy to restore the prior binding."
+    },
+    "offline_builds": {
+      "pin": "Generate offline bundle from pinned `v1.0.0` `file` artifacts (verified against `releases/v1/checksums.sha256`), embed `pin_id` and SHA-256 manifest, and label `synthetic: true` fixtures visibly.",
+      "update": "Rebuild offline bundle in CI or release script from updated catalog tag, verify all embedded SHA-256 digests with `tests.consumer.harness offline`, and test without network.",
+      "rollback": "Re-publish or restore the prior signed offline HTML/Cache Storage bundle with its matching `v1.0.0` SHA-256 manifest."
+    }
+  }
+}

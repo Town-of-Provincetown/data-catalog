@@ -1,8 +1,10 @@
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from products.bathy.verify_source import matches
 from scripts.catalog.checks import PRIVATE, geospatial, integrity, publication
 from scripts.catalog.data import ROOT, Catalog, load
 
@@ -15,7 +17,7 @@ class BathyCatalogTests(unittest.TestCase):
         self.deps = load(ROOT / "inventory/bathy/dependencies.json")
         self.cmp = load(ROOT / "inventory/bathy/comparison.json")
 
-    def test_raster_comparison_and_needs_owner_input(self):
+    def test_raster_comparison_and_owner_decision(self):
         self.assertNotEqual(
             self.cmp["source_geotiff"]["sha256"],
             self.cmp["working_geotiff"]["sha256"],
@@ -27,8 +29,19 @@ class BathyCatalogTests(unittest.TestCase):
         self.assertTrue(self.cmp["pixel_delta_summary"]["bitwise_band1_equal"])
         self.assertEqual(self.cmp["pixel_delta_summary"]["nonzero_diff_pixels"], 0)
         self.assertEqual(self.cmp["pixel_delta_summary"]["mask_diff_pixels"], 0)
-        self.assertTrue(self.cmp["steward_decision"]["needs_owner_input"])
-        self.assertIn("needs-owner-input", self.edited["quality"].lower())
+        decision = self.cmp["steward_decision"]
+        self.assertFalse(decision["needs_owner_input"])
+        self.assertEqual(decision["authoritative"], self.survey["id"])
+        self.assertEqual(decision["public_redistribution"], [self.survey["id"]])
+        self.assertEqual(decision["project_bindings"]["gis-reg-26"], self.edited["id"])
+
+    def test_distinguish_same_named_copies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / self.cmp["source_geotiff"]["filename"]
+            source = {"bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}
+            for payload, expected in [(b"abc", True), (b"abd", False), (b"abcd", False)]:
+                path.write_bytes(payload)
+                self.assertEqual(matches(path, source), expected)
 
     def test_crs_and_vertical_datum_compatibility(self):
         self.assertEqual(self.survey["spatial"]["native_crs"], "EPSG:6348")
@@ -53,7 +66,23 @@ class BathyCatalogTests(unittest.TestCase):
             (root / "inventory/bathy").mkdir(parents=True)
             (root / "inventory/bathy/dependencies.json").write_text(json.dumps(self.deps), encoding="utf-8")
 
-            for rec in (self.delivery, self.survey, self.edited):
+            edition = self.cmp["steward_decision"]["edition"]
+            folder = ROOT / "inventory/bathy/editions" / edition
+            source = load(folder / "terrain.bathymetry-survey.json")
+            working = load(folder / "terrain.bathymetry-edited.json")
+            self.assertEqual(source["rights"]["redistribution"], "permitted")
+            self.assertEqual(source["rights"]["review"], "approved")
+            self.assertEqual(source["distribution"]["kind"], "reference")
+            self.assertEqual(working["rights"]["access"], "restricted")
+            self.assertEqual(working["distribution"]["kind"], "metadata")
+            self.assertEqual(working["parents"], [{"id": source["id"], "edition": edition}])
+            for current, old, key in [(source, self.survey, "source_geotiff"),
+                                      (working, self.edited, "working_geotiff")]:
+                self.assertEqual(current["supersedes"], {"id": old["id"], "edition": old["edition"]})
+                self.assertIn(self.cmp[key]["sha256"], current["quality"])
+                self.assertEqual(current["spatial"], old["spatial"])
+
+            for rec in (self.delivery, self.survey, self.edited, source, working):
                 dst = root / "products" / rec["owner"] / "records" / rec["id"] / f"{rec['edition']}.json"
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_text(json.dumps(rec), encoding="utf-8")

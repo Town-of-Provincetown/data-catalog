@@ -1,0 +1,349 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-01",
+        "tl_number": 1,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.1831952480869,
+            42.05391008061233
+          ],
+          [
+            -70.18272214197874,
+            42.05347173122724
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-02",
+        "tl_number": 2,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.18489255685188,
+            42.05250492526627
+          ],
+          [
+            -70.1842248500158,
+            42.05187985609041
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-08",
+        "tl_number": 8,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.1929043507115,
+            42.042852083340726
+          ],
+          [
+            -70.19266687396777,
+            42.042745107962155
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-07",
+        "tl_number": 7,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.1917800599833,
+            42.04470400324322
+          ],
+          [
+            -70.19143395667814,
+            42.044563989343956
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-06",
+        "tl_number": 6,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.19180681967497,
+            42.04577580341152
+          ],
+          [
+            -70.19150697350051,
+            42.04557752874249
+          ],
+          [
+            -70.19089331252339,
+            42.045243904384016
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-05",
+        "tl_number": 5,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.19065775819787,
+            42.04686249623757
+          ],
+          [
+            -70.19020619730117,
+            42.04662298830185
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-03",
+        "tl_number": 3,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.18758851443712,
+            42.05065589157707
+          ],
+          [
+            -70.186711602256,
+            42.05000618788113
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-04",
+        "tl_number": 4,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.18927898666196,
+            42.048463034934244
+          ],
+          [
+            -70.18872987630067,
+            42.04830922765675
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-10",
+        "tl_number": 10,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.18369839322851,
+            42.05356829932514
+          ],
+          [
+            -70.18327415020585,
+            42.05318909031262
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-11",
+        "tl_number": 11,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.18227514613145,
+            42.05448198593741
+          ],
+          [
+            -70.18174822071445,
+            42.054093431347354
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-00",
+        "tl_number": 0,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.17573813352581,
+            42.05802471655339
+          ],
+          [
+            -70.17555046543531,
+            42.05774555676591
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-00",
+        "tl_number": 0,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.17345345624838,
+            42.058752588612144
+          ],
+          [
+            -70.1733677534316,
+            42.05861225096243
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-00",
+        "tl_number": 0,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.1577524511413,
+            42.06244965161313
+          ],
+          [
+            -70.15758260093456,
+            42.062153850880534
+          ],
+          [
+            -70.15752250356485,
+            42.06192579714172
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "town-landing-00",
+        "tl_number": 0,
+        "source_id": 0,
+        "source_layer": "TownLandings",
+        "native_crs": "EPSG:6492",
+        "legal_notice": "Reference geometry only; no geometric intersection constitutes a legal determination."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.19362065360475,
+            42.04196084095752
+          ],
+          [
+            -70.19300863927494,
+            42.04165866721813
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "consumer": "access",
+  "revision": "staff-gis-register@2026-12-14;ch91-working-group@2026-12-01",
+  "reads": [
+    {"id": "property.parcels", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "coast.access-reference (Chapter 91 Working Group inventory, cleared TownLandings 14-segment GeoJSON, and duplicate parcels25 linkage)"
+  ],
+  "exclusions": [
+    "Chapter_91.shp (2,379 polygons): missing .prj sidecar with mixed zeroed/ftUS coordinates plus licensee and note columns; excluded pending CRS verification and allowlist review",
+    "Working-group spreadsheets (Chapter91Rex.xlsx 222 rows, Chapter91Status_History.xlsx 353 rows, Public_Access_CH91_Tableformapping_Updated.xlsx 193 rows): contain Licensee Name, Current Owner, Mail Address, and unapproved committee comments; strictly restricted",
+    "1127_geocoded_final.gpkg (82 points, EPSG:4326): Shared Shoreline plaque/amenity dataset co-located with License # and Issued To columns; excluded pending licensee redaction",
+    "No geometric intersection, parcel overlay, or shoreline line comparison constitutes a legal determination of Chapter 91 jurisdiction, public access rights, or license compliance"
+  ]
+}

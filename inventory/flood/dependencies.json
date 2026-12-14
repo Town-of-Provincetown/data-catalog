@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "consumer": "flood",
+  "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "terrain.topobathy", "edition": "2026-12-14.1"},
+    {"id": "coast.structures", "edition": "2026-12-14.1"},
+    {"id": "property.buildings", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.roads", "edition": "2026-12-14.1"},
+    {"id": "flood.reach", "edition": "2026-12-14.1"},
+    {"id": "flood.scenarios", "edition": "2026-12-14.1"},
+    {"id": "flood.exposure", "edition": "2026-12-14.1"},
+    {"id": "flood.reference", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "public/data/flood/dem_{town,core}.bin and reach_baseline_{town,core}.bin (512x384 Int16, 0.02 ft scale)",
+    "public/data/flood/compound_pits_{town,core}.bin (512x384 Uint8, 0.1 ft scale)",
+    "public/data/flood/scenarios/{ryder_dune,west_end_barriers,long_point_dike,east_end_corridor,all}_{town,core}.bin",
+    "public/data/flood/mcfrm_{2030,2050,2070}_{town,core}.bin (512x384 Uint8, 0.1 ft scale, 255=open water)",
+    "public/data/flood/fema_zones.json (72 simplified zones: AE=50, VE=14, AO=8)",
+    "public/data/flood/asset_exposure.json (3,282 buildings, 785 roads, parcel-deduplicated summary)",
+    "public/data/flood/manifest.json"
+  ],
+  "exclusions": [
+    ".cache/gis/mcfrm/ and .cache/gis/fema/ raw downloads (local-only, gitignored)",
+    "Observed historical flood depths, surveyed lowest-floor elevations, and actual insurance/property loss records (not present; modeled exposure kept strictly distinct)"
+  ]
+}

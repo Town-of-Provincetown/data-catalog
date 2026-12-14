@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "flood.scenarios",
+  "edition": "2026-12-14.1",
+  "title": "Hypothetical coastal resilience barrier interventions and 6-hour synthetic storm exercise",
+  "owner": "flood",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown",
+  "source_key": "public/data/flood/scenarios/*.bin;src/sim/stormExercise.ts",
+  "citation": "MacMillan pipeline/build_flood_layers.py intervention scenarios (ryder_dune, west_end_barriers, long_point_dike, east_end_corridor, all) and src/sim/stormExercise.ts 6-hour classroom exercise",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": true,
+  "consumers": ["flood", "wind", "pack"],
+  "parents": [
+    {"id": "flood.reach", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Raises barrier corridor cells in the 512x384 town/core DEMs to conceptual crest elevations (+13.5 or +14.0 ft NAVD88, 45-50 ft widths) for 4 individual interventions and combined 'all', recomputing Priority-Flood connected reach grids. Separately defines stormExercise.ts: a 61-sample symmetric surge curve from +4.00 to +13.50 ft NAVD88 over 6 hours (6-min steps) explicitly labeled non-observational.",
+  "quality": "Verified intervention grid differences against baseline reach (2,052 town cells with reach_all - reach_baseline > 0.5 ft, max delta +19.16 ft) at prod ce8cd11. All scenarios and the 6-hour storm exercise are strictly hypothetical planning exercises—never observed storms or engineered construction designs.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0 (Town of Provincetown planning simulation metadata)",
+    "evidence": "Hypothetical barrier alignments and synthetic classroom surge curve authored in MacMillan pipeline/build_flood_layers.py and src/sim/stormExercise.ts.",
+    "attribution": "Town of Provincetown MacMillan Digital Twin",
+    "redistribution": "permitted",
+    "cache": "Flat scenario specification catalog committed in products/flood/data/flood_scenarios.json.",
+    "fields": [
+      "id",
+      "name",
+      "crest_navd88_ft",
+      "width_ft",
+      "town_bin",
+      "core_bin",
+      "datum",
+      "kind",
+      "synthetic"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.26, 42.02, -70.13, 42.10],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "town 512x384 at 62.5 ft; core 512x384 at 31.25 ft",
+    "nodata": "-32768 (Int16)",
+    "uncertainty": "Conceptual barrier geometries and crests; not stamped engineering plans"
+  },
+  "time": {
+    "meaning": "scenario",
+    "basis": "UTC (synthetic planning scenarios and 6-hour classroom surge exercise)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/flood_scenarios.json",
+    "format": "json",
+    "sha256": "dcb9b0e28515be51b3017b3b0b7d13036fa09c3bfbea19be94593812c2ac1ce7"
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing scenario metadata and binary reach outputs."
+  }
+}

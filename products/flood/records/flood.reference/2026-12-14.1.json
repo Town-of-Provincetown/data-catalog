@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "flood.reference",
+  "edition": "2026-12-14.1",
+  "title": "FEMA NFHL regulatory flood zones and MA CZM MC-FRM (2030/2050/2070) depth reference layers",
+  "owner": "flood",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "FEMA National Flood Hazard Layer & Massachusetts Office of Coastal Zone Management (CZM)",
+  "source_key": "NFHL_MapServer_28;mcfrm_2030_2050_2070_d1",
+  "citation": "FEMA NFHL Layer 28 (zones VE, AE, AO, AH) and MA CZM Massachusetts Coast Flood Risk Model (MC-FRM 2030, 2050, 2070 1% AEP depth ImageServers) processed in MacMillan pipeline/build_flood_layers.py",
+  "vintage": "2026",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["flood", "wind", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Queries FEMA NFHL MapServer/28 in EPSG:2249 (keeping VE/AE/AO/AH zones, converting NGVD29 BFE via -0.85 ft if encountered, simplifying at 8.0 ft to 72 polygons in fema_zones.json: AE=50, VE=14, AO=8) and downloads MA CZM MC-FRM 2030, 2050, 2070 1% AEP depth grids (native 2m EPSG:26986, ft) warped onto the 512x384 town/core grids as Uint8 (scale 0.1 ft, 0=dry, 255=open water sentinel).",
+  "quality": "Verified 72 FEMA polygons and MC-FRM Uint8 encoding conventions against macmillan/public/data/flood/manifest.json at prod ce8cd11. MC-FRM open-water sentinel (255) over wharf pilings is resolved in build_asset_exposure using open sea level WSE (2030: +6.5, 2050: +7.5, 2070: +9.0 ft NAVD88). FEMA zones here are simplified display geometries—official FIRM determinations require FEMA MSC maps.",
+  "rights": {
+    "access": "public",
+    "license": "Public Domain (FEMA U.S. Federal Data) & MassGIS/MA CZM Public Open Data",
+    "evidence": "Public FEMA NFHL ArcGIS MapServer/28 and MassGIS EEA ImageServer endpoints queried without credentials.",
+    "attribution": "FEMA NFHL · Massachusetts Office of Coastal Zone Management (CZM) · MassGIS",
+    "redistribution": "permitted",
+    "cache": "Raw downloads cached locally in gitignored .cache/gis/{fema,mcfrm}/; runtime derivatives bundled in MacMillan public/data/flood/.",
+    "fields": ["zone", "bfe", "depth", "subty", "rings", "mcfrm_year", "depth_ft"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.26, 42.02, -70.13, 42.10],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "FEMA polygons simplified at 8.0 ft; MC-FRM 2m native resampled to 62.5/31.25 ft Uint8 (0.1 ft)",
+    "nodata": "0 (dry) / 255 (open-water sentinel in MC-FRM Uint8)",
+    "uncertainty": "FEMA simplified geometries are visual reference only; MC-FRM reflects 1% annual exceedance probability modeling"
+  },
+  "time": {
+    "meaning": "scenario",
+    "basis": "UTC (FEMA regulatory horizon & MA CZM 2030/2050/2070 climate projections)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28",
+    "recipe": "Query FEMA NFHL MapServer/28 (EPSG:2249) and MA CZM mcfrm_{2030,2050,2070}_d1 ImageServers (EPSG:26986), warping MC-FRM to 512x384 town/core Uint8 grids (0.1 ft scale, 255 open water)."
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing fema_zones.json and mcfrm_*.bin runtime layers."
+  }
+}

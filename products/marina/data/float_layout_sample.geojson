@@ -1,0 +1,559 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "ref-point-1",
+        "source_layer": "Reference points",
+        "label": "Bulkhead corner (chainage 0)",
+        "space": "",
+        "kind": "reference_point",
+        "layout": "bulkhead-datum",
+        "chainage_ft": 0.0,
+        "ch_from": 0.0,
+        "ch_to": 0.0,
+        "width_ft": 0.0,
+        "depth_ft": 0.0,
+        "note": "Parking-lot bulkhead meets west pier edge; start of all chainage."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.18433648292645,
+          42.050952746842306
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "ref-point-2",
+        "source_layer": "Reference points",
+        "label": "16 MacMillan float edge, 2003 (620.75 ft)",
+        "space": "",
+        "kind": "reference_point",
+        "layout": "bulkhead-datum",
+        "chainage_ft": 620.75,
+        "ch_from": 620.75,
+        "ch_to": 620.75,
+        "width_ft": 0.0,
+        "depth_ft": 0.0,
+        "note": "Edge of former Whydah float facing 10W, per 2003 measurements."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.18259884566992,
+          42.049848200607336
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "west-pier-edge-1",
+        "source_layer": "West pier edge (fitted to MassGIS 2025)",
+        "label": "West pier edge (fitted to MassGIS 2025)",
+        "space": "",
+        "kind": "pier_edge",
+        "layout": "MassGIS 2025 7.5 cm ortho",
+        "chainage_ft": 0.0,
+        "ch_from": 0.0,
+        "ch_to": 630.0,
+        "width_ft": 0.0,
+        "depth_ft": 130.0,
+        "note": "West deck edge fitted to MassGIS 2025 7.5 cm aerial; two straight segments, bend about 124 ft from the bulkhead corner."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.18433648292645,
+            42.050952746842306
+          ],
+          [
+            -70.18396232726278,
+            42.05075766778129
+          ],
+          [
+            -70.18250905633168,
+            42.049845663338104
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-10w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "10W 44 ft",
+        "space": "10W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 541.75,
+        "ch_from": 541.75,
+        "ch_to": 585.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18278577426445,
+              42.05001932193804
+            ],
+            [
+              -70.18266184950714,
+              42.049941551248786
+            ],
+            [
+              -70.1829701428475,
+              42.049668658975556
+            ],
+            [
+              -70.18309406745,
+              42.04974642933375
+            ],
+            [
+              -70.18278577426445,
+              42.05001932193804
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-9w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "9W 44 ft",
+        "space": "9W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 487.75,
+        "ch_from": 487.75,
+        "ch_to": 531.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.1829378641537,
+              42.050114767599396
+            ],
+            [
+              -70.1828139390243,
+              42.05003699707586
+            ],
+            [
+              -70.18312223217467,
+              42.04976410439634
+            ],
+            [
+              -70.18324615714927,
+              42.049841874588786
+            ],
+            [
+              -70.1829378641537,
+              42.050114767599396
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-8w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "8W 44 ft",
+        "space": "8W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 433.75,
+        "ch_from": 433.75,
+        "ch_to": 477.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18308995449962,
+              42.05021021305735
+            ],
+            [
+              -70.18296602899814,
+              42.05013244269955
+            ],
+            [
+              -70.1832743219585,
+              42.04985954961368
+            ],
+            [
+              -70.18339824730519,
+              42.049937319640435
+            ],
+            [
+              -70.18308995449962,
+              42.05021021305735
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-7w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "7W 44 ft",
+        "space": "7W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 379.75,
+        "ch_from": 379.75,
+        "ch_to": 423.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18324204530218,
+              42.05030565831191
+            ],
+            [
+              -70.18311811942861,
+              42.05022788811984
+            ],
+            [
+              -70.183426412199,
+              42.04995499462769
+            ],
+            [
+              -70.18355033791775,
+              42.050032764488705
+            ],
+            [
+              -70.18324204530218,
+              42.05030565831191
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-6w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "6W 44 ft",
+        "space": "6W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 325.75,
+        "ch_from": 325.75,
+        "ch_to": 369.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18339413656142,
+              42.050401103363114
+            ],
+            [
+              -70.18327021031573,
+              42.05032333333675
+            ],
+            [
+              -70.18357850289613,
+              42.05005043943828
+            ],
+            [
+              -70.18370242898699,
+              42.05012820913358
+            ],
+            [
+              -70.18339413656142,
+              42.050401103363114
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-5w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "5W 44 ft",
+        "space": "5W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 271.75,
+        "ch_from": 271.75,
+        "ch_to": 315.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18354622827731,
+              42.05049654821089
+            ],
+            [
+              -70.18342230165953,
+              42.050418778350256
+            ],
+            [
+              -70.18373059404992,
+              42.05014588404551
+            ],
+            [
+              -70.18385452051285,
+              42.05022365357507
+            ],
+            [
+              -70.18354622827731,
+              42.05049654821089
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-4w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "4W 44 ft",
+        "space": "4W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 217.75,
+        "ch_from": 217.75,
+        "ch_to": 261.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18369832044986,
+              42.0505919928553
+            ],
+            [
+              -70.18357439345999,
+              42.050514223160405
+            ],
+            [
+              -70.18388268566036,
+              42.0502413284493
+            ],
+            [
+              -70.18400661249542,
+              42.050319097813144
+            ],
+            [
+              -70.18369832044986,
+              42.0505919928553
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-3w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "3W 44 ft",
+        "space": "3W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 163.75,
+        "ch_from": 163.75,
+        "ch_to": 207.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18385041307909,
+              42.0506874372963
+            ],
+            [
+              -70.18372648571712,
+              42.050609667767134
+            ],
+            [
+              -70.18403477772748,
+              42.05033677264974
+            ],
+            [
+              -70.1841587049346,
+              42.05041454184784
+            ],
+            [
+              -70.18385041307909,
+              42.0506874372963
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-2w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "2W 44 ft",
+        "space": "2W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 109.75,
+        "ch_from": 109.75,
+        "ch_to": 153.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18400536581365,
+              42.05078010754928
+            ],
+            [
+              -70.18396232726278,
+              42.05075766778129
+            ],
+            [
+              -70.1838785784309,
+              42.050705112170476
+            ],
+            [
+              -70.18418687025125,
+              42.050432216646776
+            ],
+            [
+              -70.18425424283203,
+              42.050474495415166
+            ],
+            [
+              -70.18427973961083,
+              42.05048778908692
+            ],
+            [
+              -70.18400536581365,
+              42.05078010754928
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "vessel-54ft-1w",
+        "source_layer": "Vessel areas - 54 ft grid",
+        "label": "1W 44 ft",
+        "space": "1W",
+        "kind": "vessel area",
+        "layout": "54 ft grid (1988 vote; 2003 template), starting 35 ft from 16 MacMillan float edge",
+        "chainage_ft": 55.75,
+        "ch_from": 55.75,
+        "ch_to": 99.75,
+        "width_ft": 44.0,
+        "depth_ft": 130.0,
+        "note": "Chainage = ft along the west pier edge from the parking-lot bulkhead corner (2003 measurements). Depth 130 ft from the pier edge. Positioned on MassGIS 2025 aerial."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.18416828425946,
+              42.05086505092076
+            ],
+            [
+              -70.18403553586334,
+              42.05079583782084
+            ],
+            [
+              -70.18430990958971,
+              42.05050351928676
+            ],
+            [
+              -70.18444265767415,
+              42.05057273207112
+            ],
+            [
+              -70.18416828425946,
+              42.05086505092076
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "ref-n42-02891-w070-11132",
+        "source_layer": "Location_N42_02_891_W070_11_132",
+        "label": "42\u00b002.891\u2032 N, 70\u00b011.132\u2032 W",
+        "space": "",
+        "kind": "review_reference_point",
+        "layout": "WGS84 DDM",
+        "chainage_ft": 0.0,
+        "ch_from": 0.0,
+        "ch_to": 0.0,
+        "width_ft": 0.0,
+        "depth_ft": 0.0,
+        "note": "Location reviewed against the 2025 CCS eelgrass survey"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.18553333333334,
+          42.048183333333334
+        ]
+      }
+    }
+  ]
+}

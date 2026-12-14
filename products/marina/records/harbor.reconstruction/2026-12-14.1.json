@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "harbor.reconstruction",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Marina 2008 and Flyers mooring field historical reconstructions",
+  "owner": "marina",
+  "steward": "Town of Provincetown Harbormaster & Pier Steward",
+  "provider": "Town of Provincetown Harbormaster Staff (reconstructed from 2004/2008 engineering plans)",
+  "source_key": "marina-2008-flyers-reconstructions",
+  "citation": "Reconciled staff GIS register rows gis-reg-19 and gis-reg-25 (2026-09-09 reconstructions; 2026-12-01 QGS project).",
+  "vintage": "2004 to 2008 source plans; 2026-09-09 reconstruction",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["marina", "qgis", "pier"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts vector outlines from 2008 Coastal Engineering Fisherman's Wharf Sounding Plan sheets C3.1.2/C3.1.3 registered to EPSG:2249 (plus a 300 ft radius arc restored in 40 segments on Field A), and transforms four NAD27 State Plane corners (EPSG:26786) for Flyers Field B (2004 proposed plan) to WGS84 EPSG:4326 GeoJSON. Catalogs the 28-layer Marina Reconstruction QGS project (gis-reg-25), noting its ephemeral hand_points reference and working bathymetry binding.",
+  "quality": "Non-certified historical reconstructions: Marina 2008 affine fit residual 0.034 ft RMS (0.057 ft max; 0.71 ft PDF duplicate corner variance); Flyers Field A resolves ~200 ft older corner label discrepancy in favor of 2008 outline (<0.01 ft arc chord sagitta); Flyers Field B retains '2004 proposed' status with unverified approval and ~120 ft datum sensitivity if NAD27 is mistaken for WGS84.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public engineering reference",
+    "evidence": "Public municipal harbor reconstruction drawings and non-sensitive polygon boundaries verified in gis-reg-19 with personal names removed.",
+    "attribution": "Town of Provincetown Harbormaster Office (from 2004/2008 harbor survey drawings)",
+    "redistribution": "permitted",
+    "cache": "Cleared 3-polygon WGS84 GeoJSON committed under products/marina/data/reconstructions_sample.geojson.",
+    "fields": [
+      "feature_id",
+      "field",
+      "name",
+      "label",
+      "status",
+      "native_crs",
+      "method_summary",
+      "uncertainty_note",
+      "created"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude (2D WGS84 GeoJSON transformed from EPSG:2249 and EPSG:26786)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.191, 42.040, -70.179, 42.049],
+    "vertical": "none",
+    "resolution": "PDF vector path registration (sub-foot grid fit; not a certified boundary survey)",
+    "nodata": "null",
+    "uncertainty": "Registration fit (0.034 ft RMS on Marina 2008; <0.01 ft curve chord error on Field A) measures drawing consistency only; Field B uses inferred EPSG:26786 NAD27 datum and has unverified approval."
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (historical drawings dated 2004 and 2008; reconstructed 2026-09-09)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/reconstructions_sample.geojson",
+    "format": "geojson",
+    "sha256": "5e97b46954ad7e440513f08e581532f64a3c0780c321d8967785026d0c8e4214"
+  },
+  "update": {
+    "cadence": "on new historical survey evidence or boundary adjudication",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain non-certified reconstruction polygons with explicit uncertainty notes."
+  }
+}

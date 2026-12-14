@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "consumer": "marina",
+  "revision": "staff-gis-register@2026-12-14;library-readme@2026-12-01",
+  "reads": [],
+  "outputs": [
+    "harbor.reconstruction (2008 Provincetown Marina and Flyers Field A/B reconstructions + Marina Reconstruction QGS inventory)",
+    "harbor.float-layout (MacMillan West Float Spaces 2026-10-21 non-sensitive layout + reference point N42 02.891 W070 11.132)"
+  ],
+  "exclusions": [
+    "licensee column in MacMillan West Float Spaces 2026-10-21.gpkg (5 spatial layers) strictly excluded from public outputs",
+    "Ephemeral local-session layer hand_points (mfe101_points.geojson) in Marina Reconstruction 2026.12.01.qgs excluded from redistribution",
+    "Operational bathymetry working GeoTIFF referenced by Marina Reconstruction QGS is owned by bathy (#14) as terrain.bathymetry-edited"
+  ]
+}

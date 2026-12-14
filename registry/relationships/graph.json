@@ -1,0 +1,6483 @@
+{
+  "audit": {
+    "one_way_consumer_declarations": {
+      "blanket_group_declarations": [
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "coast.structures",
+          "owner": "terrain"
+        },
+        {
+          "consumer": "flood",
+          "edition": "2026-12-14.1",
+          "id": "environment.canopy",
+          "owner": "built"
+        },
+        {
+          "consumer": "marine",
+          "edition": "2026-12-14.1",
+          "id": "environment.canopy",
+          "owner": "built"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "environment.canopy",
+          "owner": "built"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "flood.exposure",
+          "owner": "flood"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "flood.reference",
+          "owner": "flood"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "flood.scenarios",
+          "owner": "flood"
+        },
+        {
+          "consumer": "marine",
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads",
+          "owner": "built"
+        },
+        {
+          "consumer": "marine",
+          "edition": "2026-12-14.1",
+          "id": "property.buildings",
+          "owner": "built"
+        },
+        {
+          "consumer": "flood",
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks",
+          "owner": "built"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks",
+          "owner": "built"
+        },
+        {
+          "consumer": "flood",
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation",
+          "owner": "terrain"
+        },
+        {
+          "consumer": "marine",
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation",
+          "owner": "terrain"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation",
+          "owner": "terrain"
+        },
+        {
+          "consumer": "built",
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy",
+          "owner": "terrain"
+        },
+        {
+          "consumer": "wind",
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy",
+          "owner": "terrain"
+        },
+        {
+          "consumer": "replay",
+          "edition": "2026-12-14.1",
+          "id": "water.waves",
+          "owner": "weather"
+        },
+        {
+          "consumer": "pack",
+          "edition": "2026-12-14.1",
+          "id": "water.waves",
+          "owner": "weather"
+        },
+        {
+          "consumer": "replay",
+          "edition": "2026-12-14.1",
+          "id": "weather.current",
+          "owner": "weather"
+        },
+        {
+          "consumer": "replay",
+          "edition": "2026-12-14.1",
+          "id": "wind.model",
+          "owner": "weather"
+        },
+        {
+          "consumer": "pack",
+          "edition": "2026-12-14.1",
+          "id": "wind.model",
+          "owner": "weather"
+        },
+        {
+          "consumer": "pack",
+          "edition": "2026-12-14.1",
+          "id": "wind.observed",
+          "owner": "weather"
+        }
+      ],
+      "cross_survey_omissions": [
+        {
+          "consumer": "marine",
+          "edition": "2026-12-14.1",
+          "id": "coast.habitat",
+          "owner": "habitat"
+        },
+        {
+          "consumer": "chart",
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial",
+          "owner": "world"
+        },
+        {
+          "consumer": "terrain",
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite",
+          "owner": "world"
+        },
+        {
+          "consumer": "qgis",
+          "edition": "2026-12-14.1",
+          "id": "property.parcels",
+          "owner": "parcels"
+        },
+        {
+          "consumer": "qgis",
+          "edition": "2026-12-14.1",
+          "id": "survey.harbor-delivery",
+          "owner": "bathy"
+        },
+        {
+          "consumer": "surveys",
+          "edition": "2026-12-14.1",
+          "id": "survey.targets",
+          "owner": "sonar"
+        },
+        {
+          "consumer": "terrain",
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-edited",
+          "owner": "bathy"
+        },
+        {
+          "consumer": "qgis",
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey",
+          "owner": "bathy"
+        },
+        {
+          "consumer": "embeds",
+          "edition": "2026-12-14.1",
+          "id": "views.meeting-pack",
+          "owner": "pack"
+        }
+      ],
+      "self_owner_declarations": [
+        {
+          "consumer": "chart",
+          "edition": "2026-12-14.1",
+          "id": "basemap.nautical",
+          "owner": "chart"
+        },
+        {
+          "consumer": "chart",
+          "edition": "2026-12-14.1",
+          "id": "basemap.street",
+          "owner": "chart"
+        },
+        {
+          "consumer": "towns",
+          "edition": "2026-12-14.1",
+          "id": "boundaries.municipal",
+          "owner": "towns"
+        },
+        {
+          "consumer": "access",
+          "edition": "2026-12-14.1",
+          "id": "coast.access-reference",
+          "owner": "access"
+        },
+        {
+          "consumer": "replay",
+          "edition": "2026-12-14.1",
+          "id": "coast.shoreline",
+          "owner": "replay"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "demo.shellfish-cases",
+          "owner": "lean"
+        },
+        {
+          "consumer": "design",
+          "edition": "2026-12-14.1",
+          "id": "demo.workshop",
+          "owner": "design"
+        },
+        {
+          "consumer": "inventory",
+          "edition": "2026-12-14.1",
+          "id": "harbor.asset-types",
+          "owner": "inventory"
+        },
+        {
+          "consumer": "mooring",
+          "edition": "2026-12-14.1",
+          "id": "harbor.field-design",
+          "owner": "mooring"
+        },
+        {
+          "consumer": "marina",
+          "edition": "2026-12-14.1",
+          "id": "harbor.float-layout",
+          "owner": "marina"
+        },
+        {
+          "consumer": "mooring",
+          "edition": "2026-12-14.1",
+          "id": "harbor.mooring-evidence",
+          "owner": "mooring"
+        },
+        {
+          "consumer": "permits",
+          "edition": "2026-12-14.1",
+          "id": "harbor.permit-reference",
+          "owner": "permits"
+        },
+        {
+          "consumer": "inventory",
+          "edition": "2026-12-14.1",
+          "id": "harbor.places",
+          "owner": "inventory"
+        },
+        {
+          "consumer": "marina",
+          "edition": "2026-12-14.1",
+          "id": "harbor.reconstruction",
+          "owner": "marina"
+        },
+        {
+          "consumer": "replay",
+          "edition": "2026-12-14.1",
+          "id": "harbor.replay",
+          "owner": "replay"
+        },
+        {
+          "consumer": "permits",
+          "edition": "2026-12-14.1",
+          "id": "harbor.vessel-types",
+          "owner": "permits"
+        },
+        {
+          "consumer": "pier",
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry",
+          "owner": "pier"
+        },
+        {
+          "consumer": "pier",
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier",
+          "owner": "pier"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-general",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-zoning",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lex",
+          "edition": "2026-12-14.1",
+          "id": "law.reader-structure",
+          "owner": "lex"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.recreation",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.regs-harbor",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.regs-parking",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.state-322cmr6",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.state-mgl-c40-21d",
+          "owner": "lean"
+        },
+        {
+          "consumer": "lean",
+          "edition": "2026-12-14.1",
+          "id": "law.state-mgl-c90b",
+          "owner": "lean"
+        },
+        {
+          "consumer": "towns",
+          "edition": "2026-12-14.1",
+          "id": "municipality.public-facts",
+          "owner": "towns"
+        },
+        {
+          "consumer": "relay",
+          "edition": "2026-12-14.1",
+          "id": "operations.asset-status",
+          "owner": "relay"
+        },
+        {
+          "consumer": "qgis",
+          "edition": "2026-12-14.1",
+          "id": "projects.harbor",
+          "owner": "qgis"
+        },
+        {
+          "consumer": "surveys",
+          "edition": "2026-12-14.1",
+          "id": "survey.depth-tile",
+          "owner": "surveys"
+        },
+        {
+          "consumer": "surveys",
+          "edition": "2026-12-14.1",
+          "id": "survey.layer-contract",
+          "owner": "surveys"
+        },
+        {
+          "consumer": "pack",
+          "edition": "2026-12-14.1",
+          "id": "views.meeting-pack",
+          "owner": "pack"
+        },
+        {
+          "consumer": "pack",
+          "edition": "2026-12-14.1",
+          "id": "views.waterfront",
+          "owner": "pack"
+        },
+        {
+          "consumer": "weather",
+          "edition": "2026-12-14.1",
+          "id": "water.waves",
+          "owner": "weather"
+        },
+        {
+          "consumer": "weather",
+          "edition": "2026-12-14.1",
+          "id": "weather.current",
+          "owner": "weather"
+        },
+        {
+          "consumer": "weather",
+          "edition": "2026-12-14.1",
+          "id": "wind.model",
+          "owner": "weather"
+        },
+        {
+          "consumer": "weather",
+          "edition": "2026-12-14.1",
+          "id": "wind.observed",
+          "owner": "weather"
+        }
+      ],
+      "superseded_edition_declarations": [
+        {
+          "consumer": "mooring",
+          "edition": "2026-12-14.0",
+          "id": "harbor.mooring-evidence",
+          "owner": "mooring"
+        },
+        {
+          "consumer": "qgis",
+          "edition": "2026-12-14.0",
+          "id": "harbor.mooring-evidence",
+          "owner": "mooring"
+        },
+        {
+          "consumer": "inventory",
+          "edition": "2026-12-14.0",
+          "id": "harbor.mooring-evidence",
+          "owner": "mooring"
+        }
+      ]
+    },
+    "resolved_pack_world_links": [
+      {
+        "consumer": "pack",
+        "note": "Resolved: meeting_pack_assets.csv reclassified 23 NASA Blue Marble files to imagery.satellite and inventory/pack/dependencies.json reads imagery.satellite.",
+        "status": "resolved",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      }
+    ],
+    "resolved_qgis_world_links": [
+      {
+        "consumer": "qgis",
+        "note": "Resolved: world (#21) lists 'qgis' in imagery.aerial consumers and inventory/qgis/dependencies.json (#20) reads imagery.aerial.",
+        "qgis_layer_count": 5,
+        "status": "resolved",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "note": "Resolved: world (#21) lists 'qgis' in imagery.satellite consumers and inventory/qgis/dependencies.json (#20) reads imagery.satellite.",
+        "qgis_layer_count": 11,
+        "status": "resolved",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      }
+    ]
+  },
+  "baseline_date": "2026-12-14",
+  "catalog_summary": {
+    "coverage_key_count": 30,
+    "cross_datum_and_lineage_edge_count": 23,
+    "gis_register_row_count": 33,
+    "manifest_count": 30,
+    "manifest_read_edge_count": 137,
+    "one_way_blanket_group_count": 22,
+    "one_way_cross_survey_omission_count": 9,
+    "one_way_self_owner_count": 39,
+    "one_way_superseded_edition_count": 3,
+    "parent_edge_count": 57,
+    "record_count": 80,
+    "supersedes_edge_count": 1,
+    "unique_logical_id_count": 79
+  },
+  "edges": {
+    "cross_datum_and_lineage_edges": [
+      {
+        "datum_transform": "NAVD88 m (positive up) -> NAVD88 ft (positive up) using M_TO_FT=3.280839895 (vs US survey ft 3937/1200)",
+        "edge_type": "cross_unit_fusion",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        },
+        "mediated_by_manifest": "terrain",
+        "reason": "CCS 50 cm GeoTIFF (EPSG:6348, NAVD88 m) is converted to ft via M_TO_FT=3.280839895 and blended into MacMillan master 3.125 ft EPSG:2249 NAVD88 ft DEM over pier crop X[-350,1750] Z[-850,1350]; omitted from record.parents because checks.py:geospatial() forbids NAVD88 m -> NAVD88 ft parent links and source is candidate.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      },
+      {
+        "datum_transform": "NAVD88 m -> NAVD88 ft",
+        "edge_type": "cross_unit_fusion",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        },
+        "mediated_by_manifest": "marine",
+        "reason": "Harbor depth grid (70.3125 ft Int16 NAVD88 ft) derives from terrain.topobathy (core_fused_3ft + horizon_cudem_50ft) incorporating the CCS 2025 pier bathymetry crop; omitted from record.parents due to NAVD88 m -> ft and candidate status rules.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        }
+      },
+      {
+        "datum_transform": "NAVD88 m (positive up) -> MLLW m (positive down) using tenant-configured lowWaterOffsetM",
+        "edge_type": "cross_datum_contract_pattern",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        },
+        "mediated_by_manifest": "surveys",
+        "reason": "PierKeeper depth ingest contract accepts projected metric GeoTIFFs (e.g., EPSG:6348 NAVD88 m positive up) and converts to depth below MLLW (positive down) via depth_m = lowWaterOffsetM - elev_m in EPSG:3857 tiles.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "survey.depth-tile"
+        }
+      },
+      {
+        "datum_transform": "MLLW ft (1983-2001, up) <-> NAVD88 ft (up) via local constant 5.28 ft (quarantined)",
+        "edge_type": "cross_datum_runtime_coupling",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.observed"
+        },
+        "mediated_by_manifest": "marine",
+        "reason": "MacMillan marineOps.ts couples live/selected PVHM3 MLLW ft stage to NAVD88 ft seabed grids via quarantined local offset assumption 5.28 ft (NAVD88_IN_MLW=4.95 + MLLW_OFFSET_FROM_MLW=0.33) vs NWPS reported 5.462 ft.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        }
+      },
+      {
+        "datum_transform": "MLLW ft (1983-2001, up) -> NAVD88 ft (up) via local constant 5.28 ft",
+        "edge_type": "cross_datum_runtime_coupling",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        },
+        "mediated_by_manifest": "marine",
+        "reason": "Astronomical MLLW ft predictions drive under-keel clearance (ukcFt = waterLevelNAVD88 - seabedNavd88Ft - draftFt - 0.5*waveHsFt) via local 5.28 ft MLLW-to-NAVD88 offset.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        }
+      },
+      {
+        "datum_transform": "MLLW ft (1983-2001, up) -> NAVD88 ft (epoch 2010.0, up) via -5.28 ft",
+        "edge_type": "cross_datum_replay_conversion",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        },
+        "mediated_by_manifest": "replay",
+        "reason": "build_replay.mjs converts NOAA CO-OPS 8446121 MLLW ft predictions to NAVD88 ft using tide_navd88_ft = tide_mllw_ft - 5.28; omitted from record.parents due to MLLW->NAVD88 vertical mismatch.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.replay"
+        }
+      },
+      {
+        "datum_transform": "none (UTC timestamps, kt, meteorological deg)",
+        "edge_type": "historical_archive_pattern",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "wind.observed"
+        },
+        "mediated_by_manifest": "replay",
+        "reason": "harbor.replay aligns historical KPVC ASOS reports (via IEM ASOS archive) at :56 past each hour using wind.observed meteorological wind-from semantics.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.replay"
+        }
+      },
+      {
+        "datum_transform": "NAVD88 ft (up) -> MLLW ft (1983-2001, up) via +5.28 ft",
+        "edge_type": "cross_datum_embedded_snapshot",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        },
+        "mediated_by_manifest": "wind",
+        "reason": "tools/wind-and-tide/index.html embeds gzip+base64 512x384 Int16 core/town reach grids from MacMillan flood.reach (NAVD88 ft, 0.02 ft scale) and adds local constant +5.28 ft to express reach in MLLW ft.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.extra-water"
+        }
+      },
+      {
+        "datum_transform": "EPSG:2249 Town World Frame (X, Z) snapshot",
+        "edge_type": "embedded_snapshot_lineage",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        },
+        "mediated_by_manifest": "wind",
+        "reason": "wind-and-tide embeds the 3,282 building footprints from MacMillan property.buildings (Dec 6, 2026 snapshot) in Canonical Town World Frame EPSG:2249.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.wind-field"
+        }
+      },
+      {
+        "datum_transform": "EPSG:2249 Town World Frame (X, Z) snapshot",
+        "edge_type": "embedded_snapshot_lineage",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        },
+        "mediated_by_manifest": "wind",
+        "reason": "wind-and-tide embeds the 785 road segments from MacMillan infrastructure.roads in Canonical Town World Frame EPSG:2249.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.wind-field"
+        }
+      },
+      {
+        "datum_transform": "EPSG:26986 -> EPSG:2249 (via pyproj/gdalwarp; vertical NAVD88 ft from terrain.elevation)",
+        "edge_type": "loc_id_attribute_join",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        "mediated_by_manifest": "built",
+        "reason": "MacMillan build_buildings_roads.py spatially joins MassGIS Building_Structures (3,300 -> 3,282) with MassGIS M242 parcels/assessments via LOC_ID (3,231 matched, 2,087 unique LOC_IDs, 656 shared multi-building keys).",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        }
+      },
+      {
+        "datum_transform": "non-spatial tabular join on LOC_ID",
+        "edge_type": "loc_id_attribute_join",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.assessments"
+        },
+        "mediated_by_manifest": "built",
+        "reason": "Assessor valuation fields (bldg_val sum, total_val max per LOC_ID) join to footprints on LOC_ID with public allowlist filtering.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        }
+      },
+      {
+        "datum_transform": "none (EPSG:2249)",
+        "edge_type": "duplicate_source_reference",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        "mediated_by_manifest": "access",
+        "reason": "Chapter 91 working folder holds a byte-for-byte SHA-256 duplicate of Town parcels20.shp (2,383 features, EPSG:2249); linked via inventory/access/dependencies.json without republication.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "coast.access-reference"
+        }
+      },
+      {
+        "datum_transform": "EPSG:2249 / EPSG:4326",
+        "edge_type": "cross_survey_reference",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.float-layout"
+        },
+        "mediated_by_manifest": "pier",
+        "reason": "MacMillan pier pipeline cross-references West Float spaces layout and reference marker (N42 02.891 W070 11.132) while excluding non-public licensee names.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        }
+      },
+      {
+        "datum_transform": "EPSG:2249 / EPSG:4326",
+        "edge_type": "cross_survey_reference",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.reconstruction"
+        },
+        "mediated_by_manifest": "pier",
+        "reason": "MacMillan pier geometry aligns historical 2008/2018 marina reconstructions with TP-090 and BCE 33925-01 pier coordinates.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        }
+      },
+      {
+        "datum_transform": "none (EPSG:4326)",
+        "edge_type": "non_promotional_evidence_crossref",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.mooring-evidence"
+        },
+        "mediated_by_manifest": "inventory",
+        "reason": "PierKeeper inventory cross-references mooring evidence solely for lineage audit; unreviewed imports and PII records are never promoted to active mooring places.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.places"
+        }
+      },
+      {
+        "datum_transform": "none (EPSG:4326)",
+        "edge_type": "non_promotional_draft_crossref",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.field-design"
+        },
+        "mediated_by_manifest": "inventory",
+        "reason": "Pre-decision mooring field design boundaries are cross-referenced for lineage only and strictly never promoted to assigned mooring permits.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.places"
+        }
+      },
+      {
+        "datum_transform": "non-spatial taxonomy mapping",
+        "edge_type": "taxonomy_crossref",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry"
+        },
+        "mediated_by_manifest": "inventory",
+        "reason": "PierKeeper harbor asset-types align structural categories with MacMillan pier asset registry taxonomy while withholding operational SCADA coordinates.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.asset-types"
+        }
+      },
+      {
+        "datum_transform": "EPSG:6348 LineStrings vs EPSG:26986 Polygons (distinct geometry types and extents)",
+        "edge_type": "competing_source_comparison",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-survey"
+        },
+        "mediated_by_manifest": "marine",
+        "reason": "Local CCS 2025 eelgrass LineStrings (EPSG:6348, candidate) are kept distinct from statewide MassDEP eelgrass polygons (EPSG:26986, service); marine reads both.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-state"
+        }
+      },
+      {
+        "datum_transform": "MLLW ft (2007 BSB/KAP) -> MLLW m (current NOAA ENC S-57 DEPARE)",
+        "edge_type": "superseded_historical_context",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "chart.archive"
+        },
+        "mediated_by_manifest": "chart",
+        "reason": "Historical 2007/2010 NOAA Chart 13249 KAP (MLLW ft down, candidate) is explicitly non-navigational context superseded by NOAA ENC PMTiles (MLLW m down).",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.nautical"
+        }
+      },
+      {
+        "datum_transform": "EPSG:4269 / EPSG:26986 -> EPSG:4326 simplified GeoJSON",
+        "edge_type": "competing_vintage_reference",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.reference"
+        },
+        "mediated_by_manifest": "towns",
+        "reason": "Staff GIS holds Census 2025 1:500k cartographic boundaries + NPS Seashore (boundaries.reference), while PierKeeper builds from Census TIGER/Line 2024 COUSUB (boundaries.municipal).",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.municipal"
+        }
+      },
+      {
+        "datum_transform": "EPSG:3857 XYZ/WMS -> EPSG:4326 project display",
+        "edge_type": "remote_xyz_wms_service_binding",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        },
+        "mediated_by_manifest": "qgis",
+        "reason": "Pier and Harbor QGIS Project 2026.12.01.qgz includes 11 public satellite/Wayback XYZ/WMS layers matching imagery.satellite; resolved with 'qgis' in world consumers and imagery.satellite in inventory/qgis/dependencies.json:reads.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "projects.harbor"
+        }
+      },
+      {
+        "datum_transform": "EPSG:3857 XYZ/WMS -> EPSG:4326 project display",
+        "edge_type": "remote_xyz_wms_service_binding",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        },
+        "mediated_by_manifest": "qgis",
+        "reason": "Pier and Harbor QGIS Project 2026.12.01.qgz includes 5 public MassGIS/USGS/Wayback orthoimagery XYZ/WMS layers matching imagery.aerial; resolved with 'qgis' in world consumers and imagery.aerial in inventory/qgis/dependencies.json:reads.",
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "projects.harbor"
+        }
+      }
+    ],
+    "manifest_read_edges": [
+      {
+        "consumer": "access",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        }
+      },
+      {
+        "consumer": "bathy",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.harbor-delivery"
+        }
+      },
+      {
+        "consumer": "bathy",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        }
+      },
+      {
+        "consumer": "bathy",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-edited"
+        }
+      },
+      {
+        "consumer": "bid",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "procurement.reference"
+        }
+      },
+      {
+        "consumer": "bid",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "demo.bids"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.assessments"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        }
+      },
+      {
+        "consumer": "built",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "environment.canopy"
+        }
+      },
+      {
+        "consumer": "chart",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      },
+      {
+        "consumer": "chart",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "chart.archive"
+        }
+      },
+      {
+        "consumer": "embeds",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        }
+      },
+      {
+        "consumer": "embeds",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "views.waterfront"
+        }
+      },
+      {
+        "consumer": "embeds",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "views.harbor"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.scenarios"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.exposure"
+        }
+      },
+      {
+        "consumer": "flood",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reference"
+        }
+      },
+      {
+        "consumer": "habitat",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.habitat"
+        }
+      },
+      {
+        "consumer": "habitat",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-survey"
+        }
+      },
+      {
+        "consumer": "habitat",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.reference"
+        }
+      },
+      {
+        "consumer": "habitat",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "chart.archive"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.mooring-evidence"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.field-design"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.street"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.nautical"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.municipal"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "municipality.public-facts"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.layer-contract"
+        }
+      },
+      {
+        "consumer": "inventory",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.depth-tile"
+        }
+      },
+      {
+        "consumer": "lex",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        }
+      },
+      {
+        "consumer": "lex",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-general"
+        }
+      },
+      {
+        "consumer": "lex",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-zoning"
+        }
+      },
+      {
+        "consumer": "lex",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "law.regs-harbor"
+        }
+      },
+      {
+        "consumer": "lex",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "law.regs-parking"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-survey"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.observed"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        }
+      },
+      {
+        "consumer": "marine",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-state"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "environment.canopy"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.scenarios"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.exposure"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reference"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-state"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "weather.current"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.shoreline"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.replay"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry"
+        }
+      },
+      {
+        "consumer": "pack",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "operations.asset-status"
+        }
+      },
+      {
+        "consumer": "parcels",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        }
+      },
+      {
+        "consumer": "parcels",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.assessments"
+        }
+      },
+      {
+        "consumer": "parcels",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.addresses"
+        }
+      },
+      {
+        "consumer": "parcels",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcel-exports"
+        }
+      },
+      {
+        "consumer": "parcels",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.structures-2025"
+        }
+      },
+      {
+        "consumer": "permits",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.municipal"
+        }
+      },
+      {
+        "consumer": "permits",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "municipality.public-facts"
+        }
+      },
+      {
+        "consumer": "permits",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.places"
+        }
+      },
+      {
+        "consumer": "permits",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.asset-types"
+        }
+      },
+      {
+        "consumer": "pier",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.reconstruction"
+        }
+      },
+      {
+        "consumer": "pier",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.float-layout"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-edited"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.sidescan"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.targets"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-survey"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.habitat"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.reference"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "chart.archive"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.mooring-evidence"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.field-design"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.reconstruction"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.float-layout"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        }
+      },
+      {
+        "consumer": "qgis",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      },
+      {
+        "consumer": "relay",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry"
+        }
+      },
+      {
+        "consumer": "replay",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        }
+      },
+      {
+        "consumer": "replay",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "wind.observed"
+        }
+      },
+      {
+        "consumer": "sonar",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.harbor-delivery"
+        }
+      },
+      {
+        "consumer": "sonar",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.sidescan"
+        }
+      },
+      {
+        "consumer": "sonar",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.targets"
+        }
+      },
+      {
+        "consumer": "surveys",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        }
+      },
+      {
+        "consumer": "surveys",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "survey.sidescan"
+        }
+      },
+      {
+        "consumer": "surveys",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.street"
+        }
+      },
+      {
+        "consumer": "surveys",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.nautical"
+        }
+      },
+      {
+        "consumer": "terrain",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        }
+      },
+      {
+        "consumer": "terrain",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      },
+      {
+        "consumer": "terrain",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        }
+      },
+      {
+        "consumer": "terrain",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        }
+      },
+      {
+        "consumer": "terrain",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        }
+      },
+      {
+        "consumer": "towns",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.reference"
+        }
+      },
+      {
+        "consumer": "towns",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.street"
+        }
+      },
+      {
+        "consumer": "towns",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "basemap.nautical"
+        }
+      },
+      {
+        "consumer": "water",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.observed"
+        }
+      },
+      {
+        "consumer": "water",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.forecast"
+        }
+      },
+      {
+        "consumer": "water",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        }
+      },
+      {
+        "consumer": "water",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        }
+      },
+      {
+        "consumer": "weather",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.observed"
+        }
+      },
+      {
+        "consumer": "weather",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.forecast"
+        }
+      },
+      {
+        "consumer": "weather",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        }
+      },
+      {
+        "consumer": "weather",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        }
+      },
+      {
+        "consumer": "wind",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        }
+      },
+      {
+        "consumer": "wind",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        }
+      },
+      {
+        "consumer": "wind",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        }
+      },
+      {
+        "consumer": "wind",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "demo.wind-field"
+        }
+      },
+      {
+        "consumer": "wind",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "demo.tide-surge"
+        }
+      },
+      {
+        "consumer": "wind",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "demo.extra-water"
+        }
+      },
+      {
+        "consumer": "world",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      },
+      {
+        "consumer": "world",
+        "edge_type": "manifest_read",
+        "target": {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        }
+      }
+    ],
+    "parent_edges": [
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "procurement.reference"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.bids"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-general"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.shellfish-cases"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.state-322cmr6"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.shellfish-cases"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.recreation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.shellfish-cases"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.state-mgl-c40-21d"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.shellfish-cases"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.state-mgl-c90b"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "demo.shellfish-cases"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "environment.canopy"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "flood.exposure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "flood.exposure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "flood.exposure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "flood.scenarios"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "coast.shoreline"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.replay"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-general"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-zoning"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.reader-structure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-general"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.reader-structure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.bylaws-zoning"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.reader-structure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.regs-harbor"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.reader-structure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.regs-parking"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.reader-structure"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.recreation"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.regs-harbor"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.regs-parking"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.state-322cmr6"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.state-mgl-c40-21d"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "law.source-editions"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "law.state-mgl-c90b"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "boundaries.municipal"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "municipality.public-facts"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.asset-registry"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "operations.asset-status"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.addresses"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.assessments"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "property.parcel-exports"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "survey.layer-contract"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "survey.depth-tile"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "survey.harbor-delivery"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "survey.sidescan"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "survey.harbor-delivery"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "survey.targets"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-edited"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "survey.harbor-delivery"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.bathymetry-survey"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "coast.shoreline"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "views.meeting-pack"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "views.meeting-pack"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "coast.shoreline"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "views.waterfront"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "views.waterfront"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "water.astronomical"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "water.forecast"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.station-pvhm3"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "water.observed"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "wind.observed"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "weather.current"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "wind.model"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "weather.current"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.waves"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "weather.current"
+        },
+        "vertical_compatible": true
+      },
+      {
+        "edge_type": "record_parent",
+        "from": {
+          "edition": "2026-12-14.1",
+          "id": "water.observed"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "weather.current"
+        },
+        "vertical_compatible": true
+      }
+    ],
+    "supersedes_edges": [
+      {
+        "edge_type": "supersedes",
+        "from": {
+          "edition": "2026-12-14.0",
+          "id": "harbor.mooring-evidence"
+        },
+        "to": {
+          "edition": "2026-12-14.1",
+          "id": "harbor.mooring-evidence"
+        }
+      }
+    ]
+  },
+  "nodes": {
+    "consumers": {
+      "access": {
+        "area": "gis",
+        "exclusions_count": 4,
+        "key": "access",
+        "name": "Chapter 91 waterfront access",
+        "outputs": [
+          "coast.access-reference (Chapter 91 Working Group inventory, cleared TownLandings 14-segment GeoJSON, and duplicate parcels25 linkage)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.access-reference"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          }
+        ],
+        "revision": "staff-gis-register@2026-12-14;ch91-working-group@2026-12-01",
+        "v1_issue": 19,
+        "v2_issue": 59
+      },
+      "bathy": {
+        "area": "gis",
+        "exclusions_count": 3,
+        "key": "bathy",
+        "name": "Harbor survey and bathymetry processing",
+        "outputs": [
+          "inventory/bathy/comparison.json (read-only full-band pixel and TIFF IFD comparison between source and 2026-04-13 working 50 cm GeoTIFFs)",
+          "Documented NAVD88 m (positive up) vertical reference verification against MacMillan pier bathymetry fixture",
+          "Steward needs-owner-input provenance flag for terrain.bathymetry-edited"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.harbor-delivery"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-edited"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-survey"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.harbor-delivery"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-edited"
+          }
+        ],
+        "revision": "town-gis-library@2026-12-01;ccs-delivery@2025-11-19;working-rewrite@2026-04-13",
+        "v1_issue": 14,
+        "v2_issue": 47
+      },
+      "bid": {
+        "area": "harbor-tools",
+        "exclusions_count": 3,
+        "key": "bid",
+        "name": "Bid Manager",
+        "outputs": [
+          "Bid Manager solicitation, requirement, Q&A, and addendum workspace (bid-manager/)",
+          "Reusable procurement status and category vocabulary (procurement.reference)",
+          "Sanitized synthetic solicitation sample fixture (demo.bids)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.bids"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "procurement.reference"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "procurement.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.bids"
+          }
+        ],
+        "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "v1_issue": 8,
+        "v2_issue": 41
+      },
+      "built": {
+        "area": "macmillan",
+        "exclusions_count": 4,
+        "key": "built",
+        "name": "MacMillan buildings, roads and planning tools",
+        "outputs": [
+          "public/data/buildings/manifest.json (3,282 buildings across 5 neighborhood JSON chunks)",
+          "public/data/buildings/landmarks.json (11 hero landmarks)",
+          "public/data/buildings/search_index.json (2,086 search keys)",
+          "public/data/roads/roads.json (785 segments, 61.38 mi)",
+          "public/data/canopy/trees.bin & manifest.json (7,767 10-byte int16 canopy records)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "environment.canopy"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.roads"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.buildings"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.landmarks"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.assessments"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.buildings"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.landmarks"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.roads"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "environment.canopy"
+          }
+        ],
+        "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 23,
+        "v2_issue": 50
+      },
+      "chart": {
+        "area": "pierkeeper",
+        "exclusions_count": 3,
+        "key": "chart",
+        "name": "PierKeeper Tideline basemap",
+        "outputs": [
+          "protomaps-new-england.pmtiles (z0-z14 base land/water/places)",
+          "shoals-new-england.pmtiles (NOAA ENC DEPARE DRVAL2 <= 5.5 m)",
+          "noaa-enc-new-england.pmtiles (staging z10-z14 DEPARE/DEPCNT/SOUNDG/SBDARE/DRGARE/SNDWAV)",
+          "MapLibre basemap selector (Nautical chart, OpenStreetMap, Esri World Imagery fallback)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.nautical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.street"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.satellite"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "chart.archive"
+          }
+        ],
+        "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "v1_issue": 31,
+        "v2_issue": 56
+      },
+      "design": {
+        "area": "harbor-tools",
+        "exclusions_count": 4,
+        "key": "design",
+        "name": "Design system workshop",
+        "outputs": [
+          "demo.workshop (2026-12-14.1) offline deterministic illustrative data samples for Water, Land, and Services"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.workshop"
+          }
+        ],
+        "reads": [],
+        "revision": "Town-of-Provincetown/design-system (origin/main, commit a4dd5acb827db218912da8bbe1a15337b9a5d136)",
+        "v1_issue": 11,
+        "v2_issue": 44
+      },
+      "embeds": {
+        "area": "harbor-tools",
+        "exclusions_count": 3,
+        "key": "embeds",
+        "name": "Harbor Tools index and embedded views",
+        "outputs": [
+          "Harbor Tools root launch index (tools/index.html -> water-level/)",
+          "Water Level embeddable hydrograph view (water-level/index.html)",
+          "Windy embed widget vs Map Forecast API vs Point/Webcams secret policy table",
+          "MacMillan shareable waterfront view URL integration (?view=... and ?asset=...)",
+          "Explicit disposition for unlinked tools (wind-and-tide/, bid-manager/, lex-lean/)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "views.harbor"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "views.waterfront"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "views.harbor"
+          }
+        ],
+        "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "v1_issue": 12,
+        "v2_issue": 70
+      },
+      "flood": {
+        "area": "macmillan",
+        "exclusions_count": 2,
+        "key": "flood",
+        "name": "MacMillan flood comparison and exposure",
+        "outputs": [
+          "public/data/flood/dem_{town,core}.bin and reach_baseline_{town,core}.bin (512x384 Int16, 0.02 ft scale)",
+          "public/data/flood/compound_pits_{town,core}.bin (512x384 Uint8, 0.1 ft scale)",
+          "public/data/flood/scenarios/{ryder_dune,west_end_barriers,long_point_dike,east_end_corridor,all}_{town,core}.bin",
+          "public/data/flood/mcfrm_{2030,2050,2070}_{town,core}.bin (512x384 Uint8, 0.1 ft scale, 255=open water)",
+          "public/data/flood/fema_zones.json (72 simplified zones: AE=50, VE=14, AO=8)",
+          "public/data/flood/asset_exposure.json (3,282 buildings, 785 roads, parcel-deduplicated summary)",
+          "public/data/flood/manifest.json"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.exposure"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reach"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.scenarios"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.buildings"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.roads"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reach"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.scenarios"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.exposure"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reference"
+          }
+        ],
+        "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 24,
+        "v2_issue": 52
+      },
+      "habitat": {
+        "area": "gis",
+        "exclusions_count": 3,
+        "key": "habitat",
+        "name": "Habitat, boundaries and chart references",
+        "outputs": [
+          "Cataloged Northeast Ocean Data Habitat.gdb (7 regional ecological layers)",
+          "Distinguished local CCS 2025 eelgrass boundary LineStrings (coast.eelgrass-survey) from statewide MassDEP polygons (coast.eelgrass-state)",
+          "Cataloged US Census 2025 1:500k and NPS Cape Cod National Seashore reference boundaries (boundaries.reference)",
+          "Marked delivered NOAA Chart 13249 KAP (Edition 13 / 2007, NTM 2010) explicitly non-navigational historical archive (chart.archive)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "chart.archive"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.habitat"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.habitat"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "chart.archive"
+          }
+        ],
+        "revision": "town-gis-library@2026-12-01;ccs-delivery@2025-11-19;nps-caco@2026-04-22;census@2025",
+        "v1_issue": 16,
+        "v2_issue": 51
+      },
+      "inventory": {
+        "area": "pierkeeper",
+        "exclusions_count": 3,
+        "key": "inventory",
+        "name": "PierKeeper harbor map and inventory",
+        "outputs": [
+          "GET /api/v1/inventory/available and GET /api/v1/inventory/by-slug/{slug} (public place hierarchy without holder PII)",
+          "GET /api/v1/map (harbor boundaries, mooring fields, restricted zones, structures, permit areas, inventory layers, and staging PATONs)",
+          "Admin PermitMapEditor, LocationPicker, and CSV inventory import wizard"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.asset-types"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.places"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.mooring-evidence"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.field-design"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.asset-registry"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.street"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.nautical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.municipal"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "municipality.public-facts"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.layer-contract"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.depth-tile"
+          }
+        ],
+        "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "v1_issue": 34,
+        "v2_issue": 65
+      },
+      "lean": {
+        "area": "harbor-tools",
+        "exclusions_count": 4,
+        "key": "lean",
+        "name": "Lex Lean shellfish pilot",
+        "outputs": [
+          "law.source-editions (2026-12-14.1) pinned checksum manifest across SHA256SUMS and regulations_source/SHA256SUMS",
+          "demo.shellfish-cases (2026-12-14.1) deterministic Lean 4.19.0 verification cases preserving strict and tolerance readings",
+          "verification.txt batch outputs and axiom report from Pilot.lean"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.shellfish-cases"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-general"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-zoning"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.recreation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.regs-harbor"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.regs-parking"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.state-322cmr6"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.state-mgl-c40-21d"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.state-mgl-c90b"
+          }
+        ],
+        "reads": [],
+        "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 (origin/prod, lex-lean/)",
+        "v1_issue": 9,
+        "v2_issue": 42
+      },
+      "lex": {
+        "area": "harbor-tools",
+        "exclusions_count": 4,
+        "key": "lex",
+        "name": "Lex municipal code reader",
+        "outputs": [
+          "law.reader-structure (2026-12-14.1) collection registry, block/alias counts, fingerprints, and sample page-to-provision deep links",
+          "gh-pages:Lex.html single-file reader and index.html redirect built from origin/design/structure-mode"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.reader-structure"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-general"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-zoning"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.regs-harbor"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.regs-parking"
+          }
+        ],
+        "revision": "Town-of-Provincetown/lex@origin/main:ad64a35cf85c191b7bbd2e48d2b08c62689c69c5; origin/design/structure-mode:6dcd97d141f1a13306c310ec3d6cdc3915e24518; origin/gh-pages:4ec9e3ee0746a7d66b94711aa76932eaa7b122f5",
+        "v1_issue": 10,
+        "v2_issue": 43
+      },
+      "marina": {
+        "area": "gis",
+        "exclusions_count": 3,
+        "key": "marina",
+        "name": "Marina reconstruction and float layouts",
+        "outputs": [
+          "harbor.reconstruction (2008 Provincetown Marina and Flyers Field A/B reconstructions + Marina Reconstruction QGS inventory)",
+          "harbor.float-layout (MacMillan West Float Spaces 2026-10-21 non-sensitive layout + reference point N42 02.891 W070 11.132)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.float-layout"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.reconstruction"
+          }
+        ],
+        "reads": [],
+        "revision": "staff-gis-register@2026-12-14;library-readme@2026-12-01",
+        "v1_issue": 18,
+        "v2_issue": 57
+      },
+      "marine": {
+        "area": "macmillan",
+        "exclusions_count": 2,
+        "key": "marine",
+        "name": "MacMillan marine operations",
+        "outputs": [
+          "public/data/marine/harbor_bathy.bin (256x256 Int16, 70.3125 ft spacing, 0.02 ft scale, NAVD88 ft)",
+          "public/data/marine/navigation.json (10 USCG navAids, 4 mooring fields, 104 illustrative moorings, 5 fairways)",
+          "public/data/marine/eelgrass.json (4 MassDEP eelgrass beds totaling 592.85 acres)",
+          "public/data/marine/manifest.json",
+          "src/sim/marineOps.ts wave exposure, draft & under-keel clearance overlays"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-state"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.harbor-depth"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.navigation"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.landmarks"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.pier"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.observed"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.astronomical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.harbor-depth"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.navigation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-state"
+          }
+        ],
+        "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 25,
+        "v2_issue": 53
+      },
+      "mooring": {
+        "area": "gis",
+        "exclusions_count": 6,
+        "key": "mooring",
+        "name": "Mooring review and field design projects",
+        "outputs": [
+          "harbor.mooring-evidence (synthetic/redacted source disposition register for gis-reg-16, 17, 22, 33)",
+          "harbor.field-design (synthetic/redacted study boundary and pre-decision draft planning schema for gis-reg-21, 31, 32)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.field-design"
+          },
+          {
+            "edition": "2026-12-14.0",
+            "id": "harbor.mooring-evidence"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.mooring-evidence"
+          }
+        ],
+        "reads": [],
+        "revision": "staff-gis-register@2026-12-14;library-readme@2026-12-01",
+        "v1_issue": 17,
+        "v2_issue": 54
+      },
+      "pack": {
+        "area": "macmillan",
+        "exclusions_count": 3,
+        "key": "pack",
+        "name": "MacMillan 2D map, offline pack and exports",
+        "outputs": [
+          "Secondary 2D Canvas waterfront map fallback (?map=2d / WebGL2 context loss)",
+          "Board/Presentation modes (?mode=board, ?perf=balanced|high) and validated public view links (?view=)",
+          "Client-side GLB/OBJ ROI mesh exports in EPSG:2249 Town World coordinates",
+          "Offline meeting copy allowlist manifest (meeting.json) and project-scoped service worker (meeting-sw.js)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "views.meeting-pack"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "views.waterfront"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.satellite"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.aerial"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.buildings"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.landmarks"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.roads"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "environment.canopy"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reach"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.scenarios"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.exposure"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.harbor-depth"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.navigation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-state"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "weather.current"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.shoreline"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.replay"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.pier"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.asset-registry"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "operations.asset-status"
+          }
+        ],
+        "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 30,
+        "v2_issue": 66
+      },
+      "parcels": {
+        "area": "gis",
+        "exclusions_count": 3,
+        "key": "parcels",
+        "name": "Property layers and Google Earth exports",
+        "outputs": [
+          "products/parcels/data/parcel_join_sample.geojson (4 redacted non-PII parcel polygons across shared, condo, single, and unmatched PRIV_ROW cases)",
+          "products/parcels/data/assessments_join_sample.csv (4 redacted FY26 LOC_ID-aggregated assessor rows)",
+          "products/parcels/data/addresses_sample.csv (4 situs address normalization examples)",
+          "Reconciled MassGIS M242 FY26 (EPSG:26986) vs Town parcels20 (EPSG:2249) LOC_ID crosswalk and missing structures25 documentation"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.addresses"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.assessments"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcel-exports"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.structures-2025"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.assessments"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.addresses"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcel-exports"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.structures-2025"
+          }
+        ],
+        "revision": "town-gis-library@2026-12-01;gis-register@2026-12-14",
+        "v1_issue": 13,
+        "v2_issue": 45
+      },
+      "permits": {
+        "area": "pierkeeper",
+        "exclusions_count": 4,
+        "key": "permits",
+        "name": "PierKeeper permits, vessels and service workflows",
+        "outputs": [
+          "Common permit-type, application-lifecycle, billing-mode, and field-schema reference vocabularies",
+          "Seeded built-in vessel types and vessel field reference vocabulary",
+          "Explicit local-only exclusion boundary for transactional, PII, payment, and tenant-specific records"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.permit-reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.vessel-types"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.municipal"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "municipality.public-facts"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.places"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.asset-types"
+          }
+        ],
+        "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "v1_issue": 35,
+        "v2_issue": 67
+      },
+      "pier": {
+        "area": "macmillan",
+        "exclusions_count": 4,
+        "key": "pier",
+        "name": "MacMillan pier inspection and GIS registry",
+        "outputs": [
+          "Public MacMillan Pier structural reference GeoJSON (decks, bents 1-70, BCE control points A-I)",
+          "MacMillan Pier cutaway section profile (Approach, Main, T-Head) and zone inspection evidence"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.asset-registry"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.pier"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.reconstruction"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.float-layout"
+          }
+        ],
+        "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 28,
+        "v2_issue": 62
+      },
+      "qgis": {
+        "area": "gis",
+        "exclusions_count": 5,
+        "key": "qgis",
+        "name": "Main QGIS project and field archive",
+        "outputs": [
+          "projects.harbor (redacted 55-layer dependency table for Pier and Harbor QGIS Project 2026.12.01.qgz)",
+          "Original vs edited bathymetry binding comparison across active, superseded, and retired QField projects",
+          "Superseded project (gis-reg-24) and retired QField sync archive (gis-reg-27) dispositions"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "projects.harbor"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-edited"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.sidescan"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.targets"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.eelgrass-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.habitat"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "chart.archive"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.mooring-evidence"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.field-design"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.reconstruction"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.float-layout"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.aerial"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.satellite"
+          }
+        ],
+        "revision": "main-qgz@2026-12-01;staff-gis-register@2026-12-14;library-readme@2026-12-01",
+        "v1_issue": 20,
+        "v2_issue": 60
+      },
+      "relay": {
+        "area": "macmillan",
+        "exclusions_count": 4,
+        "key": "relay",
+        "name": "MacMillan telemetry and live status",
+        "outputs": [
+          "Access-controlled pier asset telemetry status contract (REST snapshot, SSE stream, watchdog)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "operations.asset-status"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.asset-registry"
+          }
+        ],
+        "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 29,
+        "v2_issue": 64
+      },
+      "replay": {
+        "area": "macmillan",
+        "exclusions_count": 2,
+        "key": "replay",
+        "name": "MacMillan harbor history and shoreline",
+        "outputs": [
+          "MacMillan One Day in the Harbor 24-hour replay (2024-07-15 EDT, 2024-12-21 EST)",
+          "Long Point historical high-water shoreline comparison (1933, 1994, 2018)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.shoreline"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "harbor.replay"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.astronomical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "wind.observed"
+          }
+        ],
+        "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 27,
+        "v2_issue": 58
+      },
+      "sonar": {
+        "area": "gis",
+        "exclusions_count": 3,
+        "key": "sonar",
+        "name": "Sidescan and target review",
+        "outputs": [
+          "Cataloged 850 kHz HF and 550 kHz LF sidescan mosaics plus 302 individual swath GeoTIFFs in EPSG:6348",
+          "Reconciled acoustic target revisions (rev0 796 pts, extra_rev0 33 pts, rev1 828 pts) and snippet catalog inventory",
+          "Enforced non-coordinate redacted target schema in products/sonar/test_sonar.py"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.sidescan"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.targets"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.harbor-delivery"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.sidescan"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.targets"
+          }
+        ],
+        "revision": "town-gis-library@2026-12-01;ccs-delivery@2025-11-19;supplements@2026-06-02",
+        "v1_issue": 15,
+        "v2_issue": 49
+      },
+      "surveys": {
+        "area": "pierkeeper",
+        "exclusions_count": 3,
+        "key": "surveys",
+        "name": "PierKeeper survey import and depth overlays",
+        "outputs": [
+          "POST /api/v1/admin/depth-survey and GET /api/v1/map/depth-tiles/{z}/{x}/{y}.png (256x256 hillshaded PNG)",
+          "GET /api/v1/map/depth-at (depth below MLLW in meters)",
+          "POST /api/v1/admin/sonar-survey and GET /api/v1/map/sonar-tiles/{z}/{x}/{y}.png (async windowed GDAL ingest)",
+          "POST/GET/DELETE /api/v1/admin/survey-layers/{kind} (eelgrass, mooring_block display-only GeoJSON)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.depth-tile"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.layer-contract"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-survey"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.sidescan"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.street"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.nautical"
+          }
+        ],
+        "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "v1_issue": 33,
+        "v2_issue": 63
+      },
+      "terrain": {
+        "area": "macmillan",
+        "exclusions_count": 3,
+        "key": "terrain",
+        "name": "MacMillan terrain and coastal structures",
+        "outputs": [
+          "public/data/terrain/lod0/lod0_r0_c0.{bin,webp} (257x257, 250 ft spacing)",
+          "public/data/terrain/lod1/lod1_r{0..2}_c{0..3}.{bin,webp} (12 tiles, 129x129, 62.5 ft spacing)",
+          "public/data/terrain/lod2/lod2_r{0..2}_c{0..4}.{bin,webp} (15 tiles, 161x161, 25.0 ft spacing)",
+          "public/data/terrain/water_depth_grid.bin (256x256 Int16 seabed NAVD88 ft over LOD0)",
+          "public/data/terrain/coastal_structures.json (6 coastal structures with NAVD88/MLW crest stats)",
+          "public/data/terrain/manifest.json"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.aerial"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-survey"
+          }
+        ],
+        "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 22,
+        "v2_issue": 48
+      },
+      "towns": {
+        "area": "pierkeeper",
+        "exclusions_count": 3,
+        "key": "towns",
+        "name": "PierKeeper town directory and authority views",
+        "outputs": [
+          "new-england.geojson.gz (10 m simplified Census TIGER/Line 2024 county subdivisions, 1,603 features)",
+          "new-england-display.geojson.gz (25 m display simplified GeoJSON served via GET /towns)",
+          "GET /towns/{geoid}/facts (staging TownSheet public approved authority facts)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.municipal"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "municipality.public-facts"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.reference"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.street"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "basemap.nautical"
+          }
+        ],
+        "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "v1_issue": 32,
+        "v2_issue": 61
+      },
+      "water": {
+        "area": "harbor-tools",
+        "exclusions_count": 2,
+        "key": "water",
+        "name": "Water Level",
+        "outputs": [
+          "Provincetown Harbor water level hydrograph in America/New_York (water-level/index.html)",
+          "10-day astronomical tide extension beyond NWPS forecast horizon",
+          "NWS flood threshold bands (Action, Minor, Moderate, Major)"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.astronomical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.forecast"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.observed"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.observed"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.forecast"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.astronomical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          }
+        ],
+        "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "v1_issue": 6,
+        "v2_issue": 39
+      },
+      "weather": {
+        "area": "macmillan",
+        "exclusions_count": 2,
+        "key": "weather",
+        "name": "MacMillan live conditions",
+        "outputs": [
+          "MacMillan live harbor conditions HUD (tide stage, KPVC METAR, Open-Meteo atmospheric & marine)",
+          "Solar ephemeris position and daylight sky/water/wind rendering state"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.waves"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "weather.current"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "wind.model"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "wind.observed"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.observed"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.forecast"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.astronomical"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          }
+        ],
+        "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 26,
+        "v2_issue": 55
+      },
+      "wind": {
+        "area": "harbor-tools",
+        "exclusions_count": 3,
+        "key": "wind",
+        "name": "Wind & Tide",
+        "outputs": [
+          "Wind & Tide single-file static map and 48h timeline viewer (wind-and-tide/index.html)",
+          "Embedded gzip+base64 offline MacMillan geography snapshot (3282 footprints, 785 roads, core/town Int16 reach grids)",
+          "Synthetic 4-model wind field, tide+surge curve, and +0..+4 ft extra-water perimeter overlap intervals"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.extra-water"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.tide-surge"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.wind-field"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.buildings"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.roads"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reach"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.wind-field"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.tide-surge"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "demo.extra-water"
+          }
+        ],
+        "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "v1_issue": 7,
+        "v2_issue": 40
+      },
+      "world": {
+        "area": "macmillan",
+        "exclusions_count": 3,
+        "key": "world",
+        "name": "MacMillan globe and approach imagery",
+        "outputs": [
+          "public/data/earth/{0..2}-{x}-{y}.jpg (21 offline NASA Blue Marble globe tiles)",
+          "public/data/earth/northeast.jpg and public/data/earth/cape.jpg (regional WMS EPSG:3857 excerpts)",
+          "public/data/earth/approach/{town,waterfront,pier}_r*_c*.webp and manifest.json (9 feathered approach tiles)",
+          "src/ui/world.ts MapLibre globe-to-town handoff and WebGL fallback"
+        ],
+        "owns_records": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.aerial"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.satellite"
+          }
+        ],
+        "reads": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.satellite"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "imagery.aerial"
+          }
+        ],
+        "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+        "v1_issue": 21,
+        "v2_issue": 46
+      }
+    },
+    "records": [
+      {
+        "consumers": [
+          "chart",
+          "towns",
+          "surveys",
+          "inventory"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "basemap.nautical",
+        "manifest_readers": [
+          "inventory",
+          "surveys",
+          "towns"
+        ],
+        "owner": "chart",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "down",
+            "units": "m"
+          },
+          "working_crs": "EPSG:3857"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "chart",
+          "towns",
+          "surveys",
+          "inventory"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "basemap.street",
+        "manifest_readers": [
+          "inventory",
+          "surveys",
+          "towns"
+        ],
+        "owner": "chart",
+        "parents": [],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:3857"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "towns",
+          "inventory",
+          "permits"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "boundaries.municipal",
+        "manifest_readers": [
+          "inventory",
+          "permits"
+        ],
+        "owner": "towns",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "habitat",
+          "towns",
+          "qgis"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-08",
+          "gis-reg-14"
+        ],
+        "id": "boundaries.reference",
+        "manifest_readers": [
+          "habitat",
+          "qgis",
+          "towns"
+        ],
+        "owner": "habitat",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4269",
+          "vertical": "none",
+          "working_crs": "EPSG:26986"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "habitat",
+          "chart",
+          "qgis"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-01",
+          "gis-reg-10"
+        ],
+        "id": "chart.archive",
+        "manifest_readers": [
+          "chart",
+          "habitat",
+          "qgis"
+        ],
+        "owner": "habitat",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:3857",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "down",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:4326"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "access"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-30"
+        ],
+        "id": "coast.access-reference",
+        "manifest_readers": [],
+        "owner": "access",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:6492",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "marine",
+          "pack"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "coast.eelgrass-state",
+        "manifest_readers": [
+          "marine",
+          "pack"
+        ],
+        "owner": "marine",
+        "parents": [],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:26986",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "habitat",
+          "marine",
+          "qgis"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-01",
+          "gis-reg-03"
+        ],
+        "id": "coast.eelgrass-survey",
+        "manifest_readers": [
+          "habitat",
+          "marine",
+          "qgis"
+        ],
+        "owner": "habitat",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:6348",
+          "vertical": "none",
+          "working_crs": "EPSG:6348"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "habitat",
+          "marine",
+          "qgis"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-11"
+        ],
+        "id": "coast.habitat",
+        "manifest_readers": [
+          "habitat",
+          "qgis"
+        ],
+        "owner": "habitat",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4269",
+          "vertical": "none",
+          "working_crs": "EPSG:4269"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "replay",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "coast.shoreline",
+        "manifest_readers": [
+          "pack"
+        ],
+        "owner": "replay",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "terrain",
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "coast.structures",
+        "manifest_readers": [
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "terrain"
+        ],
+        "owner": "terrain",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "bid"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "demo.bids",
+        "manifest_readers": [
+          "bid"
+        ],
+        "owner": "bid",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "procurement.reference"
+          }
+        ],
+        "role": "derived",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "demo.extra-water",
+        "manifest_readers": [
+          "wind"
+        ],
+        "owner": "wind",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "lean"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "demo.shellfish-cases",
+        "manifest_readers": [],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-general"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.state-322cmr6"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.recreation"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.state-mgl-c40-21d"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.state-mgl-c90b"
+          }
+        ],
+        "role": "derived",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "demo.tide-surge",
+        "manifest_readers": [
+          "wind"
+        ],
+        "owner": "wind",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "demo.wind-field",
+        "manifest_readers": [
+          "wind"
+        ],
+        "owner": "wind",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "design"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "demo.workshop",
+        "manifest_readers": [],
+        "owner": "design",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "environment.canopy",
+        "manifest_readers": [
+          "built",
+          "pack"
+        ],
+        "owner": "built",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "flood",
+          "wind",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "flood.exposure",
+        "manifest_readers": [
+          "flood",
+          "pack"
+        ],
+        "owner": "flood",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reach"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.buildings"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.roads"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "flood",
+          "wind",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "flood.reach",
+        "manifest_readers": [
+          "flood",
+          "pack",
+          "wind"
+        ],
+        "owner": "flood",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "flood",
+          "wind",
+          "pack"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "flood.reference",
+        "manifest_readers": [
+          "flood",
+          "pack"
+        ],
+        "owner": "flood",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "flood",
+          "wind",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "flood.scenarios",
+        "manifest_readers": [
+          "flood",
+          "pack"
+        ],
+        "owner": "flood",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "flood.reach"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "inventory",
+          "permits"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "harbor.asset-types",
+        "manifest_readers": [
+          "permits"
+        ],
+        "owner": "inventory",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "mooring",
+          "qgis",
+          "inventory"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-21",
+          "gis-reg-31",
+          "gis-reg-32"
+        ],
+        "id": "harbor.field-design",
+        "manifest_readers": [
+          "inventory",
+          "qgis"
+        ],
+        "owner": "mooring",
+        "parents": [],
+        "role": "project",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "marina",
+          "qgis",
+          "pier"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-18",
+          "gis-reg-23"
+        ],
+        "id": "harbor.float-layout",
+        "manifest_readers": [
+          "pier",
+          "qgis"
+        ],
+        "owner": "marina",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "mooring",
+          "qgis",
+          "inventory"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.0",
+        "gis_register_rows": [
+          "gis-reg-16",
+          "gis-reg-17",
+          "gis-reg-22",
+          "gis-reg-31",
+          "gis-reg-33"
+        ],
+        "id": "harbor.mooring-evidence",
+        "manifest_readers": [],
+        "owner": "mooring",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "excluded",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "mooring",
+          "qgis",
+          "inventory"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-16",
+          "gis-reg-17",
+          "gis-reg-22",
+          "gis-reg-31",
+          "gis-reg-33"
+        ],
+        "id": "harbor.mooring-evidence",
+        "manifest_readers": [
+          "inventory",
+          "qgis"
+        ],
+        "owner": "mooring",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": {
+          "edition": "2026-12-14.0",
+          "id": "harbor.mooring-evidence"
+        },
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "permits"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "harbor.permit-reference",
+        "manifest_readers": [],
+        "owner": "permits",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "inventory",
+          "permits"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "harbor.places",
+        "manifest_readers": [
+          "permits"
+        ],
+        "owner": "inventory",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "marina",
+          "qgis",
+          "pier"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-19",
+          "gis-reg-25"
+        ],
+        "id": "harbor.reconstruction",
+        "manifest_readers": [
+          "pier",
+          "qgis"
+        ],
+        "owner": "marina",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "replay",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "harbor.replay",
+        "manifest_readers": [
+          "pack"
+        ],
+        "owner": "replay",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.shoreline"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "2010.0",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "permits"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "harbor.vessel-types",
+        "manifest_readers": [],
+        "owner": "permits",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "world",
+          "terrain",
+          "pack",
+          "chart",
+          "qgis"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "imagery.aerial",
+        "manifest_readers": [
+          "pack",
+          "qgis",
+          "terrain",
+          "world"
+        ],
+        "owner": "world",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:3857",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "world",
+          "terrain",
+          "pack",
+          "chart",
+          "qgis"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "imagery.satellite",
+        "manifest_readers": [
+          "chart",
+          "pack",
+          "qgis",
+          "world"
+        ],
+        "owner": "world",
+        "parents": [],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:3857",
+          "vertical": "none",
+          "working_crs": "EPSG:3857"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "pier",
+          "relay",
+          "pack",
+          "inventory"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "infrastructure.asset-registry",
+        "manifest_readers": [
+          "inventory",
+          "pack",
+          "relay"
+        ],
+        "owner": "pier",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.pier"
+          }
+        ],
+        "role": "working",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "pier",
+          "marine",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "infrastructure.pier",
+        "manifest_readers": [
+          "marine",
+          "pack"
+        ],
+        "owner": "pier",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "infrastructure.roads",
+        "manifest_readers": [
+          "built",
+          "flood",
+          "pack",
+          "wind"
+        ],
+        "owner": "built",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean",
+          "lex"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.bylaws-general",
+        "manifest_readers": [
+          "lex"
+        ],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean",
+          "lex"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.bylaws-zoning",
+        "manifest_readers": [
+          "lex"
+        ],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lex"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.reader-structure",
+        "manifest_readers": [],
+        "owner": "lex",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-general"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.bylaws-zoning"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.regs-harbor"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.regs-parking"
+          }
+        ],
+        "role": "derived",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.recreation",
+        "manifest_readers": [],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean",
+          "lex"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.regs-harbor",
+        "manifest_readers": [
+          "lex"
+        ],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean",
+          "lex"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.regs-parking",
+        "manifest_readers": [
+          "lex"
+        ],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean",
+          "lex"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.source-editions",
+        "manifest_readers": [
+          "lex"
+        ],
+        "owner": "lean",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.state-322cmr6",
+        "manifest_readers": [],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.state-mgl-c40-21d",
+        "manifest_readers": [],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "lean"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "law.state-mgl-c90b",
+        "manifest_readers": [],
+        "owner": "lean",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "law.source-editions"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "marine",
+          "pack"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "marine.harbor-depth",
+        "manifest_readers": [
+          "marine",
+          "pack"
+        ],
+        "owner": "marine",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.topobathy"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "marine",
+          "pack"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "marine.navigation",
+        "manifest_readers": [
+          "marine",
+          "pack"
+        ],
+        "owner": "marine",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "marine.harbor-depth"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.landmarks"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.structures"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "towns",
+          "inventory",
+          "permits"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "municipality.public-facts",
+        "manifest_readers": [
+          "inventory",
+          "permits"
+        ],
+        "owner": "towns",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "boundaries.municipal"
+          }
+        ],
+        "role": "export",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "relay",
+          "pack"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "operations.asset-status",
+        "manifest_readers": [
+          "pack"
+        ],
+        "owner": "relay",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.asset-registry"
+          }
+        ],
+        "role": "service",
+        "spatial": "non-spatial",
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "bid"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "procurement.reference",
+        "manifest_readers": [
+          "bid"
+        ],
+        "owner": "bid",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "qgis"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-24",
+          "gis-reg-25",
+          "gis-reg-26",
+          "gis-reg-27",
+          "gis-reg-31"
+        ],
+        "id": "projects.harbor",
+        "manifest_readers": [],
+        "owner": "qgis",
+        "parents": [],
+        "role": "project",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "parcels"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "property.addresses",
+        "manifest_readers": [
+          "parcels"
+        ],
+        "owner": "parcels",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          }
+        ],
+        "role": "derived",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "parcels",
+          "built"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-09",
+          "gis-reg-20"
+        ],
+        "id": "property.assessments",
+        "manifest_readers": [
+          "built",
+          "parcels"
+        ],
+        "owner": "parcels",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          }
+        ],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "property.buildings",
+        "manifest_readers": [
+          "built",
+          "flood",
+          "pack",
+          "wind"
+        ],
+        "owner": "built",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "property.landmarks",
+        "manifest_readers": [
+          "built",
+          "marine",
+          "pack"
+        ],
+        "owner": "built",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "parcels"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "property.parcel-exports",
+        "manifest_readers": [
+          "parcels"
+        ],
+        "owner": "parcels",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "property.parcels"
+          }
+        ],
+        "role": "export",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "parcels",
+          "built",
+          "access",
+          "qgis"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-09",
+          "gis-reg-12",
+          "gis-reg-20",
+          "gis-reg-28",
+          "gis-reg-29",
+          "gis-reg-30"
+        ],
+        "id": "property.parcels",
+        "manifest_readers": [
+          "access",
+          "built",
+          "parcels"
+        ],
+        "owner": "parcels",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:26986",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "parcels"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-13"
+        ],
+        "id": "property.structures-2025",
+        "manifest_readers": [
+          "parcels"
+        ],
+        "owner": "parcels",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "excluded",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "surveys",
+          "inventory"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "survey.depth-tile",
+        "manifest_readers": [
+          "inventory"
+        ],
+        "owner": "surveys",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.layer-contract"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "down",
+            "units": "m"
+          },
+          "working_crs": "EPSG:3857"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "bathy",
+          "sonar",
+          "qgis"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-01"
+        ],
+        "id": "survey.harbor-delivery",
+        "manifest_readers": [
+          "bathy",
+          "sonar"
+        ],
+        "owner": "bathy",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:6348",
+          "vertical": "none",
+          "working_crs": "EPSG:6348"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "surveys",
+          "inventory"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "survey.layer-contract",
+        "manifest_readers": [
+          "inventory"
+        ],
+        "owner": "surveys",
+        "parents": [],
+        "role": "source",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": true
+      },
+      {
+        "consumers": [
+          "sonar",
+          "qgis",
+          "surveys"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-01",
+          "gis-reg-04",
+          "gis-reg-06"
+        ],
+        "id": "survey.sidescan",
+        "manifest_readers": [
+          "qgis",
+          "sonar",
+          "surveys"
+        ],
+        "owner": "sonar",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.harbor-delivery"
+          }
+        ],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:6348",
+          "vertical": "none",
+          "working_crs": "EPSG:6348"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "sonar",
+          "qgis",
+          "surveys"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-01",
+          "gis-reg-05",
+          "gis-reg-07"
+        ],
+        "id": "survey.targets",
+        "manifest_readers": [
+          "qgis",
+          "sonar"
+        ],
+        "owner": "sonar",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.harbor-delivery"
+          }
+        ],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:6348",
+          "vertical": "none",
+          "working_crs": "EPSG:6348"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "bathy",
+          "terrain",
+          "qgis"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-15"
+        ],
+        "id": "terrain.bathymetry-edited",
+        "manifest_readers": [
+          "bathy",
+          "qgis"
+        ],
+        "owner": "bathy",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.bathymetry-survey"
+          }
+        ],
+        "role": "working",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:6348",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "NAVD88",
+            "positive": "up",
+            "units": "m"
+          },
+          "working_crs": "EPSG:6348"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "bathy",
+          "terrain",
+          "marine",
+          "qgis",
+          "surveys"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [
+          "gis-reg-01",
+          "gis-reg-02"
+        ],
+        "id": "terrain.bathymetry-survey",
+        "manifest_readers": [
+          "bathy",
+          "marine",
+          "surveys",
+          "terrain"
+        ],
+        "owner": "bathy",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "survey.harbor-delivery"
+          }
+        ],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "metre",
+          "native_crs": "EPSG:6348",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "NAVD88",
+            "positive": "up",
+            "units": "m"
+          },
+          "working_crs": "EPSG:6348"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "terrain",
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "terrain.elevation",
+        "manifest_readers": [
+          "built",
+          "pack",
+          "terrain"
+        ],
+        "owner": "terrain",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "terrain",
+          "built",
+          "flood",
+          "marine",
+          "pack",
+          "wind"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "terrain.topobathy",
+        "manifest_readers": [
+          "flood",
+          "marine",
+          "pack",
+          "terrain"
+        ],
+        "owner": "terrain",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "terrain.elevation"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": {
+            "datum": "NAVD88",
+            "epoch": "1988",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "embeds"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "views.harbor",
+        "manifest_readers": [
+          "embeds"
+        ],
+        "owner": "embeds",
+        "parents": [],
+        "role": "project",
+        "spatial": "non-spatial",
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "pack",
+          "embeds"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "views.meeting-pack",
+        "manifest_readers": [],
+        "owner": "pack",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.shoreline"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.pier"
+          }
+        ],
+        "role": "export",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "pack",
+          "embeds"
+        ],
+        "distribution_kind": "reference",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "views.waterfront",
+        "manifest_readers": [
+          "embeds"
+        ],
+        "owner": "pack",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "coast.shoreline"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "infrastructure.pier"
+          }
+        ],
+        "role": "export",
+        "spatial": {
+          "horizontal_units": "US survey foot",
+          "native_crs": "EPSG:2249",
+          "vertical": "none",
+          "working_crs": "EPSG:4326"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "water",
+          "weather",
+          "replay",
+          "marine"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "water.astronomical",
+        "manifest_readers": [
+          "marine",
+          "replay",
+          "water",
+          "weather"
+        ],
+        "owner": "water",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          }
+        ],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "water",
+          "weather"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "water.forecast",
+        "manifest_readers": [
+          "water",
+          "weather"
+        ],
+        "owner": "water",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          }
+        ],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "water",
+          "weather",
+          "marine"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "water.observed",
+        "manifest_readers": [
+          "marine",
+          "water",
+          "weather"
+        ],
+        "owner": "water",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.station-pvhm3"
+          }
+        ],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "water",
+          "weather",
+          "embeds",
+          "marine"
+        ],
+        "distribution_kind": "file",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "water.station-pvhm3",
+        "manifest_readers": [
+          "embeds",
+          "marine",
+          "water",
+          "weather"
+        ],
+        "owner": "water",
+        "parents": [],
+        "role": "source",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": {
+            "datum": "MLLW",
+            "epoch": "1983-2001",
+            "positive": "up",
+            "units": "ft"
+          },
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "weather",
+          "replay",
+          "pack"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "water.waves",
+        "manifest_readers": [],
+        "owner": "weather",
+        "parents": [],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "weather",
+          "replay",
+          "pack"
+        ],
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "weather.current",
+        "manifest_readers": [
+          "pack"
+        ],
+        "owner": "weather",
+        "parents": [
+          {
+            "edition": "2026-12-14.1",
+            "id": "wind.observed"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "wind.model"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.waves"
+          },
+          {
+            "edition": "2026-12-14.1",
+            "id": "water.observed"
+          }
+        ],
+        "role": "derived",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "candidate",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "weather",
+          "replay",
+          "pack"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "wind.model",
+        "manifest_readers": [],
+        "owner": "weather",
+        "parents": [],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      },
+      {
+        "consumers": [
+          "weather",
+          "replay",
+          "pack"
+        ],
+        "distribution_kind": "service",
+        "edition": "2026-12-14.1",
+        "gis_register_rows": [],
+        "id": "wind.observed",
+        "manifest_readers": [
+          "replay"
+        ],
+        "owner": "weather",
+        "parents": [],
+        "role": "service",
+        "spatial": {
+          "horizontal_units": "degree",
+          "native_crs": "EPSG:4326",
+          "vertical": "none",
+          "working_crs": "EPSG:2249"
+        },
+        "status": "approved",
+        "supersedes": null,
+        "synthetic": false
+      }
+    ]
+  },
+  "schema_version": 1
+}

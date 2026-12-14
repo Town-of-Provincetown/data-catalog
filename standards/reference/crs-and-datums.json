@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "id": "standards.reference.crs-and-datums",
+  "title": "Provincetown Horizontal CRS, Local Frame, and Vertical Datum Standards",
+  "horizontal_crs": {
+    "EPSG:2249": {
+      "name": "NAD83 / Massachusetts Mainland (ftUS)",
+      "role": "canonical_local_working_crs",
+      "unit_name": "US survey foot",
+      "meters_per_unit": 0.30480060960121924,
+      "exact_meters_per_unit_fraction": "1200/3937",
+      "exact_units_per_meter_fraction": "3937/1200",
+      "axis_order": ["easting", "northing"],
+      "notes": "Canonical local working CRS for Provincetown GIS, MacMillan terrain/flood pipelines, and MassGIS municipal deliveries."
+    },
+    "EPSG:26986": {
+      "name": "NAD83 / Massachusetts Mainland",
+      "role": "canonical_metric_state_plane_crs",
+      "unit_name": "metre",
+      "meters_per_unit": 1.0,
+      "axis_order": ["easting", "northing"],
+      "notes": "Metric State Plane Mainland (MassGIS source CRS, MA CZM MC-FRM). Must be converted to EPSG:2249 using US survey foot (3937/1200), never international foot."
+    },
+    "EPSG:4326": {
+      "name": "WGS 84",
+      "role": "canonical_geographic_interchange_crs",
+      "unit_name": "degree",
+      "axis_order": ["latitude", "longitude"],
+      "geojson_coordinate_order": ["longitude", "latitude"],
+      "bbox_wgs84_order": ["west", "south", "east", "north"],
+      "provincetown_bbox_wgs84": [-70.3, 42.0, -70.1, 42.1],
+      "notes": "Catalog bbox_wgs84 always uses [west, south, east, north] and GeoJSON always uses [lon, lat]."
+    }
+  },
+  "local_frames": {
+    "macmillan_town_world": {
+      "origin_crs": "EPSG:2249",
+      "E0_ftus": 1013485.78,
+      "N0_ftus": 2846356.57,
+      "axes": {
+        "+X": "East (E - E0, US survey foot)",
+        "+Y": "Elevation up (ft NAVD88 in MacMillan terrain/flood)",
+        "-Z": "North (Z = -(N - N0), +Z = South, US survey foot)"
+      },
+      "forward_from_epsg2249": "X = E - E0; Z = -(N - N0)",
+      "inverse_to_epsg2249": "E = E0 + X; N = N0 - Z",
+      "source_references": [
+        "macmillan/src/core/coords.ts",
+        "macmillan/pipeline/build_terrain.py",
+        "macmillan/pipeline/build_flood_layers.py"
+      ]
+    },
+    "macmillan_pier_local": {
+      "origin_crs": "EPSG:2249",
+      "E0_ftus": 1013485.78,
+      "N0_ftus": 2846356.57,
+      "S0_ft": 291.05,
+      "AZ_DEG": 129.2025,
+      "axes": {
+        "+xp": "Cross-pier East-Northeast perpendicular to pier axis",
+        "+yp": "Elevation up (ft MLW in pier fixture)",
+        "+zp": "Stationing along MacMillan Pier axis (azimuth 129.2025 deg clockwise from North; STA 2+91.05 at (E0, N0))"
+      },
+      "forward_from_town_xz": "xp = -X * cos(AZ_RAD) - Z * sin(AZ_RAD); zp = S0 + X * sin(AZ_RAD) - Z * cos(AZ_RAD)",
+      "inverse_to_town_xz": "dz = zp - S0; X = -xp * cos(AZ_RAD) + dz * sin(AZ_RAD); Z = -xp * sin(AZ_RAD) - dz * cos(AZ_RAD)",
+      "source_references": [
+        "macmillan/src/core/coords.ts",
+        "macmillan/pipeline/build_terrain.py"
+      ]
+    }
+  },
+  "foot_discrepancy": {
+    "international_foot_m": 0.3048,
+    "us_survey_foot_m": 0.30480060960121924,
+    "macmillan_M_TO_FT": 3.280839895,
+    "us_survey_m_to_ft": 3.280833333333333,
+    "relative_difference_ppm": 2.0,
+    "at_macmillan_origin": {
+      "E0_ft": 1013485.78,
+      "N0_ft": 2846356.57,
+      "easting_discrepancy_ft": 2.02697156,
+      "northing_discrepancy_ft": 5.69271314,
+      "total_horizontal_shift_ft": 6.04278585
+    },
+    "pipeline_guidance": "macmillan/pipeline/build_terrain.py defines M_TO_FT = 3.280839895 (international foot) for vertical elevation scaling while delegating horizontal EPSG:2249 projection to gdalwarp/pyproj (US survey foot). Never apply M_TO_FT = 3.280839895 to EPSG:26986 horizontal eastings/northings when targeting EPSG:2249."
+  },
+  "vertical_datums": {
+    "NAVD88": {
+      "name": "North American Vertical Datum of 1988",
+      "kind": "orthometric",
+      "epoch": "NAVD88",
+      "allowed_units": ["ft", "m"],
+      "default_positive": "up",
+      "notes": "Canonical comparable elevation datum for land terrain, coastal structures, and flood grids in Provincetown."
+    },
+    "MLLW": {
+      "name": "Mean Lower Low Water",
+      "kind": "tidal",
+      "epoch": "1983-2001",
+      "allowed_units": ["ft", "m"],
+      "default_positive": "up",
+      "authoritative_stations": {
+        "coops": "8446121",
+        "nwps": "PVHM3"
+      },
+      "notes": "Authoritative tidal datum for NOAA CO-OPS 8446121 and NWPS PVHM3 Provincetown Harbor water level observations, forecasts, and astronomical predictions."
+    },
+    "MLW": {
+      "name": "Mean Low Water",
+      "kind": "tidal",
+      "epoch": "1983-2001",
+      "allowed_units": ["ft", "m"],
+      "default_positive": "up",
+      "notes": "Legacy harbor survey datum (e.g., 2003/2018 pier drawings and MacMillan pier fixture)."
+    },
+    "forbidden_values": ["", "unknown", "pending", "tbd", "n/a", "unverified"],
+    "cross_datum_parent_rule": "scripts/catalog/checks.py:geospatial() requires identical (datum, epoch, units, positive) tuples between a child record and any parent record when both specify a vertical reference."
+  },
+  "unverified_local_offsets": [
+    {
+      "id": "macmillan_navd88_in_mlw",
+      "constant_name": "NAVD88_IN_MLW",
+      "from_datum": "NAVD88",
+      "to_datum": "MLW",
+      "offset_ft": 4.95,
+      "formula": "elev_MLW_ft = elev_NAVD88_ft + 4.95",
+      "source_repositories": ["macmillan"],
+      "source_files": [
+        "macmillan/src/core/coords.ts",
+        "macmillan/pipeline/build_terrain.py",
+        "macmillan/pipeline/build_flood_layers.py"
+      ],
+      "verified_for_town_wide_use": false,
+      "status": "unverified_local_assumption",
+      "guidance": "Derived for local MacMillan Pier fixture alignment only. Do not apply town-wide or across independent surveys without verified NOAA VDatum / station benchmark transformation."
+    },
+    {
+      "id": "wind_and_tide_navd88_to_mllw",
+      "constant_name": "MLLW_OFFSET_FROM_NAVD88",
+      "from_datum": "NAVD88",
+      "to_datum": "MLLW",
+      "offset_ft": 5.28,
+      "components_ft": {
+        "NAVD88_IN_MLW": 4.95,
+        "MLLW_OFFSET_FROM_MLW": 0.33
+      },
+      "formula": "elev_MLLW_ft = elev_NAVD88_ft + 5.28",
+      "source_repositories": ["macmillan", "tools"],
+      "source_files": [
+        "macmillan/src/core/coords.ts",
+        "tools/wind-and-tide/index.html"
+      ],
+      "verified_for_town_wide_use": false,
+      "status": "unverified_local_assumption",
+      "guidance": "Hard-coded illustrative display offset in wind-and-tide/index.html and coords.ts. Do not apply town-wide or use for official flood determinations or navigation."
+    }
+  ]
+}

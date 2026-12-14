@@ -1,0 +1,692 @@
+{
+  "baseline_date": "2026-12-14",
+  "canonical_v1_edition": "2026-12-14.1",
+  "cross_survey_gaps_for_contributor_routing": [
+    {
+      "between": [
+        "qgis (#20)",
+        "world (#21)"
+      ],
+      "detail": "RESOLVED: world (#21) added 'qgis' to imagery.aerial and imagery.satellite consumers, and inventory/qgis/dependencies.json (#20) added both to reads for the 16 public XYZ/WMS layers in projects.harbor.",
+      "routed_to": [
+        "#20",
+        "#21"
+      ],
+      "severity": "resolved"
+    },
+    {
+      "between": [
+        "qgis (#20)",
+        "parcels (#13) / bathy (#14)"
+      ],
+      "detail": "property.parcels, survey.harbor-delivery, and terrain.bathymetry-survey list 'qgis' in consumers per SPEC Section 5, whereas inventory/qgis/dependencies.json omits them in reads (qgis binds terrain.bathymetry-edited rather than terrain.bathymetry-survey, and the active main QGZ does not directly load parcels20).",
+      "routed_to": [
+        "#13",
+        "#14",
+        "#20"
+      ],
+      "severity": "minor"
+    },
+    {
+      "between": [
+        "embeds (#12)",
+        "pack (#30)"
+      ],
+      "detail": "views.meeting-pack lists 'embeds' in consumers per SPEC Section 5, whereas inventory/embeds/dependencies.json reads views.waterfront and views.harbor (not views.meeting-pack).",
+      "routed_to": [
+        "#12",
+        "#30"
+      ],
+      "severity": "minor"
+    },
+    {
+      "between": [
+        "surveys (#33)",
+        "sonar (#15)"
+      ],
+      "detail": "survey.targets lists 'surveys' in consumers per SPEC Section 5, whereas inventory/surveys/dependencies.json reads terrain.bathymetry-survey and survey.sidescan (not survey.targets).",
+      "routed_to": [
+        "#15",
+        "#33"
+      ],
+      "severity": "minor"
+    },
+    {
+      "between": [
+        "terrain (#22)",
+        "bathy (#14)"
+      ],
+      "detail": "terrain.bathymetry-edited lists 'terrain' in consumers per SPEC Section 5, whereas inventory/terrain/dependencies.json intentionally reads terrain.bathymetry-survey (not the edited working copy).",
+      "routed_to": [
+        "#14",
+        "#22"
+      ],
+      "severity": "minor"
+    },
+    {
+      "between": [
+        "marine (#25)",
+        "habitat (#16)"
+      ],
+      "detail": "coast.habitat lists 'marine' in consumers per SPEC Section 5, whereas inventory/marine/dependencies.json reads coast.eelgrass-survey (not coast.habitat).",
+      "routed_to": [
+        "#16",
+        "#25"
+      ],
+      "severity": "minor"
+    },
+    {
+      "between": [
+        "world (#21)",
+        "chart (#31) / terrain (#22) / pack (#30)"
+      ],
+      "detail": "PARTIALLY RESOLVED: pack (#30) <-> imagery.satellite (#21) is now resolved (meeting_pack_assets.csv reclassified 23 NASA Blue Marble files to imagery.satellite and inventory/pack/dependencies.json reads imagery.satellite). Remaining: imagery.aerial lists 'chart' and imagery.satellite lists 'terrain' in consumers per SPEC Section 5, whereas chart reads only imagery.satellite and terrain reads only imagery.aerial.",
+      "routed_to": [
+        "#21",
+        "#22",
+        "#31"
+      ],
+      "severity": "minor"
+    },
+    {
+      "between": [
+        "terrain/built/flood/weather",
+        "wind/replay/pack/marine"
+      ],
+      "detail": "SPEC Section 5 assigned uniform group consumers arrays across all records in terrain, built, flood, and weather (e.g. environment.canopy -> wind/flood/marine; flood.scenarios -> wind; water.waves -> replay/pack), whereas downstream dependencies.json manifests declare only the specific records each pipeline actually reads.",
+      "routed_to": [
+        "V2 (#38/#68)",
+        "or pre-#37 alignment"
+      ],
+      "severity": "minor"
+    }
+  ],
+  "edition_integrity": {
+    "approved_records": 67,
+    "candidate_records": 11,
+    "conflicting_owners": 0,
+    "distinct_editions": [
+      "2026-12-14.0",
+      "2026-12-14.1"
+    ],
+    "duplicate_editions": 0,
+    "excluded_records": 2,
+    "supersedes_edges": 1,
+    "total_records": 80,
+    "unique_logical_ids": 79
+  },
+  "overlapping_pair_resolutions": {
+    "bathy_terrain_flood_marine": {
+      "canonical_sources": [
+        "survey.harbor-delivery",
+        "terrain.bathymetry-survey",
+        "terrain.elevation"
+      ],
+      "competing_working_copy": [
+        "terrain.bathymetry-edited"
+      ],
+      "derived_products": [
+        "terrain.topobathy",
+        "coast.structures",
+        "flood.reach",
+        "flood.scenarios",
+        "flood.exposure",
+        "flood.reference",
+        "marine.harbor-depth",
+        "marine.navigation"
+      ],
+      "issues": [
+        "#14",
+        "#22",
+        "#24",
+        "#25"
+      ],
+      "keys": [
+        "bathy",
+        "terrain",
+        "flood",
+        "marine"
+      ],
+      "resolution": "bathy (#14) pixel-by-pixel audit (inventory/bathy/comparison.json) proves the 2026-04-13 rewritten working copy (terrain.bathymetry-edited, 120,650,393 bytes, 8 TIFF IFDs) is bit-for-bit identical across all 22,413,312 Band 1 float32 pixels (0 mask diffs, 0 nonzero pixel deltas, Band 1 checksum 16770, EPSG:6348, NAVD88 m positive up) to the immutable CCS 2025 50 cm source (terrain.bathymetry-survey, 89,712,367 bytes, 1 IFD + 30,938,677-byte .ovr); edit provenance remains needs-owner-input while QGIS binds to edited and MacMillan terrain/marine reference terrain.bathymetry-survey. MacMillan terrain (#22) fuses USGS 3DEP 1m (EPSG:26919), NOAA CUDEM 2021v1 (EPSG:4269), and the CCS pier crop in EPSG:2249 NAVD88 ft using M_TO_FT=3.280839895 (2.0 ppm vertical difference vs US survey foot 3937/1200; horizontal uses gdalwarp/pyproj EPSG:2249). Cross-datum links (NAVD88 m -> NAVD88 ft, MLLW ft <-> NAVD88 ft) are tracked in registry/relationships/graph.json rather than record.parents. Unverified local datum offsets (4.95 ft NAVD88->MLW in terrain/marine, 5.28 ft NAVD88->MLLW in coords.ts/wind-and-tide) are quarantined against NOAA PVHM3 5.462 ft."
+    },
+    "coverage_gis_register_surveys": {
+      "issues": [
+        "#2",
+        "#3",
+        "#20"
+      ],
+      "keys": [
+        "access",
+        "bathy",
+        "bid",
+        "built",
+        "chart",
+        "design",
+        "embeds",
+        "flood",
+        "habitat",
+        "inventory",
+        "lean",
+        "lex",
+        "marina",
+        "marine",
+        "mooring",
+        "pack",
+        "parcels",
+        "permits",
+        "pier",
+        "qgis",
+        "relay",
+        "replay",
+        "sonar",
+        "surveys",
+        "terrain",
+        "towns",
+        "water",
+        "weather",
+        "wind",
+        "world"
+      ],
+      "resolution": "Complete parity across #2 (30 keys in inventory/coverage/keys.json == 30 keys in ledger.json == 30 manifests in inventory/*/dependencies.json; missing=[], unexpected=[]), #3 (all 33 rows gis-reg-01..33 reconciled: 24 candidate rows mapped to #13-#20 records and 9 excluded rows quarantined, including missing gis-reg-13 structures25 -> property.structures-2025), and all 80 catalog records across 79 logical IDs (137 manifest reads edges, 1 supersedes edge harbor.mooring-evidence@2026-12-14.0 -> 2026-12-14.1). All 11 candidate records and 2 excluded records use distribution.kind='metadata'. Both qgis (#20) <-> world (#21) and pack (#30) <-> imagery.satellite (#21) are now resolved bidirectionally; remaining minor one-way consumer declarations are logged for optional contributor alignment prior to #37."
+    },
+    "habitat_chart_towns_marine": {
+      "canonical_sources": [
+        "coast.habitat",
+        "coast.eelgrass-survey",
+        "boundaries.reference",
+        "chart.archive"
+      ],
+      "downstream_products": [
+        "basemap.street",
+        "basemap.nautical",
+        "boundaries.municipal",
+        "municipality.public-facts",
+        "coast.eelgrass-state"
+      ],
+      "issues": [
+        "#16",
+        "#31",
+        "#32",
+        "#25"
+      ],
+      "keys": [
+        "habitat",
+        "chart",
+        "towns",
+        "marine"
+      ],
+      "resolution": "Three overlapping source families are strictly separated: (1) Nautical charts: chart.archive (#16, NOAA 13249_1.KAP Edition 13 2007/2010 BSB raster, MLLW ft down) is quarantined as candidate non-navigational historical metadata, while basemap.nautical (#31, NOAA ENC S-57 DEPARE/DEPCNT/SOUNDG PMTiles, MLLW m down) serves active display with explicit non-navigation attribution; (2) Municipal boundaries: boundaries.reference (#16, US Census 2025 1:500k + NPS Cape Cod National Seashore) provides staff GIS reference boundaries, while boundaries.municipal (#32, US Census TIGER/Line 2024 COUSUB, 1,603 New England subdivisions keyed by 10-digit GEOID) powers PierKeeper production/staging; (3) Eelgrass: coast.eelgrass-survey (#16, 2025 CCS 9 LineStrings in EPSG:6348, candidate metadata) is separated from coast.eelgrass-state (#25, MassDEP FeatureServer/0 4 polygons = 592.85 acres in EPSG:26986) and coast.habitat (#16, Northeast Ocean Data Habitat.gdb)."
+    },
+    "lean_lex": {
+      "canonical_sources": [
+        "law.source-editions",
+        "law.bylaws-general",
+        "law.bylaws-zoning",
+        "law.regs-harbor",
+        "law.regs-parking",
+        "law.state-322cmr6",
+        "law.recreation",
+        "law.state-mgl-c40-21d",
+        "law.state-mgl-c90b"
+      ],
+      "derived_products": [
+        "demo.shellfish-cases",
+        "law.reader-structure"
+      ],
+      "issues": [
+        "#9",
+        "#10"
+      ],
+      "keys": [
+        "lean",
+        "lex"
+      ],
+      "resolution": "lean (#9) is the single owner of law.source-editions and all four pinned Town PDFs (general-by-laws 2026-10-05 102 pp, zoning-by-law 2026-06-30 138 pp, pier-mooring-and-harbor 2022-05-09 55 pp, parking-and-traffic 2026-11-09 58 pp; 353 total pages; sources/Bylaws.pdf byte-identical to general-by-laws). lex (#10) reuses all four lean source editions and law.source-editions with identical SHA-256 digests and page counts across design/structure-mode (6dcd97d) and gh-pages Lex.html (4ec9e3e), keeping cover revision dates separate from unverified legal effective dates (null). Registry reconciliation explicitly flags that logical ID law.state-mgl-c90b stores tools/lex-lean/sources/Section52.txt (MGL c. 130 s. 52 municipal shellfish authority, SHA-256 0e2955fe...); V1 preserves the SPEC logical ID while recording the true statutory citation, and V2 decision is queued under owner_input_items."
+    },
+    "mooring_inventory": {
+      "evidence_and_drafts": [
+        "harbor.mooring-evidence",
+        "harbor.field-design"
+      ],
+      "excluded_sources": [
+        "harbor.mooring-evidence@2026-12-14.0"
+      ],
+      "issues": [
+        "#17",
+        "#34"
+      ],
+      "keys": [
+        "mooring",
+        "inventory"
+      ],
+      "operational_references": [
+        "harbor.places",
+        "harbor.asset-types"
+      ],
+      "resolution": "mooring (#17) preserves the pre-redaction mooring evidence baseline (gis-reg-16, 17, 22, 33) as an excluded metadata-only edition (harbor.mooring-evidence@2026-12-14.0) explicitly superseded by the redacted synthetic register harbor.mooring-evidence@2026-12-14.1 (synthetic: true), alongside harbor.field-design@2026-12-14.1 (synthetic: true); all 6 PII/external/unreviewed GIS rows (gis-reg-16, 17, 22, 31, 32, 33) remain excluded from public artifacts. inventory (#34) cross-references both 2026-12-14.1 IDs in dependencies.json:reads solely for lineage and publishes harbor.places and harbor.asset-types (synthetic: true, keeping prod separate from staging patons/mooring_inspections/field_definitions). Neither pipeline promotes planning boundaries, draft parcelizations, or GPS points into assigned mooring permits."
+    },
+    "parcels_built": {
+      "canonical_sources": [
+        "property.parcels",
+        "property.assessments",
+        "property.addresses"
+      ],
+      "derived_products": [
+        "property.buildings",
+        "property.landmarks",
+        "infrastructure.roads",
+        "environment.canopy"
+      ],
+      "excluded_sources": [
+        "property.structures-2025"
+      ],
+      "issues": [
+        "#13",
+        "#23"
+      ],
+      "keys": [
+        "parcels",
+        "built"
+      ],
+      "quarantined_exports": [
+        "property.parcel-exports"
+      ],
+      "resolution": "parcels (#13) reconciles Town 2025 parcels20.shp (2,383 polygons, verified EPSG:2249) with MassGIS M242 FY26 TaxPar (2,418 polygons, verified EPSG:26986 despite register listing EPSG:2249; 2,357 shared LOC_IDs, 15 Town-only, 61 MassGIS-only) and M242Assess (4,984 rows across 2,371 unique LOC_IDs, 569 multi-account condo/parcel groups). Town structures25 (gis-reg-13) is verified absent (0 files, declined 2026-12-02) and quarantined as excluded metadata (property.structures-2025). built (#23) owns building footprints derived from MassGIS Building_Structures (3,300 raw - 7 pier mask - 11 hero landmarks = 3,282 bundled baseline; 3,231 join to parcels across 2,087 unique LOC_IDs; 51 unmatched). Joins key on LOC_ID with condo deduplication (max TOTAL_VAL, sum BLDG_VAL) rather than street address alone, and strictly exclude personal owner/mailing attributes."
+    },
+    "water_weather": {
+      "canonical_sources": [
+        "water.observed",
+        "water.forecast",
+        "water.astronomical",
+        "water.station-pvhm3",
+        "wind.observed",
+        "wind.model",
+        "water.waves"
+      ],
+      "composite_quarantined": [
+        "weather.current"
+      ],
+      "issues": [
+        "#6",
+        "#26"
+      ],
+      "keys": [
+        "water",
+        "weather"
+      ],
+      "resolution": "water (#6) is sole owner of NOAA NWPS PVHM3 and CO-OPS 8446121 station/tide services; weather (#26) reuses all four water.* IDs via reads and owns KPVC METAR (wind.observed), Open-Meteo atmospheric/marine (wind.model, water.waves), and candidate composite metadata (weather.current). All timestamps store UTC (Z) and display in America/New_York with DST awareness. Station observations (PVHM3, KPVC; 60/90 min expiry), NWP models (Open-Meteo), and illustrative presets (DEFAULT_WIND_BY_WEATHER) remain strictly separated. Local 4.95/5.28 ft offset assumptions in environment.ts are quarantined against NWPS PVHM3 reported 5.462 ft NAVD88-to-MLLW offset."
+    },
+    "wind_pack_built_flood": {
+      "canonical_sources": [
+        "property.buildings",
+        "infrastructure.roads",
+        "flood.reach"
+      ],
+      "derived_consumers": [
+        "demo.wind-field",
+        "demo.tide-surge",
+        "demo.extra-water",
+        "views.waterfront",
+        "views.meeting-pack"
+      ],
+      "issues": [
+        "#7",
+        "#30",
+        "#23",
+        "#24"
+      ],
+      "keys": [
+        "wind",
+        "pack",
+        "built",
+        "flood"
+      ],
+      "resolution": "MacMillan built (#23) and flood (#24) remain authoritative owners of the 3,282 footprints, 785 road segments, and 512x384 Int16 core (31.25 ft) / town (62.5 ft) NAVD88 ft reach grids. pack (#30) serves the canonical MacMillan 2D map, ROI export, and 125-file (10,521,849 B) SHA-256 verified offline meeting pack (digest b18a6ab4c4eb on origin/prod; flags public/data/pier licensee/utility sanitization for V2). wind (#7) documents tools/wind-and-tide/index.html as an unlinked offline static HTML bundle (Dec 6, 2026 gzip+base64 snapshot of those same 3,282 footprints, 785 roads, and core/town Int16 grids) paired with synthetic wave/wind/tide simulations (synthetic: true) and +5.28 ft local MLLW offset warning."
+    }
+  },
+  "owner_input_items": [
+    {
+      "id": "oi-bathy-edited-provenance",
+      "issue": "#14",
+      "owner": "bathy",
+      "question": "Confirm whether to retire/deduplicate the 2026-04-13 internally pyramid-tiled GeoTIFF (120,650,393 B, 8 IFDs) in favor of the immutable CCS source (89,712,367 B, 1 IFD + .ovr) or designate the working copy canonical, and clear public raster tile packaging.",
+      "records": [
+        "terrain.bathymetry-survey",
+        "terrain.bathymetry-edited"
+      ]
+    },
+    {
+      "id": "oi-mooring-unreviewed-and-broken",
+      "issue": "#17",
+      "owner": "mooring",
+      "question": "Resolve broken external GeoPackage shortcut (ptown_moorings_20251204.gpkg in gis-reg-31), 0-byte Rental Mooring Fields.geojson (gis-reg-33), and clearance/retirement of to-review mooring imports (gis-reg-22, gis-reg-33).",
+      "records": [
+        "harbor.mooring-evidence",
+        "harbor.field-design"
+      ]
+    },
+    {
+      "id": "oi-access-ch91-redaction",
+      "issue": "#19",
+      "owner": "access",
+      "question": "Confirm restriction policy for Chapter 91 case spreadsheets/notes and whether Shared Shoreline 1127_geocoded_final.gpkg should be redacted to public signage fields for V2.",
+      "records": [
+        "coast.access-reference"
+      ]
+    },
+    {
+      "id": "oi-qgis-retired-qfield-and-ephemeral",
+      "issue": "#20",
+      "owner": "qgis",
+      "question": "Re-point 3 active main QGIS project layers (2 sonar targets layers, 1 CCS eelgrass layer) from retired QField package copies to source-tier files, and remove/replace ephemeral hand_points session GeoJSON.",
+      "records": [
+        "projects.harbor"
+      ]
+    },
+    {
+      "id": "oi-pier-relay-security-clearance",
+      "issue": "#28 / #29",
+      "owner": "pier / relay",
+      "question": "Confirm Town Marine/DPW security clearance for operational utility coordinates (infra_points/lines) and live telemetry relay endpoint access policy; align macmillan meeting-pack allowlist before V2.",
+      "records": [
+        "infrastructure.asset-registry",
+        "operations.asset-status"
+      ]
+    },
+    {
+      "id": "oi-towns-staging-authorityfacts",
+      "issue": "#32",
+      "owner": "towns",
+      "question": "Confirm promotion scope and publication readiness of PierKeeper staging authorityfacts (TownSheet approved public harbor facts) for production.",
+      "records": [
+        "municipality.public-facts"
+      ]
+    },
+    {
+      "id": "oi-lean-mgl-id-naming",
+      "issue": "#9 / #36",
+      "owner": "lean",
+      "question": "Confirm whether V2 should rename logical ID law.state-mgl-c90b to law.state-mgl-c130-52 (matching Section52.txt MGL c. 130 s. 52 content) or catalog c. 90B separately if needed.",
+      "records": [
+        "law.state-mgl-c90b"
+      ]
+    }
+  ],
+  "quarantine_and_exclusion_register": {
+    "approved_with_warnings": [
+      {
+        "edition": "2026-12-14.1",
+        "id": "water.station-pvhm3",
+        "owner": "water",
+        "status": "approved",
+        "warning": "NWPS reports NAVD88 5.462 ft above MLLW at PVHM3; supersedes MacMillan/Tools unverified local constants (4.95 ft MLW, 5.28 ft MLLW)."
+      },
+      {
+        "edition": "2026-12-14.1",
+        "id": "terrain.topobathy",
+        "owner": "terrain",
+        "status": "approved",
+        "warning": "Uses M_TO_FT = 3.280839895 (international foot) on vertical elevation conversion and quarantined local NAVD88_IN_MLW = 4.95 ft assumption for MLW displays; water_depth_grid.bin stores seabed elevation NAVD88 ft despite filename."
+      },
+      {
+        "edition": "2026-12-14.1",
+        "id": "marine.harbor-depth",
+        "owner": "marine",
+        "status": "approved",
+        "warning": "Applies quarantined local offset 5.28 ft (4.95 MLW + 0.33 MLLW) when coupling MLLW stage to NAVD88 ft depth grid."
+      },
+      {
+        "edition": "2026-12-14.1",
+        "id": "harbor.replay",
+        "owner": "replay",
+        "status": "approved",
+        "warning": "Converts NOAA CO-OPS 8446121 MLLW ft predictions to NAVD88 ft using local -5.28 ft constant."
+      },
+      {
+        "edition": "2026-12-14.1",
+        "id": "demo.extra-water",
+        "owner": "wind",
+        "status": "approved",
+        "warning": "Applies quarantined local +5.28 ft NAVD88->MLLW offset on embedded flood.reach grids."
+      },
+      {
+        "edition": "2026-12-14.1",
+        "id": "law.state-mgl-c90b",
+        "owner": "lean",
+        "status": "approved",
+        "warning": "Retains V1 SPEC logical ID law.state-mgl-c90b while source file tools/lex-lean/sources/Section52.txt and Pilot.lean encode MGL c. 130 s. 52 (municipal shellfish authority)."
+      }
+    ],
+    "candidate_records": [
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "chart.archive",
+        "owner": "habitat",
+        "reason": "Superseded 2007/2010 BSB/KAP historical raster chart retained only as non-navigational archival reference; active nautical display uses NOAA ENC PMTiles under basemap.nautical.",
+        "rights_access": "public",
+        "rights_redistribution": "permitted",
+        "rights_review": "approved",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "coast.eelgrass-survey",
+        "owner": "habitat",
+        "reason": "Local CCS 2025 eelgrass boundary shapefile held in controlled Town GIS storage pending public vector export clearance; distinct from MassDEP statewide polygons (coast.eelgrass-state).",
+        "rights_access": "restricted",
+        "rights_redistribution": "unknown",
+        "rights_review": "pending",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "infrastructure.asset-registry",
+        "owner": "pier",
+        "reason": "Operational pier utility layouts (switchgear, buried sewer headworks, under-deck water/electric mains) and SCADA identifiers are withheld from public catalog redistribution pending Town Marine/DPW security clearance.",
+        "rights_access": "restricted",
+        "rights_redistribution": "prohibited",
+        "rights_review": "pending",
+        "role": "working"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "operations.asset-status",
+        "owner": "relay",
+        "reason": "Access-controlled operational telemetry interface; internal relay endpoints, authentication configuration, webhook targets, and device sensor configurations are excluded from public distribution.",
+        "rights_access": "restricted",
+        "rights_redistribution": "prohibited",
+        "rights_review": "pending",
+        "role": "service"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "property.parcel-exports",
+        "owner": "parcels",
+        "reason": "Working WGS84 shapefile and MassGIS FY26 KMZ exports include pre-joined owner/mailing popup attributes and await allowlist sanitization before public redistribution.",
+        "rights_access": "restricted",
+        "rights_redistribution": "prohibited",
+        "rights_review": "pending",
+        "role": "export"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "survey.harbor-delivery",
+        "owner": "bathy",
+        "reason": "Multi-gigabyte mixed GIS delivery archive (6,877 files, ~5.60 GiB) held in controlled Town GIS storage pending per-layer public publication clearance.",
+        "rights_access": "restricted",
+        "rights_redistribution": "unknown",
+        "rights_review": "pending",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "survey.sidescan",
+        "owner": "sonar",
+        "reason": "Bulk ~3.8 GB sidescan GeoTIFF mosaics and 302 individual swath rasters remain in controlled Town GIS storage pending public tile-pyramid clearance.",
+        "rights_access": "restricted",
+        "rights_redistribution": "unknown",
+        "rights_review": "pending",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "survey.targets",
+        "owner": "sonar",
+        "reason": "Operational seafloor target coordinates and 2,400+ target snippet files remain restricted in Town GIS storage; catalog publishes schema and revision reconciliation metadata only.",
+        "rights_access": "restricted",
+        "rights_redistribution": "prohibited",
+        "rights_review": "pending",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "terrain.bathymetry-edited",
+        "owner": "bathy",
+        "reason": "Working 120.7 MB GeoTIFF retained as candidate metadata with needs-owner-input flag pending Harbormaster GIS steward confirmation of 2026-04-13 rewrite provenance and active QGIS binding.",
+        "rights_access": "restricted",
+        "rights_redistribution": "unknown",
+        "rights_review": "pending",
+        "role": "working"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "terrain.bathymetry-survey",
+        "owner": "bathy",
+        "reason": "89.7 MB GeoTIFF raster held in controlled Town GIS storage pending steward confirmation of public distribution and reconciliation with terrain.bathymetry-edited.",
+        "rights_access": "restricted",
+        "rights_redistribution": "unknown",
+        "rights_review": "pending",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "weather.current",
+        "owner": "weather",
+        "reason": "Composite runtime client orchestration combining public NOAA/NWS services, CC BY 4.0 Open-Meteo non-commercial services, and illustrative UI defaults; consumers must query upstream service descriptors directly.",
+        "rights_access": "reference-only",
+        "rights_redistribution": "prohibited",
+        "rights_review": "approved",
+        "role": "derived"
+      }
+    ],
+    "excluded_gis_register_rows": [
+      {
+        "catalog_id": "property.structures-2025",
+        "domain_issue": "#13",
+        "holding_availability": "missing",
+        "reason": "Offered by Town GIS with parcels25 on 2026-12-01; decided 2026-12-02 not to obtain or file in the library. Verified absent from source holdings.",
+        "register_status": "superseded",
+        "register_title": "Town structures 2025 (structures25)",
+        "row_key": "gis-reg-13"
+      },
+      {
+        "catalog_id": "harbor.mooring-evidence",
+        "domain_issue": "#17",
+        "holding_availability": "verified",
+        "reason": "Third-party GPS places KMZ; unverified redistribution rights and operational mooring coordinates keep raw file excluded from public release.",
+        "register_status": "current",
+        "register_title": "Flyers boats GPS places",
+        "row_key": "gis-reg-16"
+      },
+      {
+        "catalog_id": "harbor.mooring-evidence",
+        "domain_issue": "#17",
+        "holding_availability": "verified",
+        "reason": "Contains holder, contact, billing balance, and vessel registration fields; strictly excluded from public data exports (metadata or synthetic fixture only in #17).",
+        "register_status": "current",
+        "register_title": "LynxLog property points",
+        "row_key": "gis-reg-17"
+      },
+      {
+        "catalog_id": "harbor.mooring-evidence",
+        "domain_issue": "#17",
+        "holding_availability": "verified",
+        "reason": "Awaiting staff review; test export containing operational mooring assignments, personal contact columns, and credential columns\u2014strictly excluded from public publication.",
+        "register_status": "to-review",
+        "register_title": "Online mooring data export and points",
+        "row_key": "gis-reg-22"
+      },
+      {
+        "catalog_id": "projects.harbor",
+        "domain_issue": "#20",
+        "holding_availability": "verified",
+        "reason": "Superseded historical QGIS project snapshots retained unchanged; layer paths target the pre-2026-12-01 folder layout and do not resolve.",
+        "register_status": "superseded",
+        "register_title": "Earlier QGIS project versions",
+        "row_key": "gis-reg-24"
+      },
+      {
+        "catalog_id": "projects.harbor",
+        "domain_issue": "#20",
+        "holding_availability": "verified",
+        "reason": "Retired QFieldSync package (retired 2026-12-02) kept for historical reference only; bundles an 89,712,367-byte copy of bathymetry matching CCS source and contains unresolved Flyers, Habitat, and Hand-Updated Mooring Permits layers.",
+        "register_status": "superseded",
+        "register_title": "QField package (Provincetown Harbormaster)",
+        "row_key": "gis-reg-27"
+      },
+      {
+        "catalog_id": "harbor.field-design",
+        "domain_issue": "#17",
+        "holding_availability": "external",
+        "reason": "Located outside primary GIS library across two sibling mooring folders (the register path combined both folder names); Mooring Truth project depends on an unresolvable external cloud-drive shortcut GeoPackage and working operational mooring data.",
+        "register_status": "current",
+        "register_title": "Mooring Truth Project and Mooring Field Areas projects",
+        "row_key": "gis-reg-31"
+      },
+      {
+        "catalog_id": "harbor.field-design",
+        "domain_issue": "#17",
+        "holding_availability": "external",
+        "reason": "Located outside primary GIS library; pre-decision draft planning geometries containing holder attribution in parcelization tables\u2014excluded from public distribution and never promoted as approved assignments.",
+        "register_status": "current",
+        "register_title": "Mooring field areas draft and parcelization",
+        "row_key": "gis-reg-32"
+      },
+      {
+        "catalog_id": "harbor.mooring-evidence",
+        "domain_issue": "#17",
+        "holding_availability": "external",
+        "reason": "Located outside primary GIS library and awaiting review; includes a 0-byte empty GeoJSON alongside operational mooring exports and third-party MyMaps/KML files.",
+        "register_status": "to-review",
+        "register_title": "Other mooring KML, KMZ and GeoJSON",
+        "row_key": "gis-reg-33"
+      }
+    ],
+    "excluded_records": [
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.0",
+        "id": "harbor.mooring-evidence",
+        "owner": "mooring",
+        "reason": "Excluded prior unredacted baseline containing holder, vessel, billing, and credential PII; superseded by redacted synthetic register 2026-12-14.1.",
+        "rights_access": "restricted",
+        "rights_redistribution": "prohibited",
+        "rights_review": "pending",
+        "role": "source"
+      },
+      {
+        "distribution_kind": "metadata",
+        "edition": "2026-12-14.1",
+        "id": "property.structures-2025",
+        "owner": "parcels",
+        "reason": "Town structures 2025 (gis-reg-13) was declined on 2026-12-02 and is absent (0 files) from Town GIS source holdings; building footprints and coastal structures are served by built (property.buildings) and terrain (coast.structures).",
+        "rights_access": "unknown",
+        "rights_redistribution": "prohibited",
+        "rights_review": "pending",
+        "role": "source"
+      }
+    ]
+  },
+  "schema_version": 1
+}

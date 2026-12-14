@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "id": "standards.reference.time-and-units",
+  "title": "Provincetown Time, DST, Wind Convention, and Physical Unit Standards",
+  "time": {
+    "storage_timezone": "UTC",
+    "storage_format": "ISO-8601 UTC ending in 'Z' (YYYY-MM-DDTHH:MM:SSZ)",
+    "display_timezone": "America/New_York",
+    "naive_local_timestamps_forbidden": true,
+    "dst_transitions_example_year": 2026,
+    "dst_transitions": {
+      "spring_forward": {
+        "date": "2026-03-08",
+        "utc_before": "2026-03-08T06:59:00Z",
+        "local_before": "2026-03-08T01:59:00-05:00",
+        "utc_after": "2026-03-08T07:00:00Z",
+        "local_after": "2026-03-08T03:00:00-04:00",
+        "nonexistent_local_wall_time": "2026-03-08T02:30:00"
+      },
+      "fall_back": {
+        "date": "2026-11-01",
+        "utc_first_0130": "2026-11-01T05:30:00Z",
+        "local_first_0130": "2026-11-01T01:30:00-04:00",
+        "fold_first_0130": 0,
+        "utc_second_0130": "2026-11-01T06:30:00Z",
+        "local_second_0130": "2026-11-01T01:30:00-05:00",
+        "fold_second_0130": 1,
+        "ambiguous_local_wall_time": "2026-11-01T01:30:00"
+      }
+    },
+    "timestamp_roles": {
+      "observed_at": "Instant a physical measurement was recorded. Required for observation snapshots; forbidden on live service/metadata/reference descriptors.",
+      "run_at": "Model initialization cycle time for forecasts.",
+      "issued_at": "Time the forecast product was published by the provider.",
+      "valid_from": "Start of validity interval for forecast, astronomical, or simulation snapshots.",
+      "valid_to": "End of validity interval for forecast, astronomical, or simulation snapshots.",
+      "retrieved_at": "Instant the catalog snapshot or metadata was fetched from the provider.",
+      "checked_at": "Instant availability or freshness was last verified (record.update.checked_at)."
+    },
+    "ordering_invariants": [
+      "run_at <= issued_at",
+      "valid_from <= valid_to",
+      "issued_at <= retrieved_at",
+      "observed_at <= retrieved_at",
+      "retrieved_at <= checked_at"
+    ],
+    "meaning_requirements": {
+      "observation": ["observed_at"],
+      "forecast": ["run_at", "issued_at", "valid_from", "valid_to"],
+      "astronomical": ["valid_from", "valid_to"],
+      "simulation": ["valid_from", "valid_to"]
+    }
+  },
+  "wind": {
+    "canonical_direction_convention": "meteorological_from_deg",
+    "meteorological_from_deg": {
+      "range_deg": [0, 360],
+      "zero_deg_meaning": "Wind blowing FROM True North (toward South)",
+      "ninety_deg_meaning": "Wind blowing FROM True East (toward West)",
+      "rotation": "clockwise from True North",
+      "barb_convention": "Wind barbs point upwind (into the direction the wind comes FROM)"
+    },
+    "particle_travel_direction_deg": {
+      "formula": "(wind_from_deg + 180) % 360",
+      "meaning": "Downwind bearing toward which air/particles move",
+      "town_xz_unit_vector": {
+        "axes": "+X = East, +Z = South",
+        "dx": "-sin(radians(wind_from_deg))",
+        "dz": "cos(radians(wind_from_deg))",
+        "source_reference": "tools/wind-and-tide/index.html"
+      }
+    },
+    "cardinal_examples": [
+      {"name": "North wind", "wind_from_deg": 0.0, "particle_travel_deg": 180.0, "dx": 0.0, "dz": 1.0},
+      {"name": "East wind", "wind_from_deg": 90.0, "particle_travel_deg": 270.0, "dx": -1.0, "dz": 0.0},
+      {"name": "South wind", "wind_from_deg": 180.0, "particle_travel_deg": 0.0, "dx": 0.0, "dz": -1.0},
+      {"name": "West wind", "wind_from_deg": 270.0, "particle_travel_deg": 90.0, "dx": 1.0, "dz": 0.0}
+    ]
+  },
+  "units": {
+    "speed": {
+      "canonical_marine_display_unit": "kn",
+      "knots_to_ms": 0.5144444444444445,
+      "exact_knots_to_ms_fraction": "1852/3600",
+      "ms_to_knots": 1.9438444924406048,
+      "exact_ms_to_knots_fraction": "3600/1852"
+    },
+    "length": {
+      "international_foot_to_m": 0.3048,
+      "m_to_international_foot": 3.280839895013123,
+      "us_survey_foot_to_m": 0.30480060960121924,
+      "exact_us_survey_foot_to_m_fraction": "1200/3937",
+      "m_to_us_survey_foot": 3.2808333333333335,
+      "exact_m_to_us_survey_foot_fraction": "3937/1200"
+    }
+  }
+}

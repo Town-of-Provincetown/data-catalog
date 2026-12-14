@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "property.landmarks",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown 11 hero civic, maritime, and lifeline landmarks with search index keys",
+  "owner": "built",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (OpenStreetMap, MassGIS Building_Structures, & USGS 3DEP)",
+  "source_key": "public/data/buildings/landmarks.json;search_index.json",
+  "citation": "MacMillan pipeline/build_buildings_roads.py hero landmarks (OSM ways + MassGIS maskedStructIds + USGS 3DEP 1m ground elevation) and src/ui/search.ts quick-jump search index",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["built", "flood", "marine", "pack", "wind"],
+  "parents": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts 11 hero landmarks (pilgrim_monument, town_hall, public_library, long_point_light, wood_end_light, race_point_light, uscg_station_provincetown, uscg_race_point, pvc_airport, wastewater_plant, fire_station) from OSM ways and MassGIS Building_Structures, grounds footprints on the 3.125 ft / 1m DEM, assigns curated architectural heights (e.g., Pilgrim Monument 252.0 ft), records maskedStructIds excluded from generic buildings, and indexes 2,086 search keys (11 lm:<id> entries + 2,075 deduplicated building address/LOC_ID entries) in search_index.json.",
+  "quality": "Verified all 11 landmarks, EPSG:2249/Town XZ coordinates, and search_index.json count (2,086) against macmillan/public/data/buildings/landmarks.json at prod ce8cd11. Height values are published/curated reference figures (e.g. lighthouse focal/tower heights) rather than surveyed LiDAR DSM heights.",
+  "rights": {
+    "access": "public",
+    "license": "ODbL 1.0 (OSM geometries) + MassGIS Public Open Data + Public Domain (USGS 3DEP)",
+    "evidence": "All 11 civic/maritime landmarks are public-facing facilities with public addresses and curated non-sensitive metadata.",
+    "attribution": "Town of Provincetown · OpenStreetMap contributors · MassGIS · USGS 3DEP",
+    "redistribution": "permitted",
+    "cache": "All 11 landmarks exported as flat WGS84 GeoJSON under products/built/data/landmarks.geojson.",
+    "fields": [
+      "id",
+      "name",
+      "category",
+      "neighborhood",
+      "addr",
+      "loc_id",
+      "ground_navd88_ft",
+      "ground_min_ft",
+      "height_ft",
+      "top_navd88_ft",
+      "area_sq_ft",
+      "masked_struct_ids"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.25, 42.02, -70.16, 42.08],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "Landmark footprint centroids in EPSG:2249 / WGS84",
+    "nodata": "empty string for landmarks without a matched assessor loc_id",
+    "uncertainty": "Ground elevation ~0.33 ft RMSEz; architectural heights +/- 1-3 ft"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (2026 digital twin hero landmark registry)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/landmarks.geojson",
+    "format": "geojson",
+    "sha256": "d213aeb663f31dc6ca7c6944dd0f553f5ae2f64458bca2835229750ed30ff584"
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing landmarks.geojson and search_index.json."
+  }
+}

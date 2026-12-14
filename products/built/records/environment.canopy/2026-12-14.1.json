@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "environment.canopy",
+  "edition": "2026-12-14.1",
+  "title": "Ortho-derived tree canopy placements and species proxy grid (trees.bin)",
+  "owner": "built",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (derived from MassGIS Spring 2023 Orthos, OSM landcover, & USGS 3DEP)",
+  "source_key": "public/data/canopy/trees.bin;manifest.json",
+  "citation": "MacMillan pipeline/build_buildings_roads.py build_tree_canopy() (MassGIS 2023 z16 orthos ExG mask + OSM landcover + USGS 3DEP 1m elevation)",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["built", "flood", "marine", "pack", "wind"],
+  "parents": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Classifies vegetation pixels from MassGIS Spring 2023 z16 orthos using Excess Green (ExG) within Town boundary and OSM landcover zones while masking out buildings and roads; samples ground elevation rounded to integer ft NAVD88 (range [6, 91] ft) and assigns procedural canopy heights (10-46 ft) and species codes (0=Pitch Pine 3,675; 1=Beech/White Oak 1,270; 2=Scrub Oak/Red Cedar 2,324; 3=Village Shade Tree 498) across 7,767 trees packed as 10-byte little-endian int16 records (x, y_navd88, z, height_ft, species_code).",
+  "quality": "Verified 7,767 int16 records (77,670 bytes) and integer-foot units in macmillan/public/data/canopy/manifest.json at prod ce8cd11. Species and tree heights are procedural ecological proxies derived from 2023 ortho greenness and landcover class—not an individual arborist tree survey.",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS Public Open Data + ODbL 1.0 (OSM landcover) + Public Domain (USGS 3DEP)",
+    "evidence": "Derived strictly from public MassGIS orthos, OSM landcover, and USGS 3DEP in pipeline/build_buildings_roads.py.",
+    "attribution": "MassGIS · OpenStreetMap contributors · USGS 3DEP · Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Packed binary public/data/canopy/trees.bin and manifest.json reside in MacMillan.",
+    "fields": ["x", "y_navd88", "z", "height_ft", "species_code"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.25, 42.02, -70.14, 42.08],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "Integer ft coordinates and elevation (y_navd88 scale 1.0 ft, range [6, 91] ft NAVD88)",
+    "nodata": "none",
+    "uncertainty": "Integer-foot quantization (+/- 0.5 ft); procedural tree locations and species proxy"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (Spring 2023 ortho vegetation mask)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer",
+    "recipe": "Run pipeline/build_buildings_roads.py build_tree_canopy() over MassGIS 2023 z16 orthos, OSM landcover, and core DEM to produce 7,767 10-byte int16 records in public/data/canopy/trees.bin."
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing trees.bin and canopy/manifest.json."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "consumer": "built",
+  "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"},
+    {"id": "coast.structures", "edition": "2026-12-14.1"},
+    {"id": "property.parcels", "edition": "2026-12-14.1"},
+    {"id": "property.assessments", "edition": "2026-12-14.1"},
+    {"id": "property.buildings", "edition": "2026-12-14.1"},
+    {"id": "property.landmarks", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.roads", "edition": "2026-12-14.1"},
+    {"id": "environment.canopy", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "public/data/buildings/manifest.json (3,282 buildings across 5 neighborhood JSON chunks)",
+    "public/data/buildings/landmarks.json (11 hero landmarks)",
+    "public/data/buildings/search_index.json (2,086 search keys)",
+    "public/data/roads/roads.json (785 segments, 61.38 mi)",
+    "public/data/canopy/trees.bin & manifest.json (7,767 10-byte int16 canopy records)"
+  ],
+  "exclusions": [
+    "7 MassGIS building footprints in MacMillan Pier hero insert mask",
+    "11 MassGIS building footprints replaced by hero landmarks",
+    "Assessor personal fields (owner names, mailing addresses, personal contact identifiers) excluded from public outputs",
+    ".cache/gis/vectors/ and .cache/gis/osm/ local build caches (gitignored)"
+  ]
+}

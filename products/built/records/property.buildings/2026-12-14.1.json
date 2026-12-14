@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "property.buildings",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown 3D building footprints reconciled with MassGIS parcels and 1m LiDAR ground elevations",
+  "owner": "built",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "MassGIS (Bureau of Geographic Information) & Town of Provincetown",
+  "source_key": "Building_Structures;Massachusetts_Property_Tax_Parcels",
+  "citation": "MassGIS Building_Structures FeatureServer/0 (TOWN_ID=242, 3,300 raw footprints) joined to Massachusetts_Property_Tax_Parcels (TOWN_ID=242) via LOC_ID and grounded on USGS 3DEP 1m / core 3.125 ft DEM in MacMillan pipeline/build_buildings_roads.py",
+  "vintage": "2026",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["built", "flood", "marine", "pack", "wind"],
+  "parents": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Fetches 3,300 raw MassGIS Building_Structures polygons (TOWN_ID=242, EPSG:2249); excludes 7 footprints inside the MacMillan Pier hero insert mask (pierS in [0,1350], eastOffset in [-135,400]) and 11 hero landmark footprints modeled separately in property.landmarks, yielding 3,282 bundled structures partitioned across 5 neighborhood chunks (west_end=1,269, center=880, east_end=514, upland=496, seashore=123). Spatially joins each footprint to aggregated LOC_ID parcel/assessor records (3,231 matched = 98.45% across 2,087 unique LOC_IDs; 51 unmatched with null locId; condo parcels aggregated via max(TOTAL_VAL) / sum(BLDG_VAL)), samples groundMedianFt and groundMinFt from the 3.125 ft DEM, and applies a strict public attribute allowlist.",
+  "quality": "Reconciles 3,300 raw -> 3,282 bundled + 7 pier-masked + 11 hero-masked structures against macmillan/public/data/buildings/manifest.json at prod ce8cd11. Multiple structures can share one LOC_ID (656 shared LOC_IDs, up to 26 structures on one parcel) and 51 structures have unmatched locId; downstream value aggregation must deduplicate by locId. Roof geometry (eave/ridge/roofType) is procedurally calibrated from parcel style/stories/area, not surveyed roof measurements.",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS Public Open Data (EOEA / Bureau of Geographic Information)",
+    "evidence": "Public MassGIS ArcGIS REST FeatureServer endpoints (Building_Structures and Massachusetts_Property_Tax_Parcels); strict public attribute allowlist omits owner names, mailing addresses, and personal identifiers.",
+    "attribution": "MassGIS (Bureau of Geographic Information) · Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Cleared 5-record WGS84 GeoJSON sample committed under products/built/data/buildings_sample.geojson illustrating single-parcel, shared-LOC_ID, condo, and unmatched-LOC_ID cases.",
+    "fields": [
+      "id",
+      "neighborhood",
+      "loc_id",
+      "addr",
+      "use_code",
+      "use_desc",
+      "zoning",
+      "year_built",
+      "stories",
+      "style",
+      "bldg_val",
+      "total_val",
+      "ground_navd88_ft",
+      "ground_min_ft",
+      "eave_ft",
+      "ridge_ft",
+      "roof_type",
+      "area_sq_ft"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.20, 42.03, -70.18, 42.05],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "MassGIS 2D building footprints simplified at 0.8 ft tolerance; 3.125 ft DEM grounding",
+    "nodata": "empty string or null for unmatched loc_id / missing assessor fields",
+    "uncertainty": "Footprint planimetric accuracy per MassGIS structures; ground elevation ~0.33 ft RMSEz; roof heights modeled"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (MassGIS structures + FY26 standardized assessor join)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/buildings_sample.geojson",
+    "format": "geojson",
+    "sha256": "53a46f5f87cbecb4c274237d9576d34cf73fdc42139105f5f6aa25404d165281"
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing bundled neighborhood JSON chunks and manifest."
+  }
+}

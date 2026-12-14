@@ -1,0 +1,269 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1886676,
+          42.0522131
+        ]
+      },
+      "properties": {
+        "id": "pilgrim_monument",
+        "name": "Pilgrim Monument",
+        "category": "monument",
+        "neighborhood": "center",
+        "addr": "1 High Pole Hill Rd",
+        "loc_id": "M_308556_867711",
+        "ground_navd88_ft": 89.95,
+        "ground_min_ft": 89.49,
+        "height_ft": 252.0,
+        "top_navd88_ft": 341.95,
+        "area_sq_ft": 835.2,
+        "masked_struct_ids": "308548_867703"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.187603,
+          42.0512756
+        ]
+      },
+      "properties": {
+        "id": "town_hall",
+        "name": "Provincetown Town Hall",
+        "category": "municipal",
+        "neighborhood": "center",
+        "addr": "260 Commercial St",
+        "loc_id": "M_308646_867600",
+        "ground_navd88_ft": 8.6,
+        "ground_min_ft": 4.89,
+        "height_ft": 105.0,
+        "top_navd88_ft": 113.6,
+        "area_sq_ft": 7455.4,
+        "masked_struct_ids": "308638_867600"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1844256,
+          42.0535113
+        ]
+      },
+      "properties": {
+        "id": "public_library",
+        "name": "Provincetown Public Library",
+        "category": "municipal",
+        "neighborhood": "center",
+        "addr": "356 Commercial St",
+        "loc_id": "M_308903_867848",
+        "ground_navd88_ft": 26.37,
+        "ground_min_ft": 21.1,
+        "height_ft": 72.0,
+        "top_navd88_ft": 98.37,
+        "area_sq_ft": 5861.5,
+        "masked_struct_ids": "308897_867853"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1686358,
+          42.0331315
+        ]
+      },
+      "properties": {
+        "id": "long_point_light",
+        "name": "Long Point Light",
+        "category": "lighthouse",
+        "neighborhood": "seashore",
+        "addr": "Long Point Spit",
+        "loc_id": "",
+        "ground_navd88_ft": 4.96,
+        "ground_min_ft": 4.57,
+        "height_ft": 39.4,
+        "top_navd88_ft": 44.36,
+        "area_sq_ft": 361.2,
+        "masked_struct_ids": "310240_865610"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1934443,
+          42.0212198
+        ]
+      },
+      "properties": {
+        "id": "wood_end_light",
+        "name": "Wood End Light",
+        "category": "lighthouse",
+        "neighborhood": "seashore",
+        "addr": "Wood End Spit",
+        "loc_id": "",
+        "ground_navd88_ft": 9.42,
+        "ground_min_ft": 9.17,
+        "height_ft": 39.4,
+        "top_navd88_ft": 48.82,
+        "area_sq_ft": 255.8,
+        "masked_struct_ids": "308206_864255"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2431021,
+          42.0623202
+        ]
+      },
+      "properties": {
+        "id": "race_point_light",
+        "name": "Race Point Light",
+        "category": "lighthouse",
+        "neighborhood": "seashore",
+        "addr": "Race Point",
+        "loc_id": "",
+        "ground_navd88_ft": 10.19,
+        "ground_min_ft": 9.75,
+        "height_ft": 45.9,
+        "top_navd88_ft": 56.09,
+        "area_sq_ft": 207.7,
+        "masked_struct_ids": "304026_868758"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.191686,
+          42.0448577
+        ]
+      },
+      "properties": {
+        "id": "uscg_station_provincetown",
+        "name": "USCG Station Provincetown",
+        "category": "uscg",
+        "neighborhood": "west_end",
+        "addr": "125 Commercial St",
+        "loc_id": "M_308371_866869",
+        "ground_navd88_ft": 9.58,
+        "ground_min_ft": 8.8,
+        "height_ft": 32.0,
+        "top_navd88_ft": 41.58,
+        "area_sq_ft": 6012.2,
+        "masked_struct_ids": "308301_866889"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2202857,
+          42.0788239
+        ]
+      },
+      "properties": {
+        "id": "uscg_race_point",
+        "name": "Race Point Coast Guard / Ranger Station",
+        "category": "uscg",
+        "neighborhood": "seashore",
+        "addr": "200 Race Point Rd (Coast Guard Station Rd)",
+        "loc_id": "",
+        "ground_navd88_ft": 39.52,
+        "ground_min_ft": 37.81,
+        "height_ft": 24.0,
+        "top_navd88_ft": 63.52,
+        "area_sq_ft": 1413.4,
+        "masked_struct_ids": "305887_870619"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2167984,
+          42.0761128
+        ]
+      },
+      "properties": {
+        "id": "pvc_airport",
+        "name": "Provincetown Municipal Airport (PVC)",
+        "category": "airport",
+        "neighborhood": "seashore",
+        "addr": "176 Race Point Rd",
+        "loc_id": "",
+        "ground_navd88_ft": 6.46,
+        "ground_min_ft": 5.26,
+        "height_ft": 22.0,
+        "top_navd88_ft": 28.46,
+        "area_sq_ft": 13650.7,
+        "masked_struct_ids": "306180_870322"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2007815,
+          42.053165
+        ]
+      },
+      "properties": {
+        "id": "wastewater_plant",
+        "name": "Provincetown Wastewater Treatment Plant",
+        "category": "utility",
+        "neighborhood": "upland",
+        "addr": "200 Route 6",
+        "loc_id": "M_307530_867815",
+        "ground_navd88_ft": 44.75,
+        "ground_min_ft": 41.49,
+        "height_ft": 26.0,
+        "top_navd88_ft": 70.75,
+        "area_sq_ft": 3715.7,
+        "masked_struct_ids": "307544_867793"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1936941,
+          42.0494088
+        ]
+      },
+      "properties": {
+        "id": "fire_station",
+        "name": "Provincetown Fire Station HQ",
+        "category": "safety",
+        "neighborhood": "west_end",
+        "addr": "25 Shank Painter Rd",
+        "loc_id": "M_308169_867367",
+        "ground_navd88_ft": 7.99,
+        "ground_min_ft": 7.3,
+        "height_ft": 30.0,
+        "top_navd88_ft": 37.99,
+        "area_sq_ft": 8414.4,
+        "masked_struct_ids": "308137_867385"
+      }
+    }
+  ]
+}

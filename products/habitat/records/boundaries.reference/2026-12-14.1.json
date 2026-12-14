@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "boundaries.reference",
+  "edition": "2026-12-14.1",
+  "title": "US Census 2025 1:500k county/subdivision and NPS Cape Cod National Seashore reference boundaries",
+  "owner": "habitat",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "US Census Bureau & National Park Service (NPS)",
+  "source_key": "cb_2025_us_500k;CACO_boundary",
+  "citation": "US Census Bureau 2025 Cartographic Boundary 1:500k shapefiles (cb_2025_us_county_500k, cb_2025_us_cousub_500k, DBF 2026-04-10) and NPS Land Resources Division Cape Cod National Seashore boundary (CACO_boundary, Pub. L. 87-126, released 2026-04-22, DATE_EDIT 2026-04-02).",
+  "vintage": "2025 to 2026-08",
+  "retrieved_at": "2026-08-13T10:34:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["habitat", "towns", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Packages US Census 2025 1:500k generalized county (3,235 features, Barnstable GEOID=25001) and county subdivision (36,360 features, Provincetown GEOID=2500155500) shapefiles in EPSG:4269 alongside the NPS Cape Cod National Seashore legislated boundary (1 MultiPolygon in EPSG:26986, GeoPackage/Shapefile/GeoJSON).",
+  "quality": "Verified Census 2025 500k feature counts and NPS CACO MultiPolygon validity (~179,298,750 m2 / 44,305.69 acres in EPSG:26986). Per NPS guidance, the CACO boundary is suitable for administrative reference only and must not be used for legal title, survey, permitting, or jurisdictional boundary determinations.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government Public Domain (17 USC 105)",
+    "evidence": "Public domain US Census Cartographic Boundary Files and NPS IRMA/Data.gov CACO boundary release (reference 2317990).",
+    "attribution": "U.S. Census Bureau · National Park Service Land Resources Division",
+    "redistribution": "permitted",
+    "cache": "Source shapefiles, GeoPackage, and GeoJSON (~145.6 MB total) reside in Town GIS storage; cataloged via upstream federal distribution URLs.",
+    "fields": [
+      "GEOID",
+      "GEOIDFQ",
+      "STATEFP",
+      "COUNTYFP",
+      "COUSUBFP",
+      "NAME",
+      "NAMELSAD",
+      "PARK_CODE",
+      "PARK_NAME",
+      "UNIT_TYPE",
+      "DATE_EDIT",
+      "LEGAL_REF"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4269",
+    "working_crs": "EPSG:26986",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "MultiPolygon",
+    "bbox_wgs84": [-179.146711, -14.548699, 179.778470, 71.387815],
+    "vertical": "none",
+    "resolution": "Census 1:500,000 cartographic boundary generalization; NPS CACO legislated tract boundary",
+    "nodata": "null",
+    "uncertainty": "Cartographic/administrative reference boundaries only; not survey-grade or legally authoritative for title/permitting"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (Census 2025 DBF 2026-04-10; NPS CACO release 2026-04-22, DATE_EDIT 2026-04-02)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html",
+    "recipe": "Fetch cb_2025_us_county_500k.zip and cb_2025_us_cousub_500k.zip from US Census 2025 Cartographic Boundary Files (EPSG:4269), and fetch CACO_boundary from https://catalog.data.gov/dataset/cape-cod-national-seashore-tract-and-boundary-data (reprojected to EPSG:26986)."
+  },
+  "update": {
+    "cadence": "yearly / on federal boundary revision",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain verified 2025 Census and 2026 NPS CACO reference snapshots."
+  }
+}

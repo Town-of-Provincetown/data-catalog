@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "consumer": "habitat",
+  "revision": "town-gis-library@2026-12-01;ccs-delivery@2025-11-19;nps-caco@2026-04-22;census@2025",
+  "reads": [
+    {"id": "coast.habitat", "edition": "2026-12-14.1"},
+    {"id": "coast.eelgrass-survey", "edition": "2026-12-14.1"},
+    {"id": "boundaries.reference", "edition": "2026-12-14.1"},
+    {"id": "chart.archive", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Cataloged Northeast Ocean Data Habitat.gdb (7 regional ecological layers)",
+    "Distinguished local CCS 2025 eelgrass boundary LineStrings (coast.eelgrass-survey) from statewide MassDEP polygons (coast.eelgrass-state)",
+    "Cataloged US Census 2025 1:500k and NPS Cape Cod National Seashore reference boundaries (boundaries.reference)",
+    "Marked delivered NOAA Chart 13249 KAP (Edition 13 / 2007, NTM 2010) explicitly non-navigational historical archive (chart.archive)"
+  ],
+  "exclusions": [
+    "Supplementary Conservation and Environment eelgrass drafts/MOAs and partner municipal KML/KMZ/shapefile deliverables outside the primary register remain non-authoritative reference holdings",
+    "Historical NOAA Chart 13249_1.KAP is strictly non-navigational and must never replace current NOAA ENC products (basemap.nautical)",
+    "Bulk Habitat.gdb (~92.8 MB), Census 500k shapefiles (~145.3 MB), and CCS eelgrass shapefile remain in controlled Town GIS storage"
+  ]
+}

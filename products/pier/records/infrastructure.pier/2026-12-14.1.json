@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "infrastructure.pier",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan Pier public structural reference geometry and control network",
+  "owner": "pier",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown Marine Department (2003 TP-090 As-Built, 2018 BCE 33925-01, 2024 Foth)",
+  "source_key": "macmillan-pier-public-reference",
+  "citation": "MacMillan Digital Twin pipeline/export_pier_gis_ref.py and public/data/pier/macmillan_pier.json (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2003 TP-090 As-Built; 2018 BCE Control Network; 2024 Foth Feasibility Study",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["pier", "marine", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Transforms pier-local engineering stationing (S0=291.05, AZ_DEG=129.2025, curve R=1200 ft) to EPSG:2249 (E0=1013485.78, N0=2846356.57) and WGS84 EPSG:4326 GeoJSON. Retains 93 public Town features (14 decks/floats/buildings, 70 bent centerlines, 9 BCE control points A-I) and strips west float licensee names and private 16 MacMillan Wharf.",
+  "quality": "Public structural geometry verified against 70 as-built bents and BCE control points A-I (<0.01 ft horizontal round-trip residual). Zone inspection summaries do not represent individual pile assessments; modeled flat T-head deck (16.75 ft MLW) differs from surveyed north (16.28 ft) and south (17.28 ft) edges.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public engineering reference",
+    "evidence": "Public municipal pier plans and macmillan@origin/prod public/data/pier/macmillan_pier_reference.geojson with licensee and private-parcel features redacted.",
+    "attribution": "Town of Provincetown Marine Department; Fay, Spofford & Thorndike (TP-090); Bourne Consulting Engineering (33925-01)",
+    "redistribution": "permitted",
+    "cache": "Cleared for Git and offline meeting pack inclusion without licensee PII or private parcel geometry.",
+    "fields": [
+      "feature_id",
+      "name",
+      "category",
+      "provenance_class",
+      "zone",
+      "bent_num",
+      "station_ft",
+      "width_ft",
+      "x_pier_ft",
+      "elev_mlw_ft",
+      "elev_navd88_ft",
+      "cap_bot_mlw_ft",
+      "cap_bot_north_mlw_ft",
+      "cap_bot_south_mlw_ft",
+      "dims",
+      "source"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude (2D WGS84 GeoJSON derived from EPSG:2249 US survey feet)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.1853, 42.0490, -70.1806, 42.0515],
+    "vertical": "none",
+    "resolution": "as-built bent stationing and control point coordinates (0.01 ft source, 1e-7 deg GeoJSON)",
+    "nodata": "null for attributes not applicable to a given geometry category",
+    "uncertainty": "Control points A-I <= 0.005 ft frame conversion residual; bathymetry/deck elevations referenced to MLW (NAVD88 = MLW - 4.95 ft)"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "As-built engineering plans (2003 TP-090, 2018 BCE, 2024 Foth)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/pier_reference.geojson",
+    "format": "geojson",
+    "sha256": "60c9e7bc34a091afc76e08cf31d1572932c4ff6dc59fd98b2ca98cfd3c2fd89e"
+  },
+  "update": {
+    "cadence": "on new as-built survey or pier reconstruction milestone",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Retain pinned reference GeoJSON; keep conceptual proposals clearly separated from as-built geometry."
+  }
+}

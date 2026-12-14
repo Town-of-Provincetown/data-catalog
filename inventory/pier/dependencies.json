@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "consumer": "pier",
+  "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "harbor.reconstruction", "edition": "2026-12-14.1"},
+    {"id": "harbor.float-layout", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Public MacMillan Pier structural reference GeoJSON (decks, bents 1-70, BCE control points A-I)",
+    "MacMillan Pier cutaway section profile (Approach, Main, T-Head) and zone inspection evidence"
+  ],
+  "exclusions": [
+    "West Float Space licensee names and private tenant layouts (west_float_1w..10w)",
+    "16 MacMillan Wharf private pier deck (deck_mac16_wharf / mac16)",
+    "Operational utility coordinates, under-deck/buried line paths, and SCADA sensor identifiers (restricted under infrastructure.asset-registry)",
+    "Browser-local user-imported GeoJSON/KML features (runtime only via pierInfra.ts:importGeoJsonText)"
+  ]
+}

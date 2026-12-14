@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "basemap.nautical",
+  "edition": "2026-12-14.1",
+  "title": "Tideline New England nautical chart PMTiles (Protomaps and NOAA ENC, not for navigation)",
+  "owner": "chart",
+  "steward": "PierKeeper platform engineering",
+  "provider": "NOAA Office of Coast Survey and Protomaps",
+  "source_key": "noaa-enc-protomaps-pmtiles",
+  "citation": "NOAA Electronic Navigational Charts (ME, NH, MA, RI, CT) and Protomaps OpenStreetMap extract; NOAA ENC (not for navigation).",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["chart", "towns", "surveys", "inventory"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "scripts/chart/build.sh extracts Protomaps New England (z0-z14), dissolves NOAA ENC DEPARE (DRVAL2 <= 5.5 m) into shoals-new-england.pmtiles, and on staging builds noaa-enc-new-england.pmtiles (z10-z14 US6 > US5 > US4 scale bands) served via GET/HEAD /tiles/{file} with HTTP byte-range requests.",
+  "quality": "Compiled from official NOAA S-57 ENC cells and Protomaps vectors for harbor planning display only; explicitly not for navigation.",
+  "rights": {
+    "access": "public",
+    "license": "NOAA ENC Public Domain (17 USC 105); Protomaps / OpenStreetMap ODbL-1.0",
+    "evidence": "Verified in Town-of-Provincetown/pierkeeper scripts/chart/build.sh, backend/internal/api/chart_tiles.go, and web/src/map/basemap.ts (prod 92738430878bd96e5052392cf13cedeaf1cc8cb3 and staging 2a7569be21b5dec5fd4504f2341f9935dd10979c)",
+    "attribution": "© OpenStreetMap contributors; NOAA ENC (not for navigation)",
+    "redistribution": "permitted",
+    "cache": "PMTiles archives served with Cache-Control: public, max-age=86400 and Accept-Ranges: bytes",
+    "fields": ["DRVAL1", "DRVAL2", "VALDCO", "VALSOU", "NATSUR", "OBJNAM"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:3857",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-74.0, 40.5, -66.5, 47.6],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "m",
+      "positive": "down"
+    },
+    "resolution": "z0-z14 vector PMTiles (Protomaps base z0-z14; shoals z0-z9/z14; ENC detail z10-z14)",
+    "nodata": "null",
+    "uncertainty": "NOAA ENC S-57 chart accuracy by compilation scale (US6/US5/US4); not for navigation"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://charts.noaa.gov/ENCs/ENCs.html",
+    "recipe": "Run pierkeeper scripts/chart/build.sh to extract protomaps-new-england.pmtiles (bbox -74.0,40.5,-66.5,47.6, maxzoom 14) and compile NOAA ENC archives from ME_ENCs.zip, NH_ENCs.zip, MA_ENCs.zip, RI_ENCs.zip, and CT_ENCs.zip into shoals-new-england.pmtiles and noaa-enc-new-england.pmtiles (not for navigation)."
+  },
+  "update": {
+    "cadence": "on chart build",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Browser HEAD /tiles/protomaps-new-england.pmtiles probe falls back to Esri World Imagery while preserving non-navigation warning."
+  }
+}

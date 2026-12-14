@@ -1,0 +1,1255 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-14",
+  "census_issue": 2,
+  "baseline": {
+    "repository": "Town-of-Provincetown/data-catalog",
+    "branch": "production",
+    "revision": "ac4b68a4bc1b2c873fba3f97da79f81218c27954"
+  },
+  "summary": {
+    "town_repositories_inspected": 6,
+    "active_github_pages_sites": 4,
+    "active_railway_deployments": 3,
+    "in_scope_consumer_keys": 30,
+    "unmapped_active_consumers": 0,
+    "new_v1_v2_issues_required": 0,
+    "special_dispositions_recorded": 16,
+    "pending_steward_confirmations": [
+      "bathy (#14 / #3): active project choice and edit provenance between source survey delivery and edited working bathymetry copy",
+      "mooring (#17 / #3): clearance of external unreviewed mooring imports",
+      "access (#19): restriction review for case notes and historical access spreads",
+      "qgis (#20): active main QGIS project layer bindings vs superseded/QField copies",
+      "relay (#29): confirmation of live telemetry relay endpoint access policy",
+      "towns (#32): staging authority-research publication scope vs production"
+    ]
+  },
+  "repositories": [
+    {
+      "repo": "Town-of-Provincetown/tools",
+      "visibility": "public",
+      "default_branch": "prod",
+      "inspected_revisions": {
+        "prod": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "main": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      "github_pages": {
+        "enabled": true,
+        "url": "https://town-of-provincetown.github.io/tools/",
+        "source_branch": "main",
+        "build_type": "workflow",
+        "notes": "Workflow (.github/workflows/pages.yml) deploys main root including config.js injected from WINDY_MAP_KEY secret. Root index.html links only water-level/; wind-and-tide/, bid-manager/, and lex-lean/ remain unlinked subpaths. Topic branches wip..wip6, codex/lex-lean, and setup-environment are pre-merge/historical."
+      },
+      "other_deployments": [],
+      "consumer_keys": ["water", "wind", "bid", "lean", "embeds"]
+    },
+    {
+      "repo": "Town-of-Provincetown/macmillan",
+      "visibility": "public",
+      "default_branch": "prod",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4",
+        "gh-pages": "b1d34666c9a33833edde51e41ed86176752494d4"
+      },
+      "github_pages": {
+        "enabled": true,
+        "url": "https://town-of-provincetown.github.io/macmillan/",
+        "source_branch": "main",
+        "build_type": "workflow",
+        "notes": "publish-prod.yml on prod dispatches deploy-pages.yml on gh-pages (which checks out refs/heads/prod); main (501ac42) also has a newer workflow build with progressive LOD, ChromeOS software polish, and verification updates not yet promoted to prod (ce8cd11)."
+      },
+      "other_deployments": [
+        {
+          "platform": "Railway",
+          "role": "Telemetry relay service",
+          "url": "https://macmillan-production.up.railway.app",
+          "notes": "Live SSE/HTTP telemetry relay for MacMillan Pier infrastructure; Cloudflare Worker adapter also exists in relay/cloudflare/."
+        }
+      ],
+      "consumer_keys": [
+        "world",
+        "terrain",
+        "built",
+        "flood",
+        "marine",
+        "weather",
+        "replay",
+        "pier",
+        "relay",
+        "pack"
+      ]
+    },
+    {
+      "repo": "Town-of-Provincetown/pierkeeper",
+      "visibility": "public",
+      "default_branch": "prod",
+      "inspected_revisions": {
+        "prod": "92738430878bd96e5052392cf13cedeaf1cc8cb3",
+        "staging": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "main": "66f655fe2c2399beb5724d216492b6d53bec5ce9"
+      },
+      "github_pages": {
+        "enabled": false,
+        "url": null,
+        "source_branch": null,
+        "build_type": null,
+        "notes": "No GitHub Pages site (404)."
+      },
+      "other_deployments": [
+        {
+          "platform": "Railway",
+          "role": "Production multi-tenant harbor platform",
+          "url": "https://pierkeeper.com",
+          "notes": "Deploys prod branch (Go API + embedded React SPA + PostgreSQL/PostGIS)."
+        },
+        {
+          "platform": "Railway",
+          "role": "Staging multi-tenant harbor platform",
+          "url": "https://staging.pierkeeper.com",
+          "notes": "Deploys staging branch; includes authorityfacts research views, chart search, depth tiles handler, and mooring inspection/photo layers not yet in prod."
+        }
+      ],
+      "consumer_keys": ["chart", "towns", "surveys", "inventory", "permits"]
+    },
+    {
+      "repo": "Town-of-Provincetown/lex",
+      "visibility": "public",
+      "default_branch": "main",
+      "inspected_revisions": {
+        "main": "ad64a35cf85c191b7bbd2e48d2b08c62689c69c5",
+        "design/structure-mode": "6dcd97d141f1a13306c310ec3d6cdc3915e24518",
+        "gh-pages": "4ec9e3ee0746a7d66b94711aa76932eaa7b122f5"
+      },
+      "github_pages": {
+        "enabled": true,
+        "url": "https://town-of-provincetown.github.io/lex/",
+        "source_branch": "gh-pages",
+        "build_type": "legacy",
+        "notes": "alpha.yml on design/structure-mode (6dcd97d) builds single-file Lex.html and publishes to gh-pages (4ec9e3e) alongside index.html redirect stub. main (ad64a35) holds research markdown register and editorial workflow dispatcher."
+      },
+      "other_deployments": [],
+      "consumer_keys": ["lex"]
+    },
+    {
+      "repo": "Town-of-Provincetown/design-system",
+      "visibility": "public",
+      "default_branch": "main",
+      "inspected_revisions": {
+        "main": "a4dd5acb827db218912da8bbe1a15337b9a5d136"
+      },
+      "github_pages": {
+        "enabled": true,
+        "url": "https://town-of-provincetown.github.io/design-system/",
+        "source_branch": "main",
+        "build_type": "legacy",
+        "notes": "Static charrette workshop served directly from main; bundle.py generates optional offline dist/Provincetown.html."
+      },
+      "other_deployments": [],
+      "consumer_keys": ["design"]
+    },
+    {
+      "repo": "Town-of-Provincetown/data-catalog",
+      "visibility": "public",
+      "default_branch": "production",
+      "inspected_revisions": {
+        "production": "ac4b68a4bc1b2c873fba3f97da79f81218c27954"
+      },
+      "github_pages": {
+        "enabled": false,
+        "url": null,
+        "source_branch": null,
+        "build_type": null,
+        "notes": "Catalog repository and validation tooling; V1 target is GitHub Release v1.0.0 with deterministic build artifacts rather than GitHub Pages. Not a consumer key."
+      },
+      "other_deployments": [],
+      "consumer_keys": []
+    }
+  ],
+  "consumers": [
+    {
+      "key": "parcels",
+      "name": "Property layers and Google Earth exports",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library",
+      "steward_role": "Town GIS Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 7
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "Town parcels 2025-05 shapefile (EPSG:2249, 2,383 features)",
+        "MassGIS L3 Standardized Assessors' Parcels FY26 M242 (EPSG:2249)",
+        "MassGIS Master Address Data"
+      ],
+      "outputs": [
+        "property.parcels",
+        "property.assessments",
+        "property.addresses",
+        "WGS84 working parcel copies and Google Earth KML/KMZ derivatives"
+      ],
+      "refresh_behavior": "Manual annual/periodic assessor and MassGIS delivery refresh; KML/KMZ exports regenerated manually.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 13,
+      "v2_issue": 45
+    },
+    {
+      "key": "bathy",
+      "name": "Harbor survey and bathymetry processing",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library",
+      "steward_role": "Harbormaster & GIS Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 3
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "CCS 2025 Harbor Survey delivery (50cm GeoTIFF bathymetry)",
+        "Working edited 50cm bathymetry GeoTIFF (modified 2026-04-13)"
+      ],
+      "outputs": [
+        "survey.harbor-delivery",
+        "terrain.bathymetry-survey",
+        "terrain.bathymetry-edited"
+      ],
+      "refresh_behavior": "Static survey delivery plus manual working-grid editing; edit provenance and active edition choice pending steward confirmation.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 14,
+      "v2_issue": 47
+    },
+    {
+      "key": "sonar",
+      "name": "Sidescan and target review",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library",
+      "steward_role": "Harbormaster & GIS Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 4
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "CCS 2025 Harbor Survey 850 kHz HF and 550 kHz LF sidescan mosaics and tracklines",
+        "Sonar target point revisions (rev0 and rev1)"
+      ],
+      "outputs": [
+        "survey.sidescan",
+        "survey.targets"
+      ],
+      "refresh_behavior": "Static survey delivery and manual target review revisions.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 15,
+      "v2_issue": 49
+    },
+    {
+      "key": "habitat",
+      "name": "Habitat, boundaries and chart references",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library & Supplementary GIS Folders",
+      "steward_role": "Town GIS & Conservation Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 5,
+        "supplementary_folders": ["Conservation and Environment / Eelgrass"]
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "Northeast Ocean Data Habitat geodatabase",
+        "CCS eelgrass survey rev0 shapefile and supplementary Eelgrass folder holdings",
+        "US Census 2025 1:500k boundaries and NPS Cape Cod National Seashore boundary",
+        "NOAA Chart 13249 historical raster KAP delivery"
+      ],
+      "outputs": [
+        "coast.habitat",
+        "coast.eelgrass-survey",
+        "boundaries.reference",
+        "chart.archive"
+      ],
+      "refresh_behavior": "Static external agency deliveries and seasonal habitat survey snapshots.",
+      "access_class": "reference-only",
+      "disposition": "in-scope-v1",
+      "v1_issue": 16,
+      "v2_issue": 51
+    },
+    {
+      "key": "mooring",
+      "name": "Mooring review and field design projects",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library & Supplementary GIS Folders",
+      "steward_role": "Harbormaster Staff",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 6,
+        "supplementary_folders": ["Moorings"]
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "Mooring Redesign study boundary (2026-09-12)",
+        "Mooring Truth and Mooring Field Areas GIS projects",
+        "Flyers and LynxLog field points",
+        "Unreviewed external mooring imports (pending clearance)"
+      ],
+      "outputs": [
+        "harbor.mooring-evidence",
+        "harbor.field-design"
+      ],
+      "refresh_behavior": "Project-based manual updates; external mooring imports held pending steward review.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 17,
+      "v2_issue": 54
+    },
+    {
+      "key": "marina",
+      "name": "Marina reconstruction and float layouts",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library",
+      "steward_role": "Harbormaster & Pier Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 4
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "2008 marina and Flyers field geometric reconstructions",
+        "MacMillan West Float Spaces GeoPackage (2026-10-21)",
+        "Published reference datum point (N42 02.891 W070 11.132)"
+      ],
+      "outputs": [
+        "harbor.reconstruction",
+        "harbor.float-layout"
+      ],
+      "refresh_behavior": "Updated per measured layout or seasonal float marking plan.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 18,
+      "v2_issue": 57
+    },
+    {
+      "key": "access",
+      "name": "Chapter 91 waterfront access",
+      "area": "gis",
+      "repo_or_system": "Supplementary GIS Folders (Chapter 91 Working Group)",
+      "steward_role": "Chapter 91 Working Group Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 1,
+        "supplementary_folders": ["Chapter 91 Working Group"]
+      },
+      "deployment_urls": [],
+      "status": "active",
+      "reads": [
+        "Chapter 91 QGIS project, HHW Schofield line, 1939 harbor line, Town Landings",
+        "Duplicate parcel reference linked to property.parcels",
+        "Working group spreadsheets and case notes (restricted)"
+      ],
+      "outputs": [
+        "coast.access-reference"
+      ],
+      "refresh_behavior": "Manual working-group updates; legal determinations excluded.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 19,
+      "v2_issue": 59
+    },
+    {
+      "key": "qgis",
+      "name": "Main QGIS project and field archive",
+      "area": "gis",
+      "repo_or_system": "Staff GIS Library",
+      "steward_role": "Town GIS Steward",
+      "inspected_revisions": {
+        "staff_library_about": "2026-12-01",
+        "register_rows": 3
+      },
+      "deployment_urls": [],
+      "status": "active-with-retired-artifacts",
+      "reads": [
+        "property.parcels",
+        "terrain.bathymetry-survey / terrain.bathymetry-edited",
+        "survey.sidescan and survey.targets",
+        "coast.habitat, coast.eelgrass-survey, boundaries.reference",
+        "harbor.mooring-evidence, harbor.field-design, harbor.reconstruction, harbor.float-layout"
+      ],
+      "outputs": [
+        "projects.harbor (redacted layer-URI dependency map)",
+        "Retired QField sync package and superseded QGIS project dispositions"
+      ],
+      "refresh_behavior": "Manual desktop project maintenance; QField sync archive retired and excluded from refresh.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 20,
+      "v2_issue": 60
+    },
+    {
+      "key": "water",
+      "name": "Water Level",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/tools (water-level/index.html)",
+      "steward_role": "Harbormaster Tools Maintainer",
+      "inspected_revisions": {
+        "prod": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "main": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/tools/water-level/"
+      ],
+      "status": "active",
+      "reads": [
+        "NOAA NWPS gauge PVHM3 JSON API (water.observed, water.forecast, water.station-pvhm3)",
+        "NOAA CO-OPS station 8446121 MLLW astronomical predictions (water.astronomical)"
+      ],
+      "outputs": [
+        "Interactive Eastern Time water-level and storm-surge hydrograph page"
+      ],
+      "refresh_behavior": "Client-side live fetch on load plus automatic 10-minute polling interval (600,000 ms).",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 6,
+      "v2_issue": 39
+    },
+    {
+      "key": "wind",
+      "name": "Wind & Tide",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/tools (wind-and-tide/index.html)",
+      "steward_role": "Harbormaster Tools Maintainer",
+      "inspected_revisions": {
+        "prod": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "main": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/tools/wind-and-tide/"
+      ],
+      "status": "active-unlinked",
+      "reads": [
+        "Embedded gzip+base64 payload derived from MacMillan footprints, roads, and flood grids (property.buildings, infrastructure.roads, flood.reach)",
+        "Embedded simulated wind-field and tide-surge scenarios (demo.wind-field, demo.tide-surge, demo.extra-water)"
+      ],
+      "outputs": [
+        "Self-contained offline-capable wind and tide scenario visualization page"
+      ],
+      "refresh_behavior": "Static embedded December 6, 2026 snapshot; no live network fetch.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 7,
+      "v2_issue": 40
+    },
+    {
+      "key": "bid",
+      "name": "Bid Manager",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/tools (bid-manager/)",
+      "steward_role": "Harbormaster Tools Maintainer",
+      "inspected_revisions": {
+        "prod": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "main": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/tools/bid-manager/"
+      ],
+      "status": "active-unlinked",
+      "reads": [
+        "MockBidManagerApi seeded procurement fixture and domain types (procurement.reference, demo.bids)",
+        "Optional VITE_API_BASE_URL HTTP backend when configured"
+      ],
+      "outputs": [
+        "Procurement solicitation Q&A and addendum management React SPA (plus standalone single-file build script)"
+      ],
+      "refresh_behavior": "Browser localStorage mock state (ptown_bid_manager_prod_v1) when no backend URL is configured; unbuilt source tree on GitHub Pages.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 8,
+      "v2_issue": 41
+    },
+    {
+      "key": "lean",
+      "name": "Lex Lean shellfish pilot",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/tools (lex-lean/)",
+      "steward_role": "Civic Code Research Maintainer",
+      "inspected_revisions": {
+        "prod": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "main": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/tools/lex-lean/"
+      ],
+      "status": "active-unlinked",
+      "reads": [
+        "Pinned Town PDFs under lex-lean/regulations_source/ (general bylaws, zoning, harbor regs, parking regs) verified by SHA256SUMS",
+        "Shellfish pilot sources under lex-lean/sources/ (322 CMR 6, Town Bylaws, Recreation regs, MGL c.40 s.21D, MGL c.130 s.52)"
+      ],
+      "outputs": [
+        "law.source-editions and owned town/state regulation source records",
+        "Lean 4.19.0 Pilot.lean formal evaluation and verification.txt"
+      ],
+      "refresh_behavior": "Immutable archived snapshot retrieved 2026-12-13; verified offline via SHA-256.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 9,
+      "v2_issue": 42
+    },
+    {
+      "key": "lex",
+      "name": "Lex municipal code reader",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/lex",
+      "steward_role": "Civic Code Research Maintainer",
+      "inspected_revisions": {
+        "main": "ad64a35cf85c191b7bbd2e48d2b08c62689c69c5",
+        "design/structure-mode": "6dcd97d141f1a13306c310ec3d6cdc3915e24518",
+        "gh-pages": "4ec9e3ee0746a7d66b94711aa76932eaa7b122f5"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/lex/",
+        "https://town-of-provincetown.github.io/lex/Lex.html"
+      ],
+      "status": "active",
+      "reads": [
+        "Four pinned Town PDFs from Town-of-Provincetown/tools lex-lean/regulations_source/ (law.bylaws-general, law.bylaws-zoning, law.regs-harbor, law.regs-parking)",
+        "Curated structure JSON manifests under jurisdictions/provincetown/"
+      ],
+      "outputs": [
+        "law.reader-structure",
+        "Compiled standalone Lex.html reader on gh-pages and index.html redirect"
+      ],
+      "refresh_behavior": "Rebuilt on push to design/structure-mode or approved workflow_dispatch editorial batch via alpha.yml.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 10,
+      "v2_issue": 43
+    },
+    {
+      "key": "design",
+      "name": "Design system workshop",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/design-system",
+      "steward_role": "Design System Maintainer",
+      "inspected_revisions": {
+        "main": "a4dd5acb827db218912da8bbe1a15337b9a5d136"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/design-system/"
+      ],
+      "status": "active",
+      "reads": [
+        "Inline illustrative studies in workshop.js and identity.js for Water, Land, and Services"
+      ],
+      "outputs": [
+        "demo.workshop",
+        "Interactive design charrette site and optional offline bundle dist/Provincetown.html"
+      ],
+      "refresh_behavior": "Static site on main; user preferences stored only in browser localStorage (ppc-*).",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 11,
+      "v2_issue": 44
+    },
+    {
+      "key": "embeds",
+      "name": "Harbor Tools index and embedded views",
+      "area": "harbor-tools",
+      "repo_or_system": "Town-of-Provincetown/tools (index.html, config.example.js, docs/windy-and-secrets.md)",
+      "steward_role": "Harbormaster Tools Maintainer",
+      "inspected_revisions": {
+        "prod": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+        "main": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/tools/"
+      ],
+      "status": "active",
+      "reads": [
+        "water.station-pvhm3",
+        "views.waterfront, views.meeting-pack (MacMillan embed/query entry contracts)",
+        "Windy embed widget / Map Forecast API policy and deploy-time WINDY_MAP_KEY injection"
+      ],
+      "outputs": [
+        "views.harbor",
+        "Public launch directory and embed configuration contract"
+      ],
+      "refresh_behavior": "Static root index rebuilt on push to main via pages.yml; generates config.js at deploy time.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 12,
+      "v2_issue": 70
+    },
+    {
+      "key": "world",
+      "name": "MacMillan globe and approach imagery",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (src/ui/world.ts, pipeline/earth.py)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4",
+        "gh-pages": "b1d34666c9a33833edde51e41ed86176752494d4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "NASA GIBS Blue Marble WMS/WMTS (imagery.satellite)",
+        "EOX Sentinel-2 cloudless WMTS (imagery.satellite)",
+        "MassGIS Spring 2023 orthophotos and approach textures (imagery.aerial)"
+      ],
+      "outputs": [
+        "imagery.satellite",
+        "imagery.aerial",
+        "Cached globe and approach JPEG tiles under public/data/earth/"
+      ],
+      "refresh_behavior": "Online WMTS streaming when connected with bundled static offline fallback tiles under public/data/earth/.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 21,
+      "v2_issue": 46
+    },
+    {
+      "key": "terrain",
+      "name": "MacMillan terrain and coastal structures",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (pipeline/build_terrain.py, src/town/terrain.ts)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "USGS 3DEP 1m LiDAR (MA_CentralEastern_2021_B21)",
+        "NOAA NCEI CUDEM 1/9 and 1/3 arc-second topobathy",
+        "CCS 2025 Harbor Survey bathymetry (terrain.bathymetry-survey)"
+      ],
+      "outputs": [
+        "terrain.elevation",
+        "terrain.topobathy",
+        "coast.structures",
+        "Streamed LOD0/1/2 binary/WebP terrain tiles and water_depth_grid.bin under public/data/terrain/"
+      ],
+      "refresh_behavior": "Static deterministic Python GIS build pipeline; streamed on demand by client.",
+      "access_class": "reference-only",
+      "disposition": "in-scope-v1",
+      "v1_issue": 22,
+      "v2_issue": 48
+    },
+    {
+      "key": "built",
+      "name": "MacMillan buildings, roads and planning tools",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (pipeline/build_buildings_roads.py, src/town/)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "MassGIS Building Structures (TOWN_ID=242)",
+        "property.parcels and property.assessments (LOC_ID join)",
+        "MassDOT Roads and OpenStreetMap Overpass trails",
+        "terrain.elevation and imagery.aerial (for canopy classification)"
+      ],
+      "outputs": [
+        "property.buildings",
+        "property.landmarks",
+        "infrastructure.roads",
+        "environment.canopy",
+        "District JSON chunks, search_index.json, roads.json, and canopy trees.bin"
+      ],
+      "refresh_behavior": "Static deterministic Python GIS build pipeline; loaded on demand for town analysis.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 23,
+      "v2_issue": 50
+    },
+    {
+      "key": "flood",
+      "name": "MacMillan flood comparison and exposure",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (pipeline/build_flood_layers.py, src/sim/floodEngine.ts)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "terrain.topobathy and coast.structures",
+        "property.buildings and infrastructure.roads",
+        "FEMA NFHL Layer 28 and MA CZM MC-FRM (2030/2050/2070) REST services"
+      ],
+      "outputs": [
+        "flood.reach",
+        "flood.scenarios",
+        "flood.exposure",
+        "flood.reference",
+        "62.5 ft town and 31.25 ft core flood grids and scenario binaries under public/data/flood/"
+      ],
+      "refresh_behavior": "Static deterministic GIS build pipeline plus interactive client-side inundation and scorecard evaluation.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 24,
+      "v2_issue": 52
+    },
+    {
+      "key": "marine",
+      "name": "MacMillan marine operations",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (pipeline/build_marine_layers.py, src/sim/marineOps.ts)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "terrain.bathymetry-survey",
+        "coast.eelgrass-survey and MassDEP Eelgrass FeatureServer/0",
+        "water.observed and water.astronomical",
+        "property.landmarks and infrastructure.pier",
+        "USCG Light List Aids to Navigation"
+      ],
+      "outputs": [
+        "marine.harbor-depth",
+        "marine.navigation",
+        "coast.eelgrass-state",
+        "harbor_bathy.bin (256x256 Int16) and marine operational overlays"
+      ],
+      "refresh_behavior": "Static build pipeline for depth/eelgrass grids combined with live/selected tide levels.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 25,
+      "v2_issue": 53
+    },
+    {
+      "key": "weather",
+      "name": "MacMillan live conditions",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (src/env/environment.ts)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "water.observed, water.forecast, water.astronomical, water.station-pvhm3",
+        "NWS KPVC METAR latest observations (api.weather.gov)",
+        "Open-Meteo atmospheric forecast and marine wave APIs"
+      ],
+      "outputs": [
+        "weather.current",
+        "wind.observed",
+        "wind.model",
+        "water.waves"
+      ],
+      "refresh_behavior": "Client-side live fetch with fallback defaults when offline or provider unavailable.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 26,
+      "v2_issue": 55
+    },
+    {
+      "key": "replay",
+      "name": "MacMillan harbor history and shoreline",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (pipeline/build_replay.mjs, fetch_replay.sh, src/sim/harborReplay.ts, src/ui/shoreline.ts)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "water.astronomical (NOAA CO-OPS 8446121 predictions)",
+        "weather.current / wind.observed (IEM ASOS PVC historical observations)",
+        "MA Shoreline Change Project FeatureServer/12"
+      ],
+      "outputs": [
+        "coast.shoreline",
+        "harbor.replay",
+        "Dated replay JSON files and shore.json under public/data/replay/"
+      ],
+      "refresh_behavior": "Static deterministic replay archive built from historical dates (July and December 2024).",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 27,
+      "v2_issue": 58
+    },
+    {
+      "key": "pier",
+      "name": "MacMillan pier inspection and GIS registry",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (public/data/pier/, pipeline/export_pier_gis_ref.py, gis/qgis/)",
+      "steward_role": "Harbormaster & Pier Engineering Steward",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/"
+      ],
+      "status": "active",
+      "reads": [
+        "As-built pier plans, 2018 marina drawings, and inspection fixtures",
+        "harbor.float-layout and public/data/pier/ GeoJSON registries"
+      ],
+      "outputs": [
+        "infrastructure.pier",
+        "infrastructure.asset-registry",
+        "macmillan_pier_reference.geojson, infra_points.geojson, infra_lines.geojson, and QGIS .qml styles"
+      ],
+      "refresh_behavior": "Static versioned registry exported via pipeline scripts and loaded at app startup.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 28,
+      "v2_issue": 62
+    },
+    {
+      "key": "relay",
+      "name": "MacMillan telemetry and live status",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (relay/, pilot/edge-bridge/, pilot/email-parser/, src/sim/liveInfraAdapter.ts)",
+      "steward_role": "Harbormaster & Pier Ops Steward",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://macmillan-production.up.railway.app",
+        "https://town-of-provincetown.github.io/macmillan/?relay=https://macmillan-production.up.railway.app"
+      ],
+      "status": "active",
+      "reads": [
+        "infrastructure.asset-registry",
+        "Authenticated SCADA/edge-bridge and email-parser telemetry ingest events"
+      ],
+      "outputs": [
+        "operations.asset-status",
+        "Live SSE (/api/stream), status JSON (/api/status), and live QGIS GeoJSON feeds"
+      ],
+      "refresh_behavior": "Real-time SSE stream with 25s keepalives, 300s comm_lost watchdog, and optional ?relay= connection.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 29,
+      "v2_issue": 64
+    },
+    {
+      "key": "pack",
+      "name": "MacMillan 2D map, offline pack and exports",
+      "area": "macmillan",
+      "repo_or_system": "Town-of-Provincetown/macmillan (src/ui/waterfrontMap.ts, meetingPack.ts, roiExport.ts, ?map=2d)",
+      "steward_role": "MacMillan Digital Twin Maintainer",
+      "inspected_revisions": {
+        "prod": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+        "main": "501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      "deployment_urls": [
+        "https://town-of-provincetown.github.io/macmillan/?map=2d"
+      ],
+      "status": "active",
+      "reads": [
+        "imagery.satellite, imagery.aerial, terrain.elevation, terrain.topobathy, coast.structures",
+        "property.buildings, property.landmarks, infrastructure.roads, environment.canopy",
+        "flood.reach, flood.scenarios, flood.exposure, flood.reference",
+        "marine.harbor-depth, marine.navigation, coast.eelgrass-state",
+        "weather.current, wind.observed, wind.model, water.waves",
+        "coast.shoreline, harbor.replay, infrastructure.pier, operations.asset-status"
+      ],
+      "outputs": [
+        "views.waterfront",
+        "views.meeting-pack",
+        "Offline Cache Storage meeting pack, 2D waterfront view, share URLs, and ROI GLB/OBJ exports"
+      ],
+      "refresh_behavior": "On-demand offline Cache Storage preparation with manifest SHA-256 digest verification and stale-pack detection.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 30,
+      "v2_issue": 66
+    },
+    {
+      "key": "chart",
+      "name": "PierKeeper Tideline basemap",
+      "area": "pierkeeper",
+      "repo_or_system": "Town-of-Provincetown/pierkeeper (scripts/chart/build.sh, web/src/map/basemap.ts, web/src/tideline/)",
+      "steward_role": "PierKeeper Platform Maintainer",
+      "inspected_revisions": {
+        "prod": "92738430878bd96e5052392cf13cedeaf1cc8cb3",
+        "staging": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "main": "66f655fe2c2399beb5724d216492b6d53bec5ce9"
+      },
+      "deployment_urls": [
+        "https://pierkeeper.com",
+        "https://staging.pierkeeper.com"
+      ],
+      "status": "active",
+      "reads": [
+        "Protomaps New England vector build",
+        "NOAA ENC DEPARE shoal extractions",
+        "OpenStreetMap raster tiles and Esri World Imagery fallback",
+        "chart.archive (historical NOAA 13249 reference context)"
+      ],
+      "outputs": [
+        "basemap.street",
+        "basemap.nautical",
+        "protomaps-new-england.pmtiles, shoals-new-england.pmtiles, and Tideline MapLibre style"
+      ],
+      "refresh_behavior": "Manual chart/PMTiles build script with S3/R2 upload; browser runtime falls back to satellite if PMTiles HEAD check fails.",
+      "access_class": "public",
+      "disposition": "in-scope-v1",
+      "v1_issue": 31,
+      "v2_issue": 56
+    },
+    {
+      "key": "towns",
+      "name": "PierKeeper town directory and authority views",
+      "area": "pierkeeper",
+      "repo_or_system": "Town-of-Provincetown/pierkeeper (scripts/towns/build.sh, backend/internal/towns, staging authorityfacts)",
+      "steward_role": "PierKeeper Platform Maintainer",
+      "inspected_revisions": {
+        "prod": "92738430878bd96e5052392cf13cedeaf1cc8cb3",
+        "staging": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "main": "66f655fe2c2399beb5724d216492b6d53bec5ce9"
+      },
+      "deployment_urls": [
+        "https://pierkeeper.com",
+        "https://staging.pierkeeper.com"
+      ],
+      "status": "active",
+      "reads": [
+        "US Census TIGER 2024 New England county subdivisions (COUSUB)",
+        "boundaries.reference",
+        "Staging-only authorityfacts researched public harbor facts"
+      ],
+      "outputs": [
+        "boundaries.municipal",
+        "municipality.public-facts",
+        "new-england.geojson.gz, new-england-display.geojson.gz, and three-towns test fixtures"
+      ],
+      "refresh_behavior": "Manual Census year script rebuild; /migrate imports gzip archives when combined SHA-256 changes.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 32,
+      "v2_issue": 61
+    },
+    {
+      "key": "surveys",
+      "name": "PierKeeper survey import and depth overlays",
+      "area": "pierkeeper",
+      "repo_or_system": "Town-of-Provincetown/pierkeeper (backend/internal/ingest, raster, spatial, api/chart_tiles.go, depth_handlers.go)",
+      "steward_role": "PierKeeper Platform Maintainer",
+      "inspected_revisions": {
+        "prod": "92738430878bd96e5052392cf13cedeaf1cc8cb3",
+        "staging": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "main": "66f655fe2c2399beb5724d216492b6d53bec5ce9"
+      },
+      "deployment_urls": [
+        "https://pierkeeper.com",
+        "https://staging.pierkeeper.com"
+      ],
+      "status": "active",
+      "reads": [
+        "survey.harbor-delivery, terrain.bathymetry-survey, survey.sidescan, survey.targets (contract patterns)",
+        "basemap.street, basemap.nautical",
+        "Tenant-uploaded bathymetric GeoTIFF/CSV/XYZ/COG survey rasters and depth tiles"
+      ],
+      "outputs": [
+        "survey.layer-contract",
+        "survey.depth-tile"
+      ],
+      "refresh_behavior": "Event-driven per-tenant survey ingest job and on-demand tile/depth query rendering.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 33,
+      "v2_issue": 63
+    },
+    {
+      "key": "inventory",
+      "name": "PierKeeper harbor map and inventory",
+      "area": "pierkeeper",
+      "repo_or_system": "Town-of-Provincetown/pierkeeper (web/src/inventory, web/src/map, backend/internal/inventory)",
+      "steward_role": "PierKeeper Platform & Harbormaster Steward",
+      "inspected_revisions": {
+        "prod": "92738430878bd96e5052392cf13cedeaf1cc8cb3",
+        "staging": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "main": "66f655fe2c2399beb5724d216492b6d53bec5ce9"
+      },
+      "deployment_urls": [
+        "https://pierkeeper.com/provincetown",
+        "https://staging.pierkeeper.com/provincetown"
+      ],
+      "status": "active",
+      "reads": [
+        "harbor.mooring-evidence, harbor.field-design (evidence cross-reference)",
+        "infrastructure.asset-registry",
+        "basemap.street, basemap.nautical, boundaries.municipal, survey.depth-tile",
+        "Tenant spatial places, slips, moorings, and staging inspection/photo records"
+      ],
+      "outputs": [
+        "harbor.places",
+        "harbor.asset-types"
+      ],
+      "refresh_behavior": "Live transactional PostGIS queries with tenant-scoped RLS and public map endpoint.",
+      "access_class": "mixed",
+      "disposition": "in-scope-v1",
+      "v1_issue": 34,
+      "v2_issue": 65
+    },
+    {
+      "key": "permits",
+      "name": "PierKeeper permits, vessels and service workflows",
+      "area": "pierkeeper",
+      "repo_or_system": "Town-of-Provincetown/pierkeeper (backend/internal/permits, vessels, applications, billing, compliance, people)",
+      "steward_role": "PierKeeper Platform & Harbormaster Steward",
+      "inspected_revisions": {
+        "prod": "92738430878bd96e5052392cf13cedeaf1cc8cb3",
+        "staging": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+        "main": "66f655fe2c2399beb5724d216492b6d53bec5ce9"
+      },
+      "deployment_urls": [
+        "https://pierkeeper.com/provincetown",
+        "https://staging.pierkeeper.com/provincetown"
+      ],
+      "status": "active",
+      "reads": [
+        "municipality.public-facts",
+        "harbor.places, harbor.asset-types",
+        "Transactional permit applications, vessels, billing, compliance, and people tables (strictly local-only)"
+      ],
+      "outputs": [
+        "harbor.permit-reference",
+        "harbor.vessel-types"
+      ],
+      "refresh_behavior": "Live multi-tenant transactional API; catalog publishes only approved non-PII reference vocabularies.",
+      "access_class": "restricted",
+      "disposition": "in-scope-v1",
+      "v1_issue": 35,
+      "v2_issue": 67
+    }
+  ],
+  "special_dispositions": [
+    {
+      "item": "tools/index.html",
+      "category": "directory-with-only-links",
+      "repo": "Town-of-Provincetown/tools",
+      "revision": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+      "url": "https://town-of-provincetown.github.io/tools/",
+      "mapped_key": "embeds",
+      "v1_issue": 12,
+      "v2_issue": 70,
+      "disposition": "retained-in-scope-under-embeds",
+      "notes": "Lists only water-level/ link; does not link wind-and-tide/, bid-manager/, or lex-lean/. Accounted for under embeds (#12/#70) without adding a separate key."
+    },
+    {
+      "item": "tools/wind-and-tide/index.html",
+      "category": "unlinked-route",
+      "repo": "Town-of-Provincetown/tools",
+      "revision": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+      "url": "https://town-of-provincetown.github.io/tools/wind-and-tide/",
+      "mapped_key": "wind",
+      "v1_issue": 7,
+      "v2_issue": 40,
+      "disposition": "retained-in-scope-under-wind-and-embeds",
+      "notes": "Unlinked from tools/index.html but deployed and directly addressable as static HTML with embedded gzip+base64 MacMillan snapshot."
+    },
+    {
+      "item": "tools/bid-manager/",
+      "category": "unlinked-route",
+      "repo": "Town-of-Provincetown/tools",
+      "revision": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+      "url": "https://town-of-provincetown.github.io/tools/bid-manager/",
+      "mapped_key": "bid",
+      "v1_issue": 8,
+      "v2_issue": 41,
+      "disposition": "retained-in-scope-under-bid-and-embeds",
+      "notes": "Unlinked React/Vite source app in tools repo; pages.yml uploads raw source rather than a built dist/ bundle, while scripts/build-standalone.mjs builds a standalone artifact."
+    },
+    {
+      "item": "tools/lex-lean/",
+      "category": "unlinked-route-and-archive",
+      "repo": "Town-of-Provincetown/tools",
+      "revision": "bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+      "url": "https://town-of-provincetown.github.io/tools/lex-lean/",
+      "mapped_key": "lean",
+      "v1_issue": 9,
+      "v2_issue": 42,
+      "disposition": "retained-in-scope-under-lean-and-embeds",
+      "notes": "Unlinked from tools/index.html; serves archived PDFs and Lean 4.19.0 shellfish verification pilot read downstream by lex."
+    },
+    {
+      "item": "tools development branches (wip, wip2..wip6, codex/lex-lean, setup-environment)",
+      "category": "non-production-branches",
+      "repo": "Town-of-Provincetown/tools",
+      "revision": "multiple",
+      "url": null,
+      "mapped_key": "water",
+      "v1_issue": 6,
+      "v2_issue": 39,
+      "disposition": "retired-pre-merge-branches",
+      "notes": "Historical development branches superseded by prod/main (bc2b439); not separately deployed."
+    },
+    {
+      "item": "lex gh-pages index.html and Lex.html",
+      "category": "directory-with-only-links-and-generated-copy",
+      "repo": "Town-of-Provincetown/lex",
+      "revision": "4ec9e3ee0746a7d66b94711aa76932eaa7b122f5",
+      "url": "https://town-of-provincetown.github.io/lex/",
+      "mapped_key": "lex",
+      "v1_issue": 10,
+      "v2_issue": 43,
+      "disposition": "generated-deployment-copy",
+      "notes": "index.html is a 299-byte redirect stub; Lex.html (5.5 MB) is generated from design/structure-mode (6dcd97d) via alpha.yml."
+    },
+    {
+      "item": "macmillan gh-pages and public/data/**",
+      "category": "generated-copy",
+      "repo": "Town-of-Provincetown/macmillan",
+      "revision": "b1d34666c9a33833edde51e41ed86176752494d4",
+      "url": "https://town-of-provincetown.github.io/macmillan/",
+      "mapped_key": "pack",
+      "v1_issue": 30,
+      "v2_issue": 66,
+      "disposition": "generated-build-outputs",
+      "notes": "public/data/** holds deterministic pipeline outputs owned by #21-#28; gh-pages hosts the deploy-pages.yml workflow triggered by prod (ce8cd11), while main (501ac42) has an unpromoted Pages run."
+    },
+    {
+      "item": "macmillan ?map=2d, ?asset=, ?relay=, ?lod=progressive routes",
+      "category": "alternate-routes",
+      "repo": "Town-of-Provincetown/macmillan",
+      "revision": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+      "url": "https://town-of-provincetown.github.io/macmillan/?map=2d",
+      "mapped_key": "pack",
+      "v1_issue": 30,
+      "v2_issue": 66,
+      "disposition": "retained-in-scope-under-pack-relay-pier",
+      "notes": "Query-parameter entry modes into the single MacMillan SPA rather than separate deployments."
+    },
+    {
+      "item": "macmillan/build/ and MacMillan_Pier_3D_Model.obj",
+      "category": "legacy-prototype-archive",
+      "repo": "Town-of-Provincetown/macmillan",
+      "revision": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+      "url": null,
+      "mapped_key": "pack",
+      "v1_issue": 30,
+      "v2_issue": 66,
+      "disposition": "retired-superseded-prototype",
+      "notes": "Standalone pre-Vite static viewer template and OBJ export superseded by the Vite/Three.js digital twin."
+    },
+    {
+      "item": "macmillan/pilot/ (edge-bridge, email-parser, qr)",
+      "category": "telemetry-pilot-adapters",
+      "repo": "Town-of-Provincetown/macmillan",
+      "revision": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+      "url": null,
+      "mapped_key": "relay",
+      "v1_issue": 29,
+      "v2_issue": 64,
+      "disposition": "covered-under-relay-and-pier",
+      "notes": "Commissioning and telemetry ingestion bridges feeding relay (#29) using pier (#28) asset IDs."
+    },
+    {
+      "item": "macmillan/gis/qgis/ (.qml styles and README)",
+      "category": "qgis-companion-styles",
+      "repo": "Town-of-Provincetown/macmillan",
+      "revision": "ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0",
+      "url": null,
+      "mapped_key": "pier",
+      "v1_issue": 28,
+      "v2_issue": 62,
+      "disposition": "covered-under-pier-and-qgis",
+      "notes": "QGIS 3.x styling and forms for pier (#28) GeoJSON registries and live relay (#29) feeds."
+    },
+    {
+      "item": "design-system dist/Provincetown.html",
+      "category": "generated-copy",
+      "repo": "Town-of-Provincetown/design-system",
+      "revision": "a4dd5acb827db218912da8bbe1a15337b9a5d136",
+      "url": null,
+      "mapped_key": "design",
+      "v1_issue": 11,
+      "v2_issue": 44,
+      "disposition": "generated-offline-artifact",
+      "notes": "Optional single-file offline HTML bundle generated by bundle.py from workshop sources."
+    },
+    {
+      "item": "pierkeeper staging-only modules (authorityfacts, chart_search, depth_tiles_handler, mooring_inspections)",
+      "category": "staging-branch-divergence",
+      "repo": "Town-of-Provincetown/pierkeeper",
+      "revision": "2a7569be21b5dec5fd4504f2341f9935dd10979c",
+      "url": "https://staging.pierkeeper.com",
+      "mapped_key": "towns",
+      "v1_issue": 32,
+      "v2_issue": 61,
+      "disposition": "separated-staging-vs-prod",
+      "notes": "Staging-only modules across towns (#32), chart (#31), surveys (#33), and inventory (#34) documented separately from prod (9273843)."
+    },
+    {
+      "item": "QField sync package and superseded QGIS projects",
+      "category": "archive",
+      "repo": "Staff GIS Library",
+      "revision": "2026-12-01",
+      "url": null,
+      "mapped_key": "qgis",
+      "v1_issue": 20,
+      "v2_issue": 60,
+      "disposition": "retired-excluded-archive",
+      "notes": "Superseded field package and older QGIS project files preserved read-only and excluded from automatic refresh."
+    },
+    {
+      "item": "Supplementary GIS folders (Chapter 91 Working Group, Moorings, Conservation and Environment / Eelgrass)",
+      "category": "supplementary-gis-folders",
+      "repo": "Staff GIS Library (supplementary)",
+      "revision": "2026-12-01",
+      "url": null,
+      "mapped_key": "access",
+      "v1_issue": 19,
+      "v2_issue": 59,
+      "disposition": "mapped-to-existing-gis-keys",
+      "notes": "Chapter 91 Working Group maps to access (#19), Moorings maps to mooring (#17), and Eelgrass maps to habitat (#16)."
+    },
+    {
+      "item": "Town-of-Provincetown/data-catalog",
+      "category": "catalog-meta-repository",
+      "repo": "Town-of-Provincetown/data-catalog",
+      "revision": "ac4b68a4bc1b2c873fba3f97da79f81218c27954",
+      "url": "https://github.com/Town-of-Provincetown/data-catalog",
+      "mapped_key": null,
+      "v1_issue": 37,
+      "v2_issue": 38,
+      "disposition": "out-of-scope-meta-repo",
+      "notes": "Governance, schemas, validators, and release packaging repository; excluded from keys.json consumer list."
+    }
+  ]
+}

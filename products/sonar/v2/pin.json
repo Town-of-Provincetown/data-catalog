@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "release_version": "v1.0.0",
+  "canonical_edition": "2026-12-14.1",
+  "consumer": "sonar",
+  "v2_issue": "#49",
+  "reads": [
+    {
+      "id": "survey.harbor-delivery",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "survey.sidescan",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "survey.targets",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true,
+      "redistribution": "prohibited"
+    }
+  ],
+  "target_revisions": {
+    "rev0": {"expected_count": 796},
+    "extra_rev0": {"expected_count": 33},
+    "rev1": {"expected_count": 828}
+  },
+  "public_safe_fields": [
+    "Name",
+    "Desc",
+    "UClass1",
+    "UClass2",
+    "TLength",
+    "TWidth",
+    "Shadow",
+    "THeight",
+    "SurvDate",
+    "ID_Date",
+    "Software"
+  ],
+  "restricted_fields": [
+    "Latitude",
+    "Longitude",
+    "CSFFile",
+    "SonarFile",
+    "PingNum",
+    "Range"
+  ],
+  "crs": "EPSG:6348"
+}

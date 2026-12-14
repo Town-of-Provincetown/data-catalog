@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "consumer": "pack",
+  "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "imagery.satellite", "edition": "2026-12-14.1"},
+    {"id": "imagery.aerial", "edition": "2026-12-14.1"},
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"},
+    {"id": "terrain.topobathy", "edition": "2026-12-14.1"},
+    {"id": "coast.structures", "edition": "2026-12-14.1"},
+    {"id": "property.buildings", "edition": "2026-12-14.1"},
+    {"id": "property.landmarks", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.roads", "edition": "2026-12-14.1"},
+    {"id": "environment.canopy", "edition": "2026-12-14.1"},
+    {"id": "flood.reach", "edition": "2026-12-14.1"},
+    {"id": "flood.scenarios", "edition": "2026-12-14.1"},
+    {"id": "flood.exposure", "edition": "2026-12-14.1"},
+    {"id": "flood.reference", "edition": "2026-12-14.1"},
+    {"id": "marine.harbor-depth", "edition": "2026-12-14.1"},
+    {"id": "marine.navigation", "edition": "2026-12-14.1"},
+    {"id": "coast.eelgrass-state", "edition": "2026-12-14.1"},
+    {"id": "weather.current", "edition": "2026-12-14.1"},
+    {"id": "coast.shoreline", "edition": "2026-12-14.1"},
+    {"id": "harbor.replay", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.pier", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.asset-registry", "edition": "2026-12-14.1"},
+    {"id": "operations.asset-status", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Secondary 2D Canvas waterfront map fallback (?map=2d / WebGL2 context loss)",
+    "Board/Presentation modes (?mode=board, ?perf=balanced|high) and validated public view links (?view=)",
+    "Client-side GLB/OBJ ROI mesh exports in EPSG:2249 Town World coordinates",
+    "Offline meeting copy allowlist manifest (meeting.json) and project-scoped service worker (meeting-sw.js)"
+  ],
+  "exclusions": [
+    "Non-Ryder flood adaptation grids (west_end_barriers, long_point_dike, east_end_corridor, all_*) and mcfrm2030/2050/2070 binaries (excluded from offline meeting pack)",
+    "Live relay streams (Cache-Control: no-store, Authorization headers), third-party weather/satellite requests, and browser-local user GeoJSON imports",
+    "Legacy single-file builder outputs (build/build_digital_twin.py, MacMillan_Pier_3D_Digital_Twin.html, MacMillan_Pier_3D_Model.obj) and retired guided arrival route (retired in 2712532)"
+  ]
+}

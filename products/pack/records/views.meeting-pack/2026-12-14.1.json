@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "views.meeting-pack",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan offline meeting pack asset allowlist, digests, and permission contract",
+  "owner": "pack",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown MacMillan Digital Twin",
+  "source_key": "macmillan-meeting-pack-allowlist",
+  "citation": "MacMillan Digital Twin vite.config.ts (meetingLayers), src/ui/meetingPack.ts, and public/meeting-sw.js (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "export",
+  "synthetic": false,
+  "consumers": ["pack", "embeds"],
+  "parents": [
+    {"id": "coast.shoreline", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.pier", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Enumerates all 125 static data files (10,521,849 bytes) included by vite.config.ts:meetingLayers() in meeting.json, pairing each path with its exact SHA-256 digest, byte count, and V1 catalog ID mapping while excluding live relay, third-party services, non-Ryder scenarios, and user imports.",
+  "quality": "All 125 data file SHA-256 digests and byte sizes verified against macmillan@origin/prod (ce8cd11); __PUBLIC_DATASET__ = b18a6ab4c4eb. Note V2 migration (#66/#68) must replace unredacted pier/infra_*.geojson and westFloats entries in the upstream pack allowlist with cleared V1 artifacts.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown meeting pack manifest index (per-layer upstream terms apply)",
+    "evidence": "vite.config.ts:meetingLayers() allowlist and public/meeting-sw.js read-only fallback policy verified at origin/prod ce8cd11.",
+    "attribution": "Town of Provincetown; MassGIS; USGS; NOAA; MassCZM",
+    "redistribution": "permitted",
+    "cache": "Explicit user-initiated Cache Storage installation (1.1x quota check, SHA-256 body verification, atomic meeting-active pointer). Never caches authorization headers, no-store responses, or query-string data requests.",
+    "fields": [
+      "path",
+      "bytes",
+      "sha256",
+      "layer_group",
+      "catalog_id",
+      "edition",
+      "offline_allowed"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:4326",
+    "axes": "Town World EPSG:2249 feet (mapped to WGS84 extent for catalog spatial coverage)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.26, 42.02, -70.10, 42.09],
+    "vertical": "none",
+    "resolution": "125 static data files covering globe tiles, approach tiles, LOD0-2 terrain, Ryder/baseline flood grids, buildings, marine, replay, and pier",
+    "nodata": "non-allowlisted layers and live endpoints excluded from offline cache",
+    "uncertainty": "Offline pack represents a frozen snapshot matching meeting.json version; stale copies require Refresh while connected"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "Offline asset allowlist snapshot at macmillan@origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/meeting_pack_assets.csv",
+    "format": "csv",
+    "sha256": "8584bdbc10b0286c4be1d4d0471780612eed0e9164c77e570745b156547cadbd"
+  },
+  "update": {
+    "cadence": "recomputed on every Vite production build (meeting-manifest plugin)",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Abort installation, delete staging cache, and preserve previous verified meeting-active pointer."
+  }
+}

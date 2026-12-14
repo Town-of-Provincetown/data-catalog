@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "views.waterfront",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan secondary 2D waterfront map, board/share views, and ROI export views",
+  "owner": "pack",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown MacMillan Digital Twin",
+  "source_key": "macmillan-views-waterfront",
+  "citation": "MacMillan Digital Twin src/ui/{waterfrontMap,boardMode,presentation,share,roiExport}.ts, src/core/viewState.ts, and build/build_digital_twin.py (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "export",
+  "synthetic": false,
+  "consumers": ["pack", "embeds"],
+  "parents": [
+    {"id": "coast.shoreline", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.pier", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Loads 2D Canvas DEM grids (dem_town.bin, dem_core.bin), building search indices with multi-structure parcel selection (#map-structure), road segments, pier section schematic, Long Point shoreline overlay, and harbor replay state; validates ?view= share URLs against __PUBLIC_DATASET__ (b18a6ab4c4eb) and retired layer slots [10, 27]; exports local GLB/OBJ ROI meshes in EPSG:2249 Town World coordinates.",
+  "quality": "Verified across origin/prod (ce8cd11) with WebGL-disabled 2D fallback, board touch/performance modes, share-link schema validation, and EPSG:2249 ROI export headers. Legacy build/build_digital_twin.py and guided arrival (2712532) are documented as superseded/retired.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public digital twin view specification",
+    "evidence": "Public GitHub Pages deployment (https://town-of-provincetown.github.io/macmillan/) and inspected macmillan@origin/prod source.",
+    "attribution": "Town of Provincetown; MassGIS; NOAA; USGS; MassCZM",
+    "redistribution": "permitted",
+    "cache": "View links (?view=) are stateless URLs validated client-side; ROI GLB/OBJ exports are generated locally in the user browser.",
+    "fields": [
+      "dataset",
+      "target",
+      "tide",
+      "scenarios",
+      "feature",
+      "rain",
+      "orbit",
+      "datum",
+      "mode",
+      "flood",
+      "visibility",
+      "sky",
+      "captured",
+      "comparison",
+      "section",
+      "replay"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:4326",
+    "axes": "+X East, +Y Up (ft NAVD88), -Z North in Town World; lon/lat for WGS84 display",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.26, 42.02, -70.10, 42.09],
+    "vertical": "none",
+    "resolution": "31.25 ft core / 62.5 ft town 2D DEM canvas; vector building centroids and pier stations",
+    "nodata": "null layer slots (10, 27) reserved in visibility bitstring for backward share-link compatibility",
+    "uncertainty": "Inherits upstream dataset uncertainties; 2D shoreline DEM zero contour is approximate and distinct from connected flood reach"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "Public view link schema and 2D/board UI configuration at origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://town-of-provincetown.github.io/macmillan/?map=2d",
+    "recipe": "Open the deployed GitHub Pages app with ?map=2d for 2D fallback, ?mode=board for meeting display mode, or ?view=<base64url> for a validated public share link; use Tools -> Export 3D ROI for client-side GLB/OBJ exports."
+  },
+  "update": {
+    "cadence": "per production deployment from macmillan prod branch via deploy-pages.yml",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "WebGL context loss automatically falls back to 2D Canvas waterfrontMap; invalid ?view= links fall back to default pier overview."
+  }
+}

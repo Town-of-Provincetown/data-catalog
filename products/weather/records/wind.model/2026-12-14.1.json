@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "wind.model",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan Pier Open-Meteo atmospheric wind and weather model interface",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Open-Meteo",
+  "source_key": "open-meteo-forecast-pier",
+  "citation": "Open-Meteo Forecast API (https://api.open-meteo.com/v1/forecast) queried at pier coordinates (42.0497, -70.1822) with timeformat=unixtime, verified 2026-12-14T18:55:00Z.",
+  "vintage": "rolling 15-minute model nowcast (checked 2026-12-14)",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "replay", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Requests temperature_2m (F), wind_speed_10m/wind_gusts_10m (kn), wind_direction_10m (deg meteorological wind-from), weather_code (WMO), cloud_cover, precipitation, rain, showers, snowfall, and visibility using timeformat=unixtime (UTC); enforces observationTime(current.time, 60) freshness.",
+  "quality": "Verified against live Open-Meteo API response at 2026-12-14T18:55:00Z (interval=900s). Modeled grid estimate only; must be labeled 'modeled' and kept distinct from KPVC station observations and DEFAULT_WIND_BY_WEATHER presets.",
+  "rights": {
+    "access": "reference-only",
+    "license": "CC BY 4.0 (Open-Meteo free tier for non-commercial open applications)",
+    "evidence": "Open-Meteo terms of use (open-meteo.com/en/terms) and verified HTTPS GET response on 2026-12-14T18:55:00Z.",
+    "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
+    "redistribution": "prohibited",
+    "cache": "Transient live display only; expire readout after 3600s from current.time.",
+    "fields": [
+      "time",
+      "temperature_2m",
+      "apparent_temperature",
+      "relative_humidity_2m",
+      "is_day",
+      "precipitation",
+      "rain",
+      "showers",
+      "snowfall",
+      "weather_code",
+      "cloud_cover",
+      "wind_speed_10m",
+      "wind_direction_10m",
+      "wind_gusts_10m",
+      "visibility"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.21, 42.04, -70.18, 42.065],
+    "vertical": "none",
+    "resolution": "NWP grid cell interpolated to (42.0497, -70.1822)",
+    "nodata": "null or non-finite numeric fields",
+    "uncertainty": "Gridded numerical weather prediction estimate; not an anemometer measurement"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC Unix seconds (timeformat=unixtime) converted to ISO-8601 UTC Z; displayed as modeled time in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://api.open-meteo.com/v1/forecast",
+    "request": "latitude=42.0497&longitude=-70.1822&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&temperature_unit=fahrenheit&wind_speed_unit=kn&timeformat=unixtime",
+    "response_mapping": "current.time (unixtime) -> valid_at (UTC); current.wind_speed_10m -> wind_speed_kt; current.wind_gusts_10m -> wind_gust_kt; current.wind_direction_10m -> wind_from_deg_true; current.weather_code -> wmo_code",
+    "max_age_seconds": 3600
+  },
+  "update": {
+    "cadence": "15-minute current step, 5-minute client poll",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Fall back to fresh KPVC wind speed/direction if available; otherwise display 'Weather feed unavailable' and keep DEFAULT_WIND_BY_WEATHER clearly non-observational."
+  }
+}

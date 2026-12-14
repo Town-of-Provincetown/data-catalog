@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "weather.current",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan Pier composite live conditions interface and fallback contract",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown MacMillan Digital Twin (orchestrating NOAA and Open-Meteo feeds)",
+  "source_key": "macmillan-src-env-environment",
+  "citation": "MacMillan Digital Twin src/env/environment.ts and src/env/observations.ts (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["weather", "replay", "pack"],
+  "parents": [
+    {"id": "wind.observed", "edition": "2026-12-14.1"},
+    {"id": "wind.model", "edition": "2026-12-14.1"},
+    {"id": "water.waves", "edition": "2026-12-14.1"},
+    {"id": "water.observed", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Orchestrates parallel fetches to NOAA NWPS PVHM3 (water.observed), NWS KPVC METAR (wind.observed), Open-Meteo atmospheric (wind.model), and Open-Meteo marine (water.waves); applies observationTime staleness/skew gates (60m for PVHM3/Open-Meteo, 90m for KPVC, -5m future skew); converts PVHM3 MLLW to NAVD88 via mllw + mlwOffset - 4.95; and falls back to KPVC wind or illustrative DEFAULT_WIND_BY_WEATHER defaults when feeds fail.",
+  "quality": "Runtime composite interface only; keeps station observations (KPVC, PVHM3), provider model estimates (Open-Meteo), solar ephemeris, and illustrative DEFAULT_WIND_BY_WEATHER presets strictly separate. Note origin/main (501ac42) lacks observations.ts expiry timers present in origin/prod (ce8cd11).",
+  "rights": {
+    "access": "reference-only",
+    "license": "Mixed upstream terms (U.S. Government public domain NOAA/NWS + CC BY 4.0 Open-Meteo)",
+    "evidence": "Inspected macmillan@origin/prod src/env/environment.ts and upstream provider terms on 2026-12-14T18:55:00Z.",
+    "attribution": "NOAA NWPS/NWS, Open-Meteo.com (CC BY 4.0), Town of Provincetown",
+    "redistribution": "prohibited",
+    "cache": "No redistribution as a combined feed; runtime client memory only with automatic expiry.",
+    "fields": [
+      "weather",
+      "windKt",
+      "windDirDeg",
+      "isoDate",
+      "hour",
+      "livePinned"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.225, 42.035, -70.18, 42.075],
+    "vertical": "none",
+    "resolution": "composite pier and KPVC station point interfaces",
+    "nodata": "null or expired readouts replaced by explicit status text",
+    "uncertainty": "Combines observed station readings with gridded NWP estimates and illustrative defaults; never treat composite state as uniform measurement"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC timestamps validated via observationTime() and rendered in America/New_York (EST/EDT)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Composite runtime client orchestration combining public NOAA/NWS services, CC BY 4.0 Open-Meteo non-commercial services, and illustrative UI defaults; consumers must query upstream service descriptors directly."
+  },
+  "update": {
+    "cadence": "5-minute refresh while livePinned; 30-second local clock sync",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Retain explicit unavailable/expired notices per source; never silently present DEFAULT_WIND_BY_WEATHER as live weather."
+  }
+}

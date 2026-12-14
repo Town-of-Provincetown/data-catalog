@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "coast.structures",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown coastal flood-defense structures, breakwaters, and wharves with LiDAR crest profiles",
+  "owner": "terrain",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (OpenStreetMap geometries + USGS 3DEP 1m LiDAR elevations)",
+  "source_key": "public/data/terrain/coastal_structures.json",
+  "citation": "MacMillan pipeline/build_terrain.py (OSM Overpass/v0.6 ways 29800241, 83576604, 170402219, 29800013, 595893368, 215752503, 288247328, 769135309, 83399272, 121048550 + USGS 3DEP 1m LiDAR)",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["terrain", "built", "flood", "marine", "pack", "wind"],
+  "parents": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts 6 Provincetown coastal structure geometries (west_end_breakwater, long_point_dike, fishermans_wharf, flyers_boatyard, harbor_breakwater, coast_guard_pier) from OpenStreetMap ways, transforms WGS84 coordinates to EPSG:2249 Town XZ, samples crest elevations from USGS 3DEP 1m LiDAR in ft NAVD88, computes MLW equivalents using local assumption NAVD88_IN_MLW = 4.95 ft, and exports cleared WGS84 GeoJSON with flat public attributes.",
+  "quality": "Verified all 6 coastal structures against macmillan/public/data/terrain/coastal_structures.json at prod ce8cd11. Structural condition ratings and dates in inspector metadata are illustrative planning summaries, not certified structural engineering inspections; MLW elevations assume NAVD88_IN_MLW = 4.95 ft.",
+  "rights": {
+    "access": "public",
+    "license": "ODbL 1.0 (OpenStreetMap geometries) + Public Domain (USGS 3DEP 1m elevations)",
+    "evidence": "OSM ways retrieved via public Overpass / OSM v0.6 API; USGS 3DEP 1m public domain LiDAR; flat GeoJSON verified free of private data.",
+    "attribution": "OpenStreetMap contributors (ODbL) · USGS 3DEP · Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Cleared WGS84 GeoJSON committed under products/terrain/data/coastal_structures.geojson.",
+    "fields": [
+      "id",
+      "name",
+      "category",
+      "geometry_type",
+      "osm_way_ids",
+      "width_ft",
+      "length_ft",
+      "elev_min_navd88_ft",
+      "elev_median_navd88_ft",
+      "elev_max_navd88_ft",
+      "elev_median_mlw_ft"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.20, 42.02, -70.17, 42.06],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "OSM vector vertices with 1m USGS LiDAR crest sampling",
+    "nodata": "null",
+    "uncertainty": "OSM horizontal alignment (~1-3 m); USGS LiDAR crest sampling (~0.33 ft RMSEz)"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (2021 LiDAR crest sampling over OSM geometries)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/coastal_structures.geojson",
+    "format": "geojson",
+    "sha256": "037c162292ed21410332dea55a41882659cfb8c04dda6f68632bb93e5157143d"
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing coastal_structures.geojson and fall back to cached OSM ways."
+  }
+}

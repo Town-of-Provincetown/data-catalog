@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "terrain.elevation",
+  "edition": "2026-12-14.1",
+  "title": "USGS 3DEP 1m bare-earth land elevation transformed to Provincetown World Frame (NAVD88 ft)",
+  "owner": "terrain",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "U.S. Geological Survey (USGS) National Geospatial Program",
+  "source_key": "MA_CentralEastern_2021_B21",
+  "citation": "USGS 3DEP 1m Bare-Earth LiDAR DEM (MA_CentralEastern_2021_B21, UTM Zone 19N EPSG:26919, NAVD88 meters); transformed in MacMillan pipeline/build_terrain.py",
+  "vintage": "2021",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["terrain", "built", "flood", "marine", "pack", "wind"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "7 USGS 3DEP 1m GeoTIFF tiles (x39y466, x39y467, x40y465, x40y466, x40y467, x41y465, x41y466) in EPSG:26919 (NAVD88 meters) have hydro-flattened flat marine water areas stripped via gradient+morphology cleaning (_clean_one_usgs_tile), are warped via gdalwarp to EPSG:2249 (US survey foot) at 3.125 ft core resolution centered on Town origin (E0=1013485.78, N0=2846356.57; +X East, -Z North, +Y Up), and vertical meters are scaled to feet using M_TO_FT = 3.280839895 (international foot 1/0.3048, ~2.0 ppm offset vs US survey foot 3937/1200).",
+  "quality": "Bare-earth LiDAR QL1/QL2 (~10 cm vertical RMSEz). Hydro-flattened ocean/bay surfaces are cleared to nodata before topobathy fusion so CUDEM and CCS bathymetry govern submerged areas. M_TO_FT = 3.280839895 discrepancy vs US survey foot (~2.0 ppm) is documented in standards/reference (#5) and inventory/terrain/README.md.",
+  "rights": {
+    "access": "public",
+    "license": "Public Domain (U.S. Government Work, USGS National Map)",
+    "evidence": "Public AWS S3 staged USGS 3DEP 1m GeoTIFFs (prd-tnm.s3.amazonaws.com) without credentials.",
+    "attribution": "U.S. Geological Survey 3D Elevation Program (3DEP)",
+    "redistribution": "permitted",
+    "cache": "Source GeoTIFFs cached locally in gitignored .cache/gis/usgs_3dep_1m/; 3.125 ft work mosaic excluded from Git.",
+    "fields": ["e_ft", "n_ft", "elev_navd88_ft"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.26, 42.02, -70.13, 42.10],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "1 m native USGS 3DEP resampled to 3.125 ft Town Core master grid",
+    "nodata": "-999999.0 (float32 work GeoTIFF)",
+    "uncertainty": "USGS 3DEP 1m vertical accuracy ~0.33 ft RMSEz; international-foot vs US-survey-foot factor (~2.0 ppm)"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (2021 MA CentralEastern LiDAR bare-earth collection)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/MA_CentralEastern_2021_B21/TIFF/USGS_1M_19_x40y466_MA_CentralEastern_2021_B21.tif",
+    "recipe": "Download the 7 MA_CentralEastern_2021_B21 1m GeoTIFF tiles, strip hydro-flattened marine water via pipeline/build_terrain.py (_clean_one_usgs_tile), warp to EPSG:2249 3.125 ft grid over X[-20000,12000] Z[-14000,10000], and convert NAVD88 meters to feet via M_TO_FT=3.280839895."
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing cached USGS 3DEP 1m GeoTIFFs and derived terrain products."
+  }
+}

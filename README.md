@@ -2,7 +2,9 @@
 
 The Town will maintain a shared register of the data behind its tools. A map, a tide graph and a field project should be able to use the same approved release of a layer and explain where it came from.
 
-**Status** — **V1 Release Candidate (`v1.0.0`, `2026-12-14.1`)**. All 30 consumer surveys (`80` catalog records across `79` logical IDs: `67` `approved`, `11` `candidate`, `2` `excluded`, `1` `supersedes` edge), the [consumer census](docs/coverage.md), the [33-row GIS register reconciliation](docs/gis-register.md), and the [edition relationship audit](reports/reconciliation/v1-reconciliation.md) pass validation and build deterministically in [`releases/v1/`](releases/v1/RELEASE_NOTES.md). Pending PR review, merge to `production`, and annotated tag/GitHub Release `v1.0.0` publication; existing tools continue to use their current sources until V2 ([`#38`](https://github.com/Town-of-Provincetown/data-catalog/issues/38)).
+**[V1 is published](https://github.com/Town-of-Provincetown/data-catalog/releases/tag/v1.0.0)** at [65961c8](https://github.com/Town-of-Provincetown/data-catalog/commit/65961c843694383d19be2aac4217e8196acc9cbb). The frozen inventory has 30 manifests and 80 records for 79 logical datasets. It contains 67 approved records, 11 candidates and 2 exclusions. Existing tools still use their original sources.
+
+Read the [scope decisions after publication](docs/inventory.md#v1-closeout) before using the release. The original survey raster is authoritative. Moorings, Chapter 91 and four QGIS bindings are deferred. Published counts include historical evidence.
 
 | Milestone | Deliverable | Completion test |
 | --- | --- | --- |
@@ -13,9 +15,9 @@ The Town will maintain a shared register of the data behind its tools. A map, a 
 
 Read the [agent instructions](AGENTS.md), [record and manifest format](docs/standards/README.md) and [review policy](docs/governance.md). Run the [five local checks](scripts/catalog/README.md) before opening a pull request against `production`.
 
-- **V1 Release Bundle (`v1.0.0`):** Review the [release notes](releases/v1/RELEASE_NOTES.md), [release manifest](releases/v1/manifest.json), [catalog index](releases/v1/index.json), [coverage report](releases/v1/coverage.json), and [SHA-256 checksums](releases/v1/checksums.sha256).
+- **V1 Release Bundle (`v1.0.0`):** Review the [published notes](https://github.com/Town-of-Provincetown/data-catalog/releases/tag/v1.0.0), [release manifest](releases/v1/manifest.json), [catalog index](releases/v1/index.json), [coverage report](releases/v1/coverage.json), and [SHA-256 checksums](releases/v1/checksums.sha256).
 - **V1 Audits & Inventory:** Inspect the [inventory and issue map](docs/inventory.md), [consumer census and coverage ledger](docs/coverage.md), [staff GIS register reconciliation](docs/gis-register.md), and [V1 edition reconciliation report](reports/reconciliation/v1-reconciliation.md). Follow the [publication and migration guide](docs/plan.md) for data rules.
-- **V2 Transition:** Complete [V1 publication (`#37`)](https://github.com/Town-of-Provincetown/data-catalog/issues/37) on `production`, then [pin the release for V2 (`#38`)](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the **Blocked by** relationships on each issue before switching consumers. The [final migration report](https://github.com/Town-of-Provincetown/data-catalog/issues/71) accounts for every active tool and approved exception.
+- **V2 Transition:** [Pin the release for V2 (`#38`)](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the **Blocked by** relationships on each issue before switching consumers. The [final migration report](https://github.com/Town-of-Provincetown/data-catalog/issues/71) accounts for every active tool and approved exception.
 
 ## Who maintains what
 
@@ -30,9 +32,32 @@ Read the [agent instructions](AGENTS.md), [record and manifest format](docs/stan
 - **QGIS, Google Earth and web maps** can use different representations of the same parcel edition. Preserve the original geometry, record the reprojection, and keep a parcel identifier separate from an address or building ID.
 - **PierKeeper** can reuse chart and boundary references while each municipality retains control of its operational records. Public software does not imply public records.
 
+## Reproduce the full V1 verification
+
+Start with the [Python environment for the five checks](scripts/catalog/README.md). Full survey tests also need a sibling `macmillan` checkout containing commit `ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0`. Without it, seven source comparisons skip. The pier and coordinate tests need the [NOAA New England transformation grid](https://cdn.proj.org/us_noaa_nehpgn.tif). Without it, PROJ can silently fall back to a different operation. Keep the grid outside Git and verify it before use.
+
+Run from the repository root in Bash with the environment activated.
+
+```bash
+set -eo pipefail
+export PROJ_USER_WRITABLE_DIRECTORY="$(mktemp -d)"
+grid="$PROJ_USER_WRITABLE_DIRECTORY/us_noaa_nehpgn.tif"
+curl -fsSL https://cdn.proj.org/us_noaa_nehpgn.tif -o "$grid"
+echo "e243921d524576f4fd2826eb25da4cda278acb62702ff5e8115620661961af6d  $grid" | sha256sum -c -
+git -C ../macmillan cat-file -e ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0^{commit}
+python -B -m scripts.catalog
+python -B -m unittest $(git ls-files 'products/*/test_*.py')
+for suite in tests/reference registry/relationships releases/v1; do
+  python -B -m unittest discover -s "$suite"
+done
+sha256sum -c releases/v1/checksums.sha256
+```
+
+The release tests compare two independent builds with the frozen assets. The closeout run covered 147 tests with no skips and verified 43 checksums. These checks do not establish live provider availability or authorize a consumer migration.
+
 ## Working in parallel
 
-Start with [the open V1 issues](https://github.com/Town-of-Provincetown/data-catalog/milestone/1) or the issue map. Claim one issue and work on one branch. Each assignment names its writable paths and prerequisites. Use a separate pull request for shared files. The release owner builds the combined index from individual contributions.
+Start with [the V2 baseline](https://github.com/Town-of-Provincetown/data-catalog/issues/38) or the issue map. Claim one issue and work on one branch. Each assignment names its writable paths and prerequisites. Use a separate pull request for shared files. The release owner builds the combined index from individual contributions.
 
 During V1, add approved copies, transformations and references here. Leave consumer code, live services, project bindings and source files alone. During V2, change one consumer at a time under its own repository or department review process.
 

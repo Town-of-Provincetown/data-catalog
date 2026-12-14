@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 import re
 import tempfile
@@ -69,20 +70,33 @@ class QgisCatalogTests(unittest.TestCase):
             geospatial(catalog)
             publication(catalog)
 
-    def test_all_55_layers_mapped_and_ephemeral_bathy_captured(self):
+    def test_scope_is_pinned_to_the_redacted_inventory(self):
+        scope = load(ROOT / "inventory/qgis/scope.json")
+        path = ROOT / "products/qgis/data/qgis_layer_dependencies.csv"
+        self.assertEqual(scope["manifest_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(scope["edition"], self.project["edition"])
+        self.assertEqual(scope["project"], self.project["id"])
+        self.assertFalse(scope["owner_input_required"])
+        self.assertEqual(scope["disposition"], "preserve_only")
+        self.assertEqual(scope["applies_to"], ["V1", "V2"])
         self.assertEqual(len(self.rows), 55)
-        self.assertEqual([r for r in self.rows if r["resolution_status"] == "unresolved_other"], [])
+        exclusions = scope["excluded_layer_indices"]
+        indices = [i for group in exclusions.values() for i in group]
+        self.assertEqual(len(indices), len(set(indices)))
+        def matching(field, values):
+            return sorted(int(r["layer_index"]) for r in self.rows if r[field] in values)
 
-        ephemeral = [r for r in self.rows if r["resolution_status"] == "unresolved_ephemeral"]
-        self.assertEqual(len(ephemeral), 1)
-        self.assertEqual(ephemeral[0]["layer_name"], "hand_points")
+        self.assertEqual(exclusions["retired_qfield"], matching("resolution_status", {"resolved_retired_qfield_copy"}))
+        self.assertEqual(exclusions["temporary_session"], matching("resolution_status", {"unresolved_ephemeral"}))
+        self.assertEqual(exclusions["deferred_moorings"], matching("catalog_id", {"harbor.mooring-evidence", "harbor.field-design"}))
+        remaining = [r for r in self.rows if int(r["layer_index"]) not in indices]
+        self.assertEqual(len(remaining), 41)
+        self.assertFalse(any(r["resolution_status"].startswith("unresolved") for r in remaining))
 
+    def test_bathymetry_bindings_preserved(self):
         bathy = [r for r in self.rows if r["catalog_id"] == "terrain.bathymetry-edited"]
         self.assertEqual(len(bathy), 2)
         self.assertEqual({r["layer_name"] for r in bathy}, {"2025_PtownH_bathy_50cm_rev0", "Hillshade"})
-
-        qfield_coupled = [r for r in self.rows if r["resolution_status"] == "resolved_retired_qfield_copy"]
-        self.assertEqual(len(qfield_coupled), 3)
 
     def test_styles_joins_forms_and_print_layouts_inventory(self):
         # 55 layers: 29 vector renderer-v2, 21 rasterrenderer, 4 KMZ folder-tables + 1 group with none

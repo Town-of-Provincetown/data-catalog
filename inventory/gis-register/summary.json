@@ -1,0 +1,157 @@
+{
+  "counts_by_domain_issue": {
+    "#13": 6,
+    "#14": 3,
+    "#15": 4,
+    "#16": 5,
+    "#17": 7,
+    "#18": 4,
+    "#19": 1,
+    "#20": 3
+  },
+  "counts_by_holding_availability": {
+    "external": 4,
+    "missing": 1,
+    "verified": 28
+  },
+  "counts_by_publication_clearance": {
+    "candidate": 24,
+    "excluded": 9
+  },
+  "counts_by_register_status": {
+    "current": 28,
+    "superseded": 3,
+    "to-review": 2
+  },
+  "counts_by_tier": {
+    "export": 2,
+    "field-package": 1,
+    "other": 4,
+    "project": 3,
+    "source": 14,
+    "working": 9
+  },
+  "flagged_findings": {
+    "bathymetry_same_name_pair": {
+      "active_qgis_binding": "working (gis-reg-15)",
+      "qfield_copy_bytes": 89712367,
+      "routed_issue": "#14",
+      "shared_band_checksum": 16770,
+      "source_bytes": 89712367,
+      "source_ifd_count": 1,
+      "source_row_key": "gis-reg-02",
+      "source_sha256_prefix": "8cd939c52e82bfda",
+      "working_bytes": 120650393,
+      "working_ifd_count": 8,
+      "working_mtime_utc": "2026-04-13T16:00:53Z",
+      "working_row_key": "gis-reg-15",
+      "working_sha256_prefix": "e04963d74a41ad63"
+    },
+    "external_unreviewed_mooring_imports": {
+      "broken_cloud_shortcut_in_row": "gis-reg-31",
+      "routed_issue": "#17",
+      "row_keys": [
+        "gis-reg-16",
+        "gis-reg-17",
+        "gis-reg-22",
+        "gis-reg-31",
+        "gis-reg-33"
+      ],
+      "to_review_row_keys": [
+        "gis-reg-22",
+        "gis-reg-33"
+      ],
+      "zero_byte_files": [
+        "Rental Mooring Fields.geojson"
+      ]
+    },
+    "historical_qfield_and_superseded_projects": {
+      "main_project_ephemeral_layer_row_key": "gis-reg-26",
+      "qfield_retired_date": "2026-12-02",
+      "qfield_row_key": "gis-reg-27",
+      "qfield_unresolved_layers": 17,
+      "routed_issue": "#20",
+      "superseded_project_files": 18,
+      "superseded_projects_row_key": "gis-reg-24"
+    },
+    "missing_structures25": {
+      "decision_date": "2026-12-02",
+      "holding_availability": "missing",
+      "offered_date": "2026-12-01",
+      "routed_issue": "#13",
+      "row_key": "gis-reg-13"
+    },
+    "supplementary_gis_folders_count": 7
+  },
+  "initial_inventory_vs_reconciled_issue_counts": {
+    "#13_parcels": {
+      "initial_doc": 7,
+      "note": "LynxLog property points (gis-reg-17) reassigned to #17 moorings per register theme and V1 scope; gis-reg-28 spans 2 FY26 KMZ export files.",
+      "reconciled": 6
+    },
+    "#14_bathy": {
+      "initial_doc": 3,
+      "reconciled": 3
+    },
+    "#15_sonar": {
+      "initial_doc": 4,
+      "reconciled": 4
+    },
+    "#16_habitat": {
+      "initial_doc": 5,
+      "reconciled": 5
+    },
+    "#17_mooring": {
+      "initial_doc": 6,
+      "note": "Includes gis-reg-17 (LynxLog property points) per register Moorings theme and V1 #17 scope.",
+      "reconciled": 7
+    },
+    "#18_marina": {
+      "initial_doc": 4,
+      "reconciled": 4
+    },
+    "#19_access": {
+      "initial_doc": 1,
+      "reconciled": 1
+    },
+    "#20_qgis": {
+      "initial_doc": 3,
+      "reconciled": 3
+    }
+  },
+  "library_readme_refreshed": "2026-12-01",
+  "primary_library_holding_totals": {
+    "export_tier": {
+      "bytes": 2407064,
+      "files": 3
+    },
+    "field_package_tier": {
+      "bytes": 2091129423,
+      "files": 18
+    },
+    "project_tier": {
+      "bytes": 8042112,
+      "files": 21
+    },
+    "quarantined_duplicates": {
+      "bytes": 21230574034,
+      "files": 7824
+    },
+    "reorg_tools": {
+      "bytes": 15132318,
+      "files": 22
+    },
+    "source_tier": {
+      "bytes": 6289700352,
+      "files": 7247
+    },
+    "working_tier": {
+      "bytes": 158100781,
+      "files": 26
+    }
+  },
+  "reconciled_at": "2026-12-14T18:45:00Z",
+  "register_baseline_date": "2026-12-14",
+  "schema_version": 1,
+  "total_register_rows": 33
+}

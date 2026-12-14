@@ -1,0 +1,1234 @@
+{
+  "library_readme_refreshed": "2026-12-01",
+  "reconciled_at": "2026-12-14T18:45:00Z",
+  "register_baseline_date": "2026-12-14",
+  "register_row_count": 33,
+  "rows": [
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "survey.harbor-delivery",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "mixed",
+      "domain_issue": "#14",
+      "formats": [
+        "GeoTIFF",
+        "Shapefile",
+        "KMZ",
+        "JPG",
+        "PDF",
+        "MPKX",
+        "QGZ"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Name",
+        "Desc",
+        "Desc_",
+        "CSFFile",
+        "SonarFile",
+        "Latitude",
+        "Longitude"
+      ],
+      "notes": "Authoritative 2025 harbor seafloor and eelgrass delivery including READ_ME, original QGIS project, ArcGIS Pro map package, and target catalog; individual layers are split across rows gis-reg-02 through gis-reg-07 and gis-reg-10.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "Center for Coastal Studies (CCS) Shoreline and Seafloor Mapping Program",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS 2025 harbor survey delivery (full)",
+      "row_key": "gis-reg-01",
+      "secondary_catalog_ids": [
+        "terrain.bathymetry-survey",
+        "survey.sidescan",
+        "survey.targets",
+        "coast.eelgrass-survey",
+        "chart.archive"
+      ],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "6,877 files, 6,010,913,129 bytes (~5.60 GiB) across full delivery package",
+      "vintage": "2025-10 survey; delivered 2025-11"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "terrain.bathymetry-survey",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "raster",
+      "domain_issue": "#14",
+      "formats": [
+        "GeoTIFF"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Band_1_elevation_m"
+      ],
+      "notes": "Original CCS source bathymetry grid; shares filename with edited working copy (gis-reg-15) which adds internal pyramid IFDs and has a distinct file SHA-256.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "Center for Coastal Studies (CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS bathymetry 50 cm",
+      "row_key": "gis-reg-02",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "4608x4864 Float32 GeoTIFF, 0.5 m grid, 1 IFD, 89,712,367 bytes, band checksum 16770, min -19.080 / max -0.189, nodata -99999",
+      "vintage": "2025"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "coast.eelgrass-survey",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#16",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Name",
+        "Desc_"
+      ],
+      "notes": "Authoritative 2025 CCS eelgrass boundary lines; separate from MassDEP statewide eelgrass polygons.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "Center for Coastal Studies (CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS eelgrass boundaries rev0",
+      "row_key": "gis-reg-03",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "9 line features in EPSG:6348",
+      "vintage": "2025"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "survey.sidescan",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "raster",
+      "domain_issue": "#15",
+      "formats": [
+        "GeoTIFF"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Band_1_backscatter"
+      ],
+      "notes": "Individual sidescan sonar trackline rasters; bulk GeoTIFFs remain in authorized storage.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "Center for Coastal Studies (CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS individual sidescan lines",
+      "row_key": "gis-reg-04",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "302 GeoTIFF swaths (906 files total with .tfw/.prj), ~1.78 GB, 550 kHz and 850 kHz",
+      "vintage": "2025-10"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "survey.targets",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#15",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Name",
+        "Desc",
+        "CSFFile",
+        "SonarFile",
+        "UClass2",
+        "TLength",
+        "TWidth",
+        "THeight",
+        "Latitude",
+        "Longitude"
+      ],
+      "notes": "Acoustic sonar target points (blocks, lines, clutter) across initial rev0 delivery and 2026-06 supplements.",
+      "project_codes": [
+        "ewa",
+        "mr"
+      ],
+      "provider": "Center for Coastal Studies (CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS mooring field targets (rev0, rev1, extra rev0)",
+      "row_key": "gis-reg-05",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "rev0: 796 point features (EPSG:6348); extra rev0 supplement: 33 point features (EPSG:6348); plus rev1 archive and QML style",
+      "vintage": "2025 to 2026-06"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "survey.sidescan",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "raster",
+      "domain_issue": "#15",
+      "formats": [
+        "GeoTIFF"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Band_1_backscatter"
+      ],
+      "notes": "Full-harbor high-frequency (850 kHz) and low-frequency (550 kHz) sidescan sonar mosaics.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "Center for Coastal Studies (CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS sidescan mosaics, 850 kHz (HF) and 550 kHz (LF)",
+      "row_key": "gis-reg-06",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "HF 22801x26145 and LF 22931x26295 GeoTIFF mosaics with .ovr pyramids (~2 GB)",
+      "vintage": "2025 rev1"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "survey.targets",
+      "crs": [
+        "EPSG:6348",
+        "EPSG:4326"
+      ],
+      "data_type": "mixed",
+      "domain_issue": "#15",
+      "formats": [
+        "GeoTIFF",
+        "JPG",
+        "KMZ",
+        "PDF"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "ContactID",
+        "Latitude",
+        "Longitude"
+      ],
+      "notes": "Per-target acoustic snippet catalog; operational target coordinates remain restricted from bulk public redistribution.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "Center for Coastal Studies (CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "CCS target catalog",
+      "row_key": "gis-reg-07",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "815 GeoTIFF snippets, 799 JPG previews, 794 Google Earth KMZs, and Excel/PDF target catalog reports",
+      "vintage": "2025"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "boundaries.reference",
+      "crs": [
+        "EPSG:26986"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#16",
+      "formats": [
+        "File GDB",
+        "Shapefile",
+        "GeoPackage",
+        "GeoJSON"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "PARK_CODE",
+        "PARK_NAME",
+        "UNIT_TYPE",
+        "EDIT_DATE",
+        "STATE",
+        "SOURCE",
+        "LEGAL_REF"
+      ],
+      "notes": "Legislated boundary corresponding to Pub. L. 87-126, section 1 (1961); README documents processed derivatives.",
+      "project_codes": [],
+      "provider": "National Park Service (NPS)",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Cape Cod National Seashore boundary",
+      "row_key": "gis-reg-08",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "1 multipart boundary polygon (EPSG:26986) packaged as GDB, Shapefile, GeoPackage, and GeoJSON",
+      "vintage": "2026-08"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "property.parcels",
+      "crs": [
+        "EPSG:26986",
+        "EPSG:2249"
+      ],
+      "data_type": "mixed",
+      "domain_issue": "#13",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "LOC_ID",
+        "MAP_PAR_ID",
+        "POLY_TYPE",
+        "PROP_ID",
+        "USE_CODE",
+        "TOWN_ID"
+      ],
+      "notes": "Register lists EPSG:2249, whereas live M242 shapefile .prj verifies as EPSG:26986 (NAD83 / Mass Mainland meters); assessing DBF includes non-public owner/address fields requiring allowlist redaction in V1.",
+      "project_codes": [],
+      "provider": "MassGIS (Massachusetts Bureau of Geographic Information)",
+      "publication_clearance": "candidate",
+      "received_date": "2026-11-30",
+      "register_status": "current",
+      "register_title": "MassGIS L3 parcels and assessing FY26 (M242)",
+      "row_key": "gis-reg-09",
+      "secondary_catalog_ids": [
+        "property.assessments"
+      ],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "2,418 TaxPar polygons, 190 OthLeg polygons, 0 Misc polygons, 4,984 Assess rows, 610 use-code rows, 16 LUT rows; native shapefile CRS verified as EPSG:26986",
+      "vintage": "FY26 (CY26)"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "chart.archive",
+      "crs": [
+        "WGS84 Global Mercator"
+      ],
+      "data_type": "raster",
+      "domain_issue": "#16",
+      "formats": [
+        "KAP"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "BSB_GCP_raster"
+      ],
+      "notes": "Static historical raster chart delivered with CCS package; explicitly non-navigational archive distinct from live NOAA ENC tiles.",
+      "project_codes": [
+        "ewa"
+      ],
+      "provider": "NOAA Office of Coast Survey (delivered via CCS)",
+      "publication_clearance": "candidate",
+      "received_date": "2025-11-19",
+      "register_status": "current",
+      "register_title": "NOAA chart 13249",
+      "row_key": "gis-reg-10",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "10961x9338 BSB/KAP raster chart, 3,055,377 bytes, WGS84 Mercator GCP projection",
+      "vintage": "As delivered with 2025 CCS survey"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "coast.habitat",
+      "crs": [
+        "EPSG:4269",
+        "EPSG:3438"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#16",
+      "formats": [
+        "File GDB"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "OBJECTID",
+        "HABITAT",
+        "SOURCE"
+      ],
+      "notes": "Regional ecological habitat reference FileGDB with accompanying metadata PDFs.",
+      "project_codes": [],
+      "provider": "Northeast Ocean Data Portal",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Northeast Ocean Data habitat",
+      "row_key": "gis-reg-11",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "7 FileGDB layers (CoastalWetlands, ShellfishHabitat, usSEABEDDataQuality, EelgrassMeadows, HistoricalEelgrassExtent, GlacialMoraine_NE_Portal, GlacialMoraine_RICRMC), ~92.8 MB with metadata PDFs",
+      "vintage": "2021 to 2026"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "property.parcels",
+      "crs": [
+        "EPSG:2249"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#13",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "PID",
+        "MAPBASE",
+        "ADDRESS",
+        "LOC_ID",
+        "F_LOC_ID"
+      ],
+      "notes": "No owner or valuation fields; joins to MassGIS assessing table on LOC_ID. Exact binary duplicate verified in Chapter 91 working folder.",
+      "project_codes": [],
+      "provider": "Town of Provincetown GIS",
+      "publication_clearance": "candidate",
+      "received_date": "2026-12-01",
+      "register_status": "current",
+      "register_title": "Town parcels 2025 (parcels25)",
+      "row_key": "gis-reg-12",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "2,383 polygon features in EPSG:2249 (filename parcels20.shp; identical SHA-256 copy also held in Chapter 91 folder)",
+      "vintage": "2025-05"
+    },
+    {
+      "catalog_edition": null,
+      "catalog_id": null,
+      "crs": [],
+      "data_type": "vector",
+      "domain_issue": "#13",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "missing",
+      "key_fields": [],
+      "notes": "Offered by Town GIS with parcels25 on 2026-12-01; decided 2026-12-02 not to obtain or file in the library. Verified absent from source holdings.",
+      "project_codes": [],
+      "provider": "Town of Provincetown GIS",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "superseded",
+      "register_title": "Town structures 2025 (structures25)",
+      "row_key": "gis-reg-13",
+      "secondary_catalog_ids": [
+        "property.buildings",
+        "coast.structures"
+      ],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "0 files in source holdings (not acquired or filed)",
+      "vintage": "2025"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "boundaries.reference",
+      "crs": [
+        "EPSG:4269"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#16",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "GEOID",
+        "GEOIDFQ",
+        "STATEFP",
+        "COUNTYFP",
+        "COUSUBFP",
+        "NAME",
+        "NAMELSAD"
+      ],
+      "notes": "2025 Cartographic Boundary 1:500k shapefiles in NAD83 geographic (EPSG:4269).",
+      "project_codes": [],
+      "provider": "US Census Bureau",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "US counties and county subdivisions 500k",
+      "row_key": "gis-reg-14",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "source",
+      "verified_metrics": "3,235 county polygons and 36,360 county subdivision polygons in EPSG:4269 (NAD83 geographic), ~145.3 MB total with zips",
+      "vintage": "2025"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "terrain.bathymetry-edited",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "raster",
+      "domain_issue": "#14",
+      "formats": [
+        "GeoTIFF"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Band_1_elevation_m"
+      ],
+      "notes": "Same filename as source CCS delivery (gis-reg-02) but rewritten 2026-04-13 with internal pyramid overviews and distinct SHA-256 while Band 1 full-resolution checksum remains 16770; active main QGIS project binds here. Undocumented edit provenance requires full pixel comparison and steward confirmation in #14.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Bathymetry 50 cm, edited copy",
+      "row_key": "gis-reg-15",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "4608x4864 Float32 GeoTIFF, 0.5 m grid, 8 IFDs (1 full-res + 7 internal overviews), 120,650,393 bytes, band checksum 16770, min -19.080 / max -0.189",
+      "vintage": "Rewritten 2026-04-13"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.mooring-evidence",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#17",
+      "formats": [
+        "KMZ"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Name",
+        "Placemark_WGS84"
+      ],
+      "notes": "Third-party GPS places KMZ; unverified redistribution rights and operational mooring coordinates keep raw file excluded from public release.",
+      "project_codes": [],
+      "provider": "Flyers Boatyard (external third-party GPS export)",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Flyers boats GPS places",
+      "row_key": "gis-reg-16",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "41,875-byte KMZ in EPSG:4326",
+      "vintage": "2025-12-04"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.mooring-evidence",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "table",
+      "domain_issue": "#17",
+      "formats": [
+        "CSV"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "Latitude",
+        "Longitude",
+        "Property",
+        "Harbor",
+        "Designation"
+      ],
+      "notes": "Contains holder, contact, billing balance, and vessel registration fields; strictly excluded from public data exports (metadata or synthetic fixture only in #17).",
+      "project_codes": [],
+      "provider": "Harbormaster staff (LynxLog system export)",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "LynxLog property points",
+      "row_key": "gis-reg-17",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "314 CSV rows in EPSG:4326",
+      "vintage": "2026-06-08"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.float-layout",
+      "crs": [
+        "EPSG:2249"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#18",
+      "formats": [
+        "GeoPackage"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "label",
+        "space",
+        "kind",
+        "layout",
+        "ch_from",
+        "ch_to",
+        "width_ft",
+        "depth_ft",
+        "chainage_ft"
+      ],
+      "notes": "Measured/fitted float spaces, buffers, chainage, and west pier edge fitted to MassGIS 2025 imagery; non-public licensee column must be excluded from any public sample.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "MacMillan West float spaces",
+      "row_key": "gis-reg-18",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "8 spatial feature layers (131 total features in EPSG:2249) plus layer_styles table",
+      "vintage": "2026-10-21"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.reconstruction",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#18",
+      "formats": [
+        "GeoJSON"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "field",
+        "name",
+        "label",
+        "status",
+        "source",
+        "method",
+        "uncertainty"
+      ],
+      "notes": "Historical reconstruction polygons with documented method and uncertainty notes alongside each file.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Marina 2008 and Flyers field reconstructions",
+      "row_key": "gis-reg-19",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "3 GeoJSON files (1 polygon feature each, CRS84/EPSG:4326) plus 2 JSON method specs and 2 Markdown reconstruction notes",
+      "vintage": "2026-09"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "property.parcels",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#13",
+      "formats": [
+        "Shapefile"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "MAP_PAR_ID",
+        "LOC_ID",
+        "POLY_TYPE",
+        "MAP_NO",
+        "SITE_ADDR",
+        "USE_CODE",
+        "ZONING",
+        "TOTAL_VAL"
+      ],
+      "notes": "Reprojected working shapefile pre-joined with assessing attributes; public catalog outputs must omit personal owner/mailing attributes under field allowlist.",
+      "project_codes": [],
+      "provider": "Harbormaster staff (derived from MassGIS)",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "MassGIS parcels FY26, WGS84",
+      "row_key": "gis-reg-20",
+      "secondary_catalog_ids": [
+        "property.assessments"
+      ],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "2,418 polygon features reprojected to EPSG:4326 (~4.87 MB)",
+      "vintage": "FY26"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.field-design",
+      "crs": [
+        "EPSG:2249"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#17",
+      "formats": [
+        "GeoPackage"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "fid",
+        "name"
+      ],
+      "notes": "Study area polygon for the 2026 Mooring Redesign effort.",
+      "project_codes": [
+        "mr"
+      ],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Mooring Redesign study boundary",
+      "row_key": "gis-reg-21",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "1 boundary feature (study_boundary) in EPSG:2249",
+      "vintage": "2026-09-12"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.mooring-evidence",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "mixed",
+      "domain_issue": "#17",
+      "formats": [
+        "CSV",
+        "GeoPackage"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "ID",
+        "MooringId",
+        "MooringType",
+        "MooringLocation",
+        "LatitudeActual",
+        "LongitudeActual"
+      ],
+      "notes": "Awaiting staff review; test export containing operational mooring assignments, personal contact columns, and credential columns\u2014strictly excluded from public publication.",
+      "project_codes": [],
+      "provider": "Harbormaster staff (OnlineMooring SaaS export)",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "to-review",
+      "register_title": "Online mooring data export and points",
+      "row_key": "gis-reg-22",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "503 CSV records (207 columns) and 523 GeoPackage point features in EPSG:4326",
+      "vintage": "2025-12"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.float-layout",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#18",
+      "formats": [
+        "GeoJSON"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "label",
+        "latitude",
+        "longitude",
+        "description"
+      ],
+      "notes": "Field survey reference coordinate marker used in marina reconstruction and float alignment.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Reference point N42 02.891 W070 11.132",
+      "row_key": "gis-reg-23",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "working",
+      "verified_metrics": "1 point feature in GeoJSON (implicit WGS84/EPSG:4326) with QML style",
+      "vintage": "2026-09-09"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "projects.harbor",
+      "crs": [
+        "Mixed"
+      ],
+      "data_type": "qgis-project",
+      "domain_issue": "#20",
+      "formats": [
+        "QGS",
+        "QGZ"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "layername",
+        "datasource",
+        "provider",
+        "authid"
+      ],
+      "notes": "Superseded historical QGIS project snapshots retained unchanged; layer paths target the pre-2026-12-01 folder layout and do not resolve.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "superseded",
+      "register_title": "Earlier QGIS project versions",
+      "row_key": "gis-reg-24",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "project",
+      "verified_metrics": "18 archived files (.qgs, .qgz, .qgs~, attachment zips) across Main Project, Marina Reconstruction, and early CCS projects",
+      "vintage": "2025-12 to 2026-10"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.reconstruction",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "qgis-project",
+      "domain_issue": "#18",
+      "formats": [
+        "QGS"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "layername",
+        "datasource",
+        "provider",
+        "authid"
+      ],
+      "notes": "Active Marina Reconstruction QGIS project; retains one external local-session reference (hand_points) and binds bathymetry to the working copy.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Marina Reconstruction project",
+      "row_key": "gis-reg-25",
+      "secondary_catalog_ids": [
+        "projects.harbor"
+      ],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "project",
+      "verified_metrics": "1 QGS project (28 layers; project CRS EPSG:4326) plus attachments zip; repointed from 2026-09-09",
+      "vintage": "2026-12-01"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "projects.harbor",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "qgis-project",
+      "domain_issue": "#20",
+      "formats": [
+        "QGZ"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "layername",
+        "datasource",
+        "provider",
+        "authid"
+      ],
+      "notes": "Current main harbor QGIS project; loads edited working bathymetry (gis-reg-15) and has one ephemeral local-session layer (hand_points / mfe101_points.geojson) outside the library that will break when cleared.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Pier and Harbor QGIS Project (main)",
+      "row_key": "gis-reg-26",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "project",
+      "verified_metrics": "1 QGZ archive (55 layers; project CRS EPSG:4326); repointed from 2026-10-21",
+      "vintage": "2026-12-01"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "projects.harbor",
+      "crs": [
+        "EPSG:6348"
+      ],
+      "data_type": "mixed",
+      "domain_issue": "#20",
+      "formats": [
+        "QGS",
+        "GeoPackage",
+        "GeoTIFF",
+        "KAP"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "layername",
+        "datasource"
+      ],
+      "notes": "Retired QFieldSync package (retired 2026-12-02) kept for historical reference only; bundles an 89,712,367-byte copy of bathymetry matching CCS source and contains unresolved Flyers, Habitat, and Hand-Updated Mooring Permits layers.",
+      "project_codes": [],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "superseded",
+      "register_title": "QField package (Provincetown Harbormaster)",
+      "row_key": "gis-reg-27",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "field-package",
+      "verified_metrics": "18 files totaling 2,091,129,423 bytes (~1.95 GiB); cloud QGS references 25 layers (17 unresolved)",
+      "vintage": "2026-04 to 2026-06"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "property.parcels",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "export",
+      "domain_issue": "#13",
+      "formats": [
+        "KMZ"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "MAP_PAR_ID",
+        "LOC_ID",
+        "SITE_ADDR"
+      ],
+      "notes": "Google Earth exports derived from MassGIS FY26 parcel join; popup fields require privacy review before public catalog redistribution.",
+      "project_codes": [],
+      "provider": "Harbormaster staff (derived from MassGIS)",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Parcels FY26 KMZ (MassGIS)",
+      "row_key": "gis-reg-28",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "export",
+      "verified_metrics": "2 KMZ files (1,193,259 bytes standard + 774,787 bytes lighter web variant)",
+      "vintage": "FY26"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "property.parcels",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "export",
+      "domain_issue": "#13",
+      "formats": [
+        "KMZ"
+      ],
+      "holding_availability": "verified",
+      "key_fields": [
+        "PID",
+        "ADDRESS"
+      ],
+      "notes": "Google Earth export of Town 2025 parcels containing PID and address in popups (no personal owner fields).",
+      "project_codes": [],
+      "provider": "Harbormaster staff (derived from Town GIS)",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Town parcels 2025 KMZ",
+      "row_key": "gis-reg-29",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "export",
+      "verified_metrics": "1 KMZ file (439,018 bytes), 2,383 parcel popups",
+      "vintage": "2025-05"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "coast.access-reference",
+      "crs": [
+        "EPSG:26986",
+        "EPSG:2249"
+      ],
+      "data_type": "mixed",
+      "domain_issue": "#19",
+      "formats": [
+        "Shapefile",
+        "QGZ"
+      ],
+      "holding_availability": "external",
+      "key_fields": [
+        "LOC_ID",
+        "pid",
+        "mapbase",
+        "TLnumber",
+        "TYPE",
+        "license_nu"
+      ],
+      "notes": "Located outside primary GIS library; includes duplicate parcels25 shapefile (identical SHA-256 to gis-reg-12), unprojected Chapter_91 export, and licensee/case spreadsheets requiring redaction in #19.",
+      "project_codes": [],
+      "provider": "Town Chapter 91 Working Group / Other",
+      "publication_clearance": "candidate",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Chapter 91 layers",
+      "row_key": "gis-reg-30",
+      "secondary_catalog_ids": [
+        "property.parcels"
+      ],
+      "steward_role": "Chapter 91 / Harbor Access Steward",
+      "tier": "other",
+      "verified_metrics": "Chapter 91.qgz (5 layers), Chapter_91.shp (2,379 features, no .prj), HHW Schofield (399 features, EPSG:26986), 1939 harbor line (51 features, EPSG:26986), TownLandings (14 features, EPSG:2249-compatible), duplicate parcels25 (2,383 features), plus 3 status spreadsheets",
+      "vintage": "Various (historical 1939 to current)"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.field-design",
+      "crs": [
+        "EPSG:4326",
+        "EPSG:6348"
+      ],
+      "data_type": "qgis-project",
+      "domain_issue": "#17",
+      "formats": [
+        "QGZ"
+      ],
+      "holding_availability": "external",
+      "key_fields": [
+        "layername",
+        "datasource",
+        "authid"
+      ],
+      "notes": "Located outside primary GIS library across two sibling mooring folders (the register path combined both folder names); Mooring Truth project depends on an unresolvable external cloud-drive shortcut GeoPackage and working operational mooring data.",
+      "project_codes": [
+        "mr"
+      ],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Mooring Truth Project and Mooring Field Areas projects",
+      "row_key": "gis-reg-31",
+      "secondary_catalog_ids": [
+        "harbor.mooring-evidence",
+        "projects.harbor"
+      ],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "other",
+      "verified_metrics": "2 repointed 2026-12-01 QGZ projects in separate mooring folders (54-layer Mooring Field Areas project + 9-layer Mooring Truth project with 1 broken external cloud-shortcut GeoPackage link)",
+      "vintage": "2026-12-01"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.field-design",
+      "crs": [
+        "EPSG:2249",
+        "EPSG:6348"
+      ],
+      "data_type": "vector",
+      "domain_issue": "#17",
+      "formats": [
+        "GeoPackage"
+      ],
+      "holding_availability": "external",
+      "key_fields": [
+        "field_id",
+        "parcel_id",
+        "parcel_type",
+        "status",
+        "swing_rad_ft",
+        "ukc_ft"
+      ],
+      "notes": "Located outside primary GIS library; pre-decision draft planning geometries containing holder attribution in parcelization tables\u2014excluded from public distribution and never promoted as approved assignments.",
+      "project_codes": [
+        "mr"
+      ],
+      "provider": "Harbormaster staff",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "current",
+      "register_title": "Mooring field areas draft and parcelization",
+      "row_key": "gis-reg-32",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "other",
+      "verified_metrics": "2 GeoPackages: draft_field_areas (2 features, EPSG:2249) and mooring_parcels/mooring_anchor_centroids (21+21 features, EPSG:6348)",
+      "vintage": "2026-09-12"
+    },
+    {
+      "catalog_edition": "2026-12-14.1",
+      "catalog_id": "harbor.mooring-evidence",
+      "crs": [
+        "EPSG:4326"
+      ],
+      "data_type": "export",
+      "domain_issue": "#17",
+      "formats": [
+        "KML",
+        "KMZ",
+        "GeoJSON"
+      ],
+      "holding_availability": "external",
+      "key_fields": [
+        "Placemark_WGS84"
+      ],
+      "notes": "Located outside primary GIS library and awaiting review; includes a 0-byte empty GeoJSON alongside operational mooring exports and third-party MyMaps/KML files.",
+      "project_codes": [],
+      "provider": "Harbormaster staff / External exports",
+      "publication_clearance": "excluded",
+      "received_date": null,
+      "register_status": "to-review",
+      "register_title": "Other mooring KML, KMZ and GeoJSON",
+      "row_key": "gis-reg-33",
+      "secondary_catalog_ids": [],
+      "steward_role": "Harbormaster GIS Steward",
+      "tier": "other",
+      "verified_metrics": "Multiple unreviewed mooring folders outside primary GIS library: Rental Mooring Fields (1 KML + 0-byte GeoJSON), Google MyMaps (1 KML + GPS audit CSV), Mooring Truth Google Earth (1 KMZ) and meeting OM KML/QGS/CSVs",
+      "vintage": "2025 to 2026"
+    }
+  ],
+  "schema_version": 1,
+  "supplementary_folders": [
+    {
+      "folder_key": "supp-eelgrass",
+      "in_primary_register": false,
+      "label": "Conservation and Environment \u2014 Eelgrass",
+      "mentioned_in_library_readme": true,
+      "notes": "Contains CCS bathymetry KML/KMZ drafts, Stage Harbor GeoTIFF/KMZ example scans, Dynamic_Grid_2.tif, and eelgrass research literature/MOA drafts.",
+      "recommended_issue": "#16",
+      "verified_formats": [
+        "KML",
+        "KMZ",
+        "GeoTIFF",
+        "PNG",
+        "PDF",
+        "DOCX",
+        "XLSX"
+      ]
+    },
+    {
+      "folder_key": "supp-survey-admin",
+      "in_primary_register": false,
+      "label": "Harbor Floor Sidescan Survey project & contract records",
+      "mentioned_in_library_readme": true,
+      "notes": "Referenced by gis-reg-01 notes; holds 18 contract/survey administration files plus KML, KMZ, and GeoTIFF artifacts.",
+      "recommended_issue": "#14",
+      "verified_formats": [
+        "KML",
+        "KMZ",
+        "GeoTIFF",
+        "PDF",
+        "DOCX",
+        "MSG"
+      ]
+    },
+    {
+      "folder_key": "supp-maps",
+      "in_primary_register": false,
+      "label": "Static Maps collection",
+      "mentioned_in_library_readme": false,
+      "notes": "26 static map exports and graphics (2014/2025 sidescan/bathymetry/eelgrass prints, jurisdiction maps, Town Landings graphic, NAVD88 vs MLLW diagram).",
+      "recommended_issue": "#15",
+      "verified_formats": [
+        "PDF",
+        "JPEG",
+        "PNG",
+        "PPTX"
+      ]
+    },
+    {
+      "folder_key": "supp-harbor-lines",
+      "in_primary_register": false,
+      "label": "Harbor Line Historical Research & Massachusetts Harbor Lines Atlas",
+      "mentioned_in_library_readme": false,
+      "notes": "Historical harbor line research site and atlas repository containing a built GeoJSON distribution.",
+      "recommended_issue": "#19",
+      "verified_formats": [
+        "GeoJSON",
+        "HTML",
+        "PDF"
+      ]
+    },
+    {
+      "folder_key": "supp-ch91-plaques",
+      "in_primary_register": false,
+      "label": "Chapter 91 Shared Shoreline \u2014 Information Plaques workfiles",
+      "mentioned_in_library_readme": false,
+      "notes": "Contains 1127_geocoded_final.gpkg (82 features, EPSG:4326) with public-access signage/amenity fields plus licensee fields.",
+      "recommended_issue": "#19",
+      "verified_formats": [
+        "GeoPackage"
+      ]
+    },
+    {
+      "folder_key": "supp-partner-gis",
+      "in_primary_register": false,
+      "label": "Partner & Neighboring Municipal GIS deliverables",
+      "mentioned_in_library_readme": false,
+      "notes": "External deliverables from neighboring Town of Wellfleet and UMass Boston Urban Harbors Institute, plus archive/commission GeoTIFF/KML assets outside primary register.",
+      "recommended_issue": "#16",
+      "verified_formats": [
+        "KML",
+        "KMZ",
+        "Shapefile"
+      ]
+    },
+    {
+      "folder_key": "supp-quarantine",
+      "in_primary_register": false,
+      "label": "Library duplicate quarantine and reorganization tools",
+      "mentioned_in_library_readme": true,
+      "notes": "Verified duplicate quarantine (~21.23 GB across 7,824 files awaiting manual staff deletion) and 22 reorganization/probe tool scripts.",
+      "recommended_issue": "#20",
+      "verified_formats": [
+        "GeoTIFF",
+        "Shapefile",
+        "KMZ",
+        "ZIP",
+        "PY",
+        "TSV"
+      ]
+    }
+  ]
+}

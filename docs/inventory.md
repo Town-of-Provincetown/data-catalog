@@ -6,6 +6,18 @@ This is the initial survey of existing consumers and their data dependencies, da
 
 **How to use this page.** Follow the V1 link to trace, standardize and publish the approved inputs for a tool. Follow V2 only after release. The key identifies `inventory/<key>/` and `products/<key>/` in V1. Each V2 issue names its own writable files or project copy. [Read the publication and migration guide](plan.md).
 
+## V1 closeout
+
+The [v1.0.0 release](https://github.com/Town-of-Provincetown/data-catalog/releases/tag/v1.0.0) preserves the 30 original surveys. The following owner decisions supersede the corresponding pending requests in the historical reports. Apply them to the V2 baseline and completion review. Do not recreate deferred tickets from the historical inventory.
+
+| Assignment | Current scope |
+| --- | --- |
+| [Bathymetry](../inventory/bathy/README.md) | Only the original CCS 50 cm raster is authoritative and cleared for public redistribution. Retain the April working copy as a restricted display derivative. Use the source fingerprint when obtaining the raster. The published release contains the reference, not a raster download. |
+| Moorings and Chapter 91 | Both surveys and their migrations are deferred. Preserve existing evidence without changing projects or publishing additional records. |
+| [Main QGIS project](../inventory/qgis/README.md) | Preserve the three retired QField links and temporary layer untouched. With ten mooring rows also deferred, 41 of 55 rows remain in scope, including the group container. |
+
+The original issue map below records the surveys as inspected. The [V2 baseline](https://github.com/Town-of-Provincetown/data-catalog/issues/38) must carry the exceptions forward. Separate V2 review items for infrastructure access, staging authority and legal identifiers remain in the release notes.
+
 ## Survey evidence
 
 | Area | What was inspected | Coverage question |
@@ -32,9 +44,9 @@ The survey owners below are responsible for different groups of records. One row
 | Harbor survey and bathymetry processing | `bathy` | The survey delivery and depth grid variants | 3 | [#14](https://github.com/Town-of-Provincetown/data-catalog/issues/14) | [#47](https://github.com/Town-of-Provincetown/data-catalog/issues/47) |
 | Sidescan and target review | `sonar` | Sonar mosaics, lines and target revisions | 4 | [#15](https://github.com/Town-of-Provincetown/data-catalog/issues/15) | [#49](https://github.com/Town-of-Provincetown/data-catalog/issues/49) |
 | Habitat, boundaries and chart references | `habitat` | Ecology, boundary and historical chart editions | 5 | [#16](https://github.com/Town-of-Provincetown/data-catalog/issues/16) | [#51](https://github.com/Town-of-Provincetown/data-catalog/issues/51) |
-| Mooring review and field design projects | `mooring` | Mooring evidence and design layers | 6 | [#17](https://github.com/Town-of-Provincetown/data-catalog/issues/17) | [#54](https://github.com/Town-of-Provincetown/data-catalog/issues/54) |
+| Mooring review and field design projects (deferred) | `mooring` | Mooring evidence and design layers | 6 | [#17](https://github.com/Town-of-Provincetown/data-catalog/issues/17) | [#54](https://github.com/Town-of-Provincetown/data-catalog/issues/54) |
 | Marina reconstruction and float layouts | `marina` | Historical reconstructions and measured layouts | 4 | [#18](https://github.com/Town-of-Provincetown/data-catalog/issues/18) | [#57](https://github.com/Town-of-Provincetown/data-catalog/issues/57) |
-| Chapter 91 waterfront access | `access` | Historical lines and access references | 1 | [#19](https://github.com/Town-of-Provincetown/data-catalog/issues/19) | [#59](https://github.com/Town-of-Provincetown/data-catalog/issues/59) |
+| Chapter 91 waterfront access (deferred) | `access` | Historical lines and access references | 1 | [#19](https://github.com/Town-of-Provincetown/data-catalog/issues/19) | [#59](https://github.com/Town-of-Provincetown/data-catalog/issues/59) |
 | Main QGIS project and field archive | `qgis` | Project dependencies and archive status | 3 | [#20](https://github.com/Town-of-Provincetown/data-catalog/issues/20) | [#60](https://github.com/Town-of-Provincetown/data-catalog/issues/60) |
 
 ### Harbor tools, embeds and civic applications

@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "baseline_issue": "#38",
+  "immutable_paths": [
+    "data-catalog/releases/v1/**",
+    "data-catalog/migrations/v2/baseline/**"
+  ],
+  "deployment_config_rule": "No parallel edits to deployment configuration (.github/workflows/**, railway.*, Dockerfile*, pages build scripts). Reserved exclusively for #68 (MacMillan), #69 (PierKeeper), #70 (Tools), and #113 (Catalog browser health workflow).",
+  "issues": [
+    {
+      "issue": "#38",
+      "number": 38,
+      "state": "OPEN",
+      "role": "baseline-owner",
+      "title": "V2 \u00b7 Pin the V1 release and define consumer integration boundaries",
+      "writable_paths": [
+        "data-catalog/migrations/v2/baseline/**",
+        "data-catalog/tests/consumer/**"
+      ],
+      "notes": "Immutable after #38 merges; #71 reconciles against baseline.sha256."
+    },
+    {
+      "issue": "#39",
+      "number": 39,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Water Level \u2014 switch to the published catalog",
+      "writable_paths": [
+        "tools/water-level/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#40",
+      "number": 40,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Wind & Tide \u2014 switch to the published catalog",
+      "writable_paths": [
+        "tools/wind-and-tide/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#41",
+      "number": 41,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Bid Manager \u2014 switch to the published catalog",
+      "writable_paths": [
+        "tools/bid-manager/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#42",
+      "number": 42,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Lex Lean shellfish pilot \u2014 switch to the published catalog",
+      "writable_paths": [
+        "tools/lex-lean/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#43",
+      "number": 43,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Lex municipal code reader \u2014 switch to the published catalog",
+      "writable_paths": [
+        "lex/prototype/src/**",
+        "lex/research/provincetown/**",
+        "lex/jurisdictions/provincetown/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#44",
+      "number": 44,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Design system workshop \u2014 switch to the published catalog",
+      "writable_paths": [
+        "design-system/workshop.js",
+        "design-system/bundle.py",
+        "design-system/tests/workshop.py",
+        "design-system/fixtures/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#45",
+      "number": 45,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Property layers and Google Earth exports \u2014 switch to the published catalog",
+      "writable_paths": [
+        "GIS export recipes for parcels and property points",
+        "Google Earth parcel outputs only"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#46",
+      "number": 46,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan globe and approach imagery \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/src/ui/world.ts",
+        "macmillan/src/ui/approachLoader.ts",
+        "macmillan/pipeline/earth.py",
+        "macmillan/scripts/build_approach_imagery.mjs"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#47",
+      "number": 47,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Harbor survey and bathymetry processing \u2014 switch to the published catalog",
+      "writable_paths": [
+        "GIS bathymetry preparation recipe",
+        "staged bathymetry package only"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#48",
+      "number": 48,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan terrain and coastal structures \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/pipeline/build_terrain.py",
+        "macmillan/src/town/terrain.ts",
+        "macmillan/src/town/coastalStructures.ts",
+        "macmillan/src/town/progressiveLod.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#49",
+      "number": 49,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Sidescan and target review \u2014 switch to the published catalog",
+      "writable_paths": [
+        "GIS survey target review and sidescan-specific export recipes only"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#50",
+      "number": 50,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan buildings, roads and planning tools \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/pipeline/build_buildings_roads.py",
+        "macmillan/src/town/buildings.ts",
+        "macmillan/src/town/landmarks.ts",
+        "macmillan/src/town/roadsAndCanopy.ts",
+        "macmillan/src/ui/search.ts",
+        "macmillan/src/sim/routing.ts",
+        "macmillan/src/sim/solarAnalysis.ts",
+        "macmillan/src/sim/viewshed.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#51",
+      "number": 51,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Habitat, boundaries and chart references \u2014 switch to the published catalog",
+      "writable_paths": [
+        "GIS habitat and reference-layer export recipes only"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#52",
+      "number": 52,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan flood comparison and exposure \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/pipeline/build_flood_layers.py",
+        "macmillan/src/sim/floodEngine.ts",
+        "macmillan/src/sim/exposure.ts",
+        "macmillan/src/sim/scenarios.ts",
+        "macmillan/src/sim/stormExercise.ts",
+        "macmillan/src/ui/floodComparison.ts",
+        "macmillan/src/ui/impactScorecard.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#53",
+      "number": 53,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan marine operations \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/pipeline/build_marine_layers.py",
+        "macmillan/src/sim/marineOps.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#54",
+      "number": 54,
+      "state": "CLOSED",
+      "role": "deferred-no-writes",
+      "title": "V2 \u00b7 Mooring review and field design projects \u2014 switch to the published catalog",
+      "writable_paths": [],
+      "notes": "Owner-approved exception (#38/#71): closed NOT_PLANNED; zero writes permitted."
+    },
+    {
+      "issue": "#55",
+      "number": 55,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan live conditions \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/src/env/environment.ts",
+        "macmillan/src/env/observations.ts",
+        "macmillan/scripts/verify_observations.mjs"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#56",
+      "number": 56,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 PierKeeper Tideline basemap \u2014 switch to the published catalog",
+      "writable_paths": [
+        "pierkeeper/scripts/chart/**",
+        "pierkeeper/backend/internal/api/chart_tiles.go",
+        "pierkeeper/web/src/map/basemap.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#57",
+      "number": 57,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Marina reconstruction and float layouts \u2014 switch to the published catalog",
+      "writable_paths": [
+        "Copy of the marina reconstruction QGIS project and its layout-specific exports only"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#58",
+      "number": 58,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan harbor history and shoreline \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/pipeline/build_replay.mjs",
+        "macmillan/pipeline/fetch_replay.sh",
+        "macmillan/src/sim/harborReplay.ts",
+        "macmillan/src/sim/daySamples.ts",
+        "macmillan/src/ui/shoreline.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#59",
+      "number": 59,
+      "state": "CLOSED",
+      "role": "deferred-no-writes",
+      "title": "V2 \u00b7 Chapter 91 waterfront access \u2014 switch to the published catalog",
+      "writable_paths": [],
+      "notes": "Owner-approved exception (#38/#71): closed NOT_PLANNED; zero writes permitted."
+    },
+    {
+      "issue": "#60",
+      "number": 60,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 Main QGIS project and field archive \u2014 switch to the published catalog",
+      "writable_paths": [
+        "Staged copy of the principal QGIS project and its print layouts only"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#61",
+      "number": 61,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 PierKeeper town directory and authority views \u2014 switch to the published catalog",
+      "writable_paths": [
+        "pierkeeper/scripts/towns/**",
+        "pierkeeper/backend/internal/towns/**",
+        "pierkeeper/web/src/map/useTowns.ts",
+        "pierkeeper/web/src/map/useRegionTowns.ts",
+        "pierkeeper/web/src/tideline/TownSheet.tsx",
+        "pierkeeper/backend/internal/authorityfacts/public.go"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#62",
+      "number": 62,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan pier inspection and GIS registry \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/pipeline/extract_pier_fixture.py",
+        "macmillan/pipeline/export_pier_gis_ref.py",
+        "macmillan/src/pier/**",
+        "macmillan/src/sim/pierInfra.ts",
+        "macmillan/src/sim/townXray.ts",
+        "macmillan/gis/qgis/**",
+        "macmillan/src/ui/section.ts",
+        "macmillan/src/ui/profile.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#63",
+      "number": 63,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 PierKeeper survey import and depth overlays \u2014 switch to the published catalog",
+      "writable_paths": [
+        "pierkeeper/backend/internal/ingest/**",
+        "pierkeeper/backend/internal/raster/**",
+        "pierkeeper/backend/internal/spatial/{depthrender,sonar,survey_layer}.go",
+        "pierkeeper/web/src/map/DepthOverlays.tsx",
+        "pierkeeper/web/src/map/useDepthProbe.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#64",
+      "number": 64,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan telemetry and live status \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/relay/**",
+        "macmillan/src/sim/liveInfraAdapter.ts",
+        "macmillan/src/sim/infraAlerts.ts",
+        "macmillan/src/ui/alertsHud.ts",
+        "macmillan/pilot/**"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#65",
+      "number": 65,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 PierKeeper harbor map and inventory \u2014 switch to the published catalog",
+      "writable_paths": [
+        "pierkeeper/backend/internal/inventory/**",
+        "pierkeeper/backend/internal/spatial/{feed,structures,geojson,visibility,patons}.go",
+        "pierkeeper/web/src/inventory/**",
+        "pierkeeper/web/src/map/{usePlaces,useTownLayers,harborLayers}.ts"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#66",
+      "number": 66,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 MacMillan 2D map, offline pack and exports \u2014 switch to the published catalog",
+      "writable_paths": [
+        "macmillan/src/ui/waterfrontMap.ts",
+        "macmillan/src/ui/meetingPack.ts",
+        "macmillan/src/ui/roiExport.ts",
+        "macmillan/src/ui/boardMode.ts",
+        "macmillan/src/ui/share.ts",
+        "macmillan/build/build_digital_twin.py"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#67",
+      "number": 67,
+      "state": "OPEN",
+      "role": "consumer-migration",
+      "title": "V2 \u00b7 PierKeeper permits, vessels and service workflows \u2014 switch to the published catalog",
+      "writable_paths": [
+        "pierkeeper/backend/internal/permits/**",
+        "pierkeeper/backend/internal/vessels/catalog.go",
+        "pierkeeper/backend/internal/vessels/seed.go",
+        "pierkeeper/web/src/permitform/**",
+        "pierkeeper/web/src/pages/{Available,PublicWaitlist}.tsx"
+      ],
+      "notes": "Exclusive consumer migration scope; must not edit shared entry, generated, or deployment files."
+    },
+    {
+      "issue": "#68",
+      "number": 68,
+      "state": "OPEN",
+      "role": "integration-owner-macmillan",
+      "title": "V2 \u00b7 Integrate MacMillan loaders and publish one consistent application build",
+      "writable_paths": [
+        "macmillan/src/main.ts",
+        "macmillan/src/core/**",
+        "macmillan/src/ui/controls.ts",
+        "macmillan/public/data/**",
+        "macmillan/package.json",
+        "macmillan/package-lock.json",
+        "macmillan/vite.config.*",
+        "macmillan/tsconfig.json",
+        "macmillan/index.html",
+        "macmillan/.github/workflows/**"
+      ],
+      "notes": "Reserved MacMillan shared entry files, generated layers, and deployment/build config."
+    },
+    {
+      "issue": "#69",
+      "number": 69,
+      "state": "OPEN",
+      "role": "integration-owner-pierkeeper",
+      "title": "V2 \u00b7 Integrate PierKeeper shared API, map and generated clients",
+      "writable_paths": [
+        "pierkeeper/openapi/**",
+        "pierkeeper/packages/core/**",
+        "pierkeeper/backend/internal/api/router.go",
+        "pierkeeper/backend/internal/api/gen.go",
+        "pierkeeper/web/src/map/MapFrame.tsx",
+        "pierkeeper/Makefile",
+        "pierkeeper/package.json",
+        "pierkeeper/go.mod",
+        "pierkeeper/go.sum",
+        "pierkeeper/.github/workflows/**",
+        "pierkeeper/railway.*",
+        "pierkeeper/Dockerfile*"
+      ],
+      "notes": "Reserved PierKeeper shared API, generated clients, and deployment/build config."
+    },
+    {
+      "issue": "#70",
+      "number": 70,
+      "state": "OPEN",
+      "role": "integration-owner-embeds",
+      "title": "V2 \u00b7 Harbor Tools index and embedded views \u2014 switch to the published catalog",
+      "writable_paths": [
+        "tools/index.html",
+        "tools/docs/embed-views.md",
+        "tools/.github/workflows/**",
+        "department-managed-embed-config"
+      ],
+      "notes": "Reserved Harbor Tools entry page, public link checks, and deployment config."
+    },
+    {
+      "issue": "#71",
+      "number": 71,
+      "state": "OPEN",
+      "role": "migration-closeout-owner",
+      "title": "V2 \u00b7 Verify every consumer and close the migration ledger",
+      "writable_paths": [
+        "data-catalog/migrations/v2/results/**",
+        "data-catalog/docs/migration-report.md",
+        "data-catalog/README.md"
+      ],
+      "notes": "Final audit and closeout; reads immutable migrations/v2/baseline/**."
+    },
+    {
+      "issue": "#113",
+      "number": 113,
+      "state": "OPEN",
+      "role": "catalog-browser-owner",
+      "title": "V2 \u00b7 Publish a searchable data catalog with coverage, tool usage and scheduled source health checks",
+      "writable_paths": [
+        "data-catalog/browser/**",
+        "data-catalog/scripts/health/**",
+        "data-catalog/tests/browser/**",
+        "data-catalog/.github/workflows/catalog-health.yml"
+      ],
+      "notes": "Catalog UI and scheduled public health checks; read-only over releases/v1/, baseline, and results."
+    }
+  ]
+}

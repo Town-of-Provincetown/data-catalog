@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "consumer": "sonar",
+  "revision": "town-gis-library@2026-12-01;ccs-delivery@2025-11-19;supplements@2026-06-02",
+  "reads": [
+    {"id": "survey.harbor-delivery", "edition": "2026-12-14.1"},
+    {"id": "survey.sidescan", "edition": "2026-12-14.1"},
+    {"id": "survey.targets", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Cataloged 850 kHz HF and 550 kHz LF sidescan mosaics plus 302 individual swath GeoTIFFs in EPSG:6348",
+    "Reconciled acoustic target revisions (rev0 796 pts, extra_rev0 33 pts, rev1 828 pts) and snippet catalog inventory",
+    "Enforced non-coordinate redacted target schema in products/sonar/test_sonar.py"
+  ],
+  "exclusions": [
+    "Bulk HF/LF GeoTIFF mosaics (~2.0 GB with .ovr pyramids) and 302 individual sidescan swaths (~1.78 GB) excluded from Git",
+    "Operational acoustic target coordinates (Latitude, Longitude, projected X/Y), 815 GeoTIFF snippets, 799 JPGs, 794 KMZs, and Excel/PDF target reports withheld from public redistribution",
+    "26 static map exports (supp-maps) documented as non-authoritative reference prints"
+  ]
+}

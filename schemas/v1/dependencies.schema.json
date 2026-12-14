@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Consumer dependencies v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "consumer", "revision", "reads", "outputs", "exclusions"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "consumer": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+    "revision": {"type": "string", "pattern": "\\S"},
+    "reads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "edition"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"},
+          "edition": {"type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"}
+        }
+      },
+      "uniqueItems": true,
+      "minItems": 0
+    },
+    "outputs": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "\\S"},
+      "uniqueItems": true,
+      "minItems": 0
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "\\S"},
+      "uniqueItems": true,
+      "minItems": 0
+    }
+  }
+}

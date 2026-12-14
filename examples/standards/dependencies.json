@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "consumer": "wind",
+  "revision": "example-1",
+  "reads": [
+    {"id": "example.gauge", "edition": "2026-01"},
+    {"id": "example.timeline", "edition": "2026-01"}
+  ],
+  "outputs": ["Example water and wind view"],
+  "exclusions": []
+}

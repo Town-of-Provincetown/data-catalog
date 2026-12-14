@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "example.gauge",
+  "edition": "2026-01",
+  "title": "Example gauge interface without measurements",
+  "owner": "water",
+  "steward": "Example mapping team",
+  "provider": "Example publisher",
+  "source_key": "station-demo",
+  "citation": "Demonstration only. No Town data.",
+  "vintage": "2026-01",
+  "retrieved_at": "2026-01-15T00:05:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water", "wind"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Original example definition",
+  "quality": "Illustrative metadata for validator tests only",
+  "rights": {
+    "access": "reference-only",
+    "license": "Example terms",
+    "evidence": "Fictional exercise. Metadata only.",
+    "attribution": "Example publisher",
+    "redistribution": "prohibited",
+    "cache": "No cache",
+    "fields": ["t", "value"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.3, 42, -70.1, 42.1],
+    "vertical": {"datum": "MLLW", "epoch": "1983-2001", "units": "ft", "positive": "up"},
+    "resolution": "one station",
+    "nodata": "null",
+    "uncertainty": "unknown"
+  },
+  "time": {"meaning": "observation", "basis": "UTC"},
+  "distribution": {
+    "kind": "service",
+    "url": "https://example.org/gauge",
+    "request": "station=demo&units=english&time_zone=gmt",
+    "response_mapping": "t = observed_at, value = height in ft",
+    "max_age_seconds": 1200
+  },
+  "update": {
+    "cadence": "6 minutes",
+    "checked_at": "2026-01-15T00:06:00Z",
+    "on_failure": "Hide reading when missing or stale."
+  }
+}

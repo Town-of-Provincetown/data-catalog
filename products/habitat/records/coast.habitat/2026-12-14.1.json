@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "coast.habitat",
+  "edition": "2026-12-14.1",
+  "title": "Northeast Ocean Data Portal regional coastal wetlands, shellfish, seabed, and eelgrass habitat",
+  "owner": "habitat",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Northeast Ocean Data Portal",
+  "source_key": "Northeast_Ocean_Data_Habitat_gdb",
+  "citation": "Northeast Ocean Data Portal Habitat.gdb (7 FileGDB feature classes: CoastalWetlands, ShellfishHabitat, usSEABEDDataQuality, EelgrassMeadows, HistoricalEelgrassExtent, GlacialMoraine_NE_Portal, GlacialMoraine_RICRMC) with FGDC metadata PDFs.",
+  "vintage": "2021 to 2026",
+  "retrieved_at": "2026-09-23T09:24:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["habitat", "marine", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Catalogs the 7 regional ecological feature classes in Habitat.gdb (5 regional NAD83 EPSG:4269 layers covering coastal wetlands, shellfish habitat, usSEABED quality, eelgrass meadows, and historical eelgrass extent; plus 2 glacial moraine layers in EPSG:3438) for regional context in Town GIS projects.",
+  "quality": "Verified all 7 FileGDB layers (14,791 CoastalWetlands, 5,350 ShellfishHabitat, 49,257 usSEABEDDataQuality, 6,633 EelgrassMeadows, 6 HistoricalEelgrassExtent, 18 GlacialMoraine_NE_Portal, 14 GlacialMoraine_RICRMC) and accompanying FGDC metadata documents. Regional synthesis layers carry provider caveats and must not supersede local field surveys.",
+  "rights": {
+    "access": "public",
+    "license": "Northeast Ocean Data Portal Public Open Data (federal/state partner compilations)",
+    "evidence": "Public Northeast Ocean Data Portal habitat distribution and bundled FGDC metadata PDFs/TXT files.",
+    "attribution": "Northeast Ocean Data Portal · NROC · NOAA · State Marine Agencies",
+    "redistribution": "permitted",
+    "cache": "92.8 MB FileGDB and metadata PDFs remain in controlled Town GIS storage; cataloged via upstream portal reference.",
+    "fields": [
+      "attribute",
+      "wetlandsType",
+      "acres",
+      "commonSpecies",
+      "state",
+      "source",
+      "habitat",
+      "sav",
+      "year",
+      "qualityScore",
+      "dataConfidence"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4269",
+    "working_crs": "EPSG:4269",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-81.927, 23.020, -65.000, 45.160],
+    "vertical": "none",
+    "resolution": "Regional polygon/point ecological synthesis layers (1:12,000 to regional scale)",
+    "nodata": "null or empty string for unpopulated habitat attributes",
+    "uncertainty": "Regional multi-agency ecological compilation; see layer-specific FGDC metadata PDFs for survey dates and positional accuracy"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (multi-vintage regional habitat archive, 2021–2026)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.northeastoceandata.org/data-explorer/",
+    "recipe": "Download Northeast Ocean Data Portal Habitat theme FileGDB (Habitat.gdb) and accompanying FGDC metadata; reproject EPSG:4269/EPSG:3438 layers to working project CRS as needed."
+  },
+  "update": {
+    "cadence": "periodic portal refresh",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain verified Habitat.gdb snapshot in Town GIS storage."
+  }
+}

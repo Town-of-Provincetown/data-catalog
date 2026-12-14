@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "coast.eelgrass-survey",
+  "edition": "2026-12-14.1",
+  "title": "CCS 2025 Provincetown Harbor local eelgrass boundary lines (rev0)",
+  "owner": "habitat",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Center for Coastal Studies (CCS)",
+  "source_key": "2025_Ptown_Eelgrass_rev0",
+  "citation": "Center for Coastal Studies 2025 Provincetown Harbor eelgrass boundary shapefile (2025_Ptown_Eelgrass_rev0.shp, 9 LineString features in EPSG:6348, delivered 2025-11-19).",
+  "vintage": "2025-10",
+  "retrieved_at": "2025-11-19T18:10:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["habitat", "marine", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Delineates local 2025 acoustic/field eelgrass boundaries in Provincetown Harbor as 9 LineString features (EPSG:6348) categorized by sector (Eelgrass_East, Eelgrass_West, Eelgrass_FarWest) and mapping completeness (Mapped, Unmapped).",
+  "quality": "Verified 9 LineString features in EPSG:6348 (6 Mapped, 3 Unmapped). Represents local harbor boundary lines only and is strictly distinct from MassDEP statewide eelgrass habitat polygons (coast.eelgrass-state owned by marine #25) and Conservation/Eelgrass supplementary research drafts.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown Municipal Ownership (2025-10-01 Letter of Agreement with CCS)",
+    "evidence": "Town owns 2025 CCS survey deliverables under 2025-10-01 agreement while CCS retains research/publication/educational rights; awaits steward clearance for public vector export.",
+    "attribution": "Town of Provincetown · Center for Coastal Studies (CCS)",
+    "redistribution": "unknown",
+    "cache": "Shapefile held in controlled Town GIS storage; supplementary eelgrass research files remain non-authoritative.",
+    "fields": ["Name", "Desc_"],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:6348",
+    "working_crs": "EPSG:6348",
+    "axes": "easting, northing",
+    "horizontal_units": "metre",
+    "geometry": "LineString",
+    "bbox_wgs84": [-70.190908, 42.035931, -70.166280, 42.057008],
+    "vertical": "none",
+    "resolution": "Local 2025 acoustic sidescan/bathymetry eelgrass boundary lines",
+    "nodata": "none",
+    "uncertainty": "Local boundary delineation from October 2025 CCS survey; features labeled Unmapped mark incomplete/unverified meadow edges"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (October 2025 CCS harbor survey; DBF updated 2025-11-19)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Local CCS 2025 eelgrass boundary shapefile held in controlled Town GIS storage pending public vector export clearance; distinct from MassDEP statewide polygons (coast.eelgrass-state)."
+  },
+  "update": {
+    "cadence": "per contracted harbor eelgrass survey",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain 2025_Ptown_Eelgrass_rev0.shp and keep distinct from statewide MassDEP polygons."
+  }
+}

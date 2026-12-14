@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "id": "chart.archive",
+  "edition": "2026-12-14.1",
+  "title": "Historical NOAA Chart 13249 KAP delivery (2007 edition, explicitly non-navigational)",
+  "owner": "habitat",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "NOAA Office of Coast Survey (delivered via CCS 2025 Harbor Survey)",
+  "source_key": "NOAA_13249_1_KAP",
+  "citation": "NOAA BSB/KAP Raster Nautical Chart 13249_1.KAP (Provincetown Harbor, 1:20,000, Edition 13 dated 2007-04-01, Notice to Mariners 13.122 dated 2010-03-06), delivered as QGIS background in CCS 2025 Harbor Survey (2025-11-19).",
+  "vintage": "2007-04-01 edition (NTM 2010-03-06); delivered 2025-11-19",
+  "retrieved_at": "2025-11-19T18:10:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["habitat", "chart", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Archived BSB v3.0 raster chart image (10961 x 9338 pixels, 3,055,377 bytes, Global Mercator polynomial GCPs) retained solely as historical cartographic context from the 2025 CCS QGIS delivery. NOT FOR NAVIGATION.",
+  "quality": "NON-NAVIGATIONAL HISTORICAL ARCHIVE: Chart Edition 13 dates to 2007-04-01 (last Notice to Mariners 2010-03-06) and NOAA has discontinued BSB/RNC raster charts. Must never be used for vessel navigation or operational depth decisions; active display charts use NOAA ENC PMTiles (basemap.nautical in chart #31).",
+  "rights": {
+    "access": "public",
+    "license": "NOAA Public Domain / BSB Chart User Agreement (historical archive)",
+    "evidence": "NOAA Office of Coast Survey BSB/KAP header (CRR/USA-NOAA/NOS, CED/SE=13, ED=04/01/2007, NTM/ND=03/06/2010); delivered in CCS 2025 survey package.",
+    "attribution": "NOAA Office of Coast Survey (historical non-navigational archive delivered via CCS)",
+    "redistribution": "permitted",
+    "cache": "13249_1.KAP (3.06 MB) and .rrd/.aux sidecars remain in Town GIS storage; not committed to Git.",
+    "fields": ["BSB_GCP_raster"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:3857",
+    "working_crs": "EPSG:4326",
+    "axes": "easting, northing (BSB Mercator GCPs)",
+    "horizontal_units": "metre",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.299397, 41.950006, -70.049533, 42.094953],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "ft",
+      "positive": "down"
+    },
+    "resolution": "1:20,000 scanned raster chart (10961 x 9338 px, 254 DPI)",
+    "nodata": "none",
+    "uncertainty": "Superseded 2007/2010 chart edition (KNQ/VC=UNKNOWN in BSB header); strictly non-navigational historical reference"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (Edition 13 2007-04-01; NTM 2010-03-06; delivered 2025-11-19)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Superseded 2007/2010 BSB/KAP historical raster chart retained only as non-navigational archival reference; active nautical display uses NOAA ENC PMTiles under basemap.nautical."
+  },
+  "update": {
+    "cadence": "static archive (superseded by NOAA ENC)",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Keep marked non-navigational historical archive; never promote for navigation."
+  }
+}

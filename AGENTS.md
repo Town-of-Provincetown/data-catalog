@@ -6,12 +6,14 @@
 
 ## Pick up one assignment
 
-1. Read the [README](README.md), your issue, its comments, linked work and GitHub **Blocked by** relationships. Check for another worker or open PR. Use one branch for the issue and keep changes in its assigned paths.
+1. Read the [README](README.md), your issue, its comments, linked work and GitHub **Blocked by** relationships. Check for another worker or open PR. Start a dedicated `catalog/<issue>-<short-name>` branch from freshly fetched `origin/production`. Use one issue per branch and PR. Never push directly to `production`. Keep changes in the assigned paths.
 2. **V1** inventories, standardizes and publishes reusable data. For a tool survey, write only under `inventory/<key>/` and `products/<key>/` as assigned. Treat consumers, staff projects and original deliveries as read-only. The release owner handles the combined index and [V1 publication](https://github.com/Town-of-Provincetown/data-catalog/issues/37).
 3. **V2** starts after V1 is published and [the baseline is pinned](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the consumer repository's instructions. Compare the same place, time, release and permissions before and after. Test rollback and offline use where applicable.
 4. Respect unresolved dependencies. Work on independent research and tests where the milestone permits. Route shared file changes to the named integration owner. Link a missing consumer to [the census](https://github.com/Town-of-Provincetown/data-catalog/issues/2) and conflicting editions to [reconciliation](https://github.com/Town-of-Provincetown/data-catalog/issues/36).
 
 ## Find and verify public inputs
+
+Follow the [v1 schemas and path rules](docs/standards/README.md). Keep one owner per logical ID. Add an immutable edition when bytes or meaning change, pin parent and consumer reads, and retain the previous edition for rollback. Leave the combined index to the release owner.
 
 - Search existing catalog records, paired tickets and release manifests first. Reuse existing IDs. Inspect public source code, data builders, manifests and deployed bundles in the [Town repositories](https://github.com/Town-of-Provincetown). Trace each field back to its publisher. Record the revision actually inspected.
 - Check the originating agency's public download, API, metadata and license. Start with [MassGIS](https://www.mass.gov/orgs/massgis-bureau-of-geographic-information), [USGS](https://www.usgs.gov/programs/national-geospatial-program/the-national-map), [Census](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html), [NOAA tides](https://tidesandcurrents.noaa.gov/), [NOAA water forecasts](https://water.noaa.gov/) or [NOAA charts](https://nauticalcharts.noaa.gov/) as appropriate. Prefer documented public endpoints that work without credentials.
@@ -44,6 +46,10 @@ If the details are sensitive, keep the public request generic and give the owner
 
 Continue unrelated work. Keep unmet checks open. When the answer arrives, verify it, record the safe outcome and remove the label only when all owner requests on that issue are resolved.
 
-## Hand off the work
+## Test, review and merge
 
-Run the applicable checks documented in the repository and the issue. Until a shared validator exists, include repeatable local checks and their results. Link the PR and list what passed, what remains unverified and any owner requests with issue links. If a required check remains blocked, use a draft PR or progress update and leave the issue open.
+1. Run [the clean-checkout checks](scripts/catalog/README.md) with `python -m scripts.catalog`, then the tests in the assignment. Review the coverage diff and generated summary outside the checkout. Verify external data and sample results separately. CI cannot certify licensing, ownership, present conditions or completeness of the inventory.
+2. Open a PR against `production`. Link the issue and include public evidence, inspected revisions, commands, results, unverified checks, exclusions and any open owner requests. Use a draft and leave the issue open while an acceptance check or prerequisite is unresolved. Use a closing keyword only for completed work.
+3. Follow the [review policy](docs/governance.md). Obtain a human decision for new authority, licensing, access, redistribution, datum or release policy. Put shared decisions in a separately owned policy or registry PR. Never self-approve, bypass protection, suppress a check, change a required check name or treat a green build as permission to release.
+4. For a ready, routine PR, update from `production`, resolve review threads and enable squash auto-merge when available. If unavailable, merge normally only when authorized and every required check and review has passed. Fix failures on the same branch. Keep the PR open and explain a blocker if you cannot fix it.
+5. Verify the merged revision on `production`. Link the PR and test evidence in the handoff. Keep release tags, deployment and V2 consumer edits with the designated owners.

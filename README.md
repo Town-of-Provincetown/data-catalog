@@ -11,6 +11,8 @@ The Town will maintain a shared register of the data behind its tools. A map, a 
 
 ## Where to start
 
+Read the [agent instructions](AGENTS.md), [record and manifest format](docs/standards/README.md) and [review policy](docs/governance.md). Run the [five local checks](scripts/catalog/README.md) before opening a pull request against `production`.
+
 The [inventory and issue map](docs/inventory.md) pairs 30 initial surveys with 30 migrations. Start the [record definitions](https://github.com/Town-of-Provincetown/data-catalog/issues/1), [consumer census](https://github.com/Town-of-Provincetown/data-catalog/issues/2) and [GIS reconciliation](https://github.com/Town-of-Provincetown/data-catalog/issues/3) in parallel. Each tool owner can trace inputs during that work. Follow the [publication and migration guide](docs/plan.md) for data rules.
 
 [Publish V1](https://github.com/Town-of-Provincetown/data-catalog/issues/37) after all inventory, standardization and validation work passes. Then [pin the release for V2](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the **Blocked by** relationships on each issue before switching consumers. The [final migration report](https://github.com/Town-of-Provincetown/data-catalog/issues/71) accounts for every active tool and approved exception.

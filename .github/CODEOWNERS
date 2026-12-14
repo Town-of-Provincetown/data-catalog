@@ -1,0 +1,17 @@
+# Both maintainers have write access. Either can review a covered change by another author.
+# Routine survey paths remain open to CI-driven merges.
+/AGENTS.md                   @petergene @provincetown-harbormaster
+/.github/                    @petergene @provincetown-harbormaster
+/scripts/                    @petergene @provincetown-harbormaster
+/tests/catalog/              @petergene @provincetown-harbormaster
+/schemas/                    @petergene @provincetown-harbormaster
+/docs/standards/             @petergene @provincetown-harbormaster
+/examples/standards/         @petergene @provincetown-harbormaster
+/docs/plan.md                @petergene @provincetown-harbormaster
+/docs/governance.md          @petergene @provincetown-harbormaster
+/standards/                  @petergene @provincetown-harbormaster
+/tests/reference/            @petergene @provincetown-harbormaster
+/registry/                   @petergene @provincetown-harbormaster
+/policy/                     @petergene @provincetown-harbormaster
+/releases/                   @petergene @provincetown-harbormaster
+/migrations/v2/baseline/     @petergene @provincetown-harbormaster

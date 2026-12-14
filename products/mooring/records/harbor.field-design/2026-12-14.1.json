@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "harbor.field-design",
+  "edition": "2026-12-14.1",
+  "title": "Synthetic Mooring Redesign study boundary and pre-decision planning schema",
+  "owner": "mooring",
+  "steward": "Town of Provincetown Harbormaster GIS Steward",
+  "provider": "Town of Provincetown Harbormaster Office (synthetic planning fixture)",
+  "source_key": "harbor-mooring-field-design",
+  "citation": "Reconciled staff GIS register rows gis-reg-21, gis-reg-31, and gis-reg-32 (2026-09-12 and 2026-12-01).",
+  "vintage": "2026-09-12 to 2026-12-01",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "project",
+  "synthetic": true,
+  "consumers": ["mooring", "qgis", "inventory"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Models the Mooring Redesign study boundary (gis-reg-21, EPSG:2249) and pre-decision draft mooring field area schema (gis-reg-32, EPSG:2249/EPSG:6348) as synthetic WGS84 polygons while excluding holder attribution and flagging the broken external GeoPackage link in the Mooring Truth project (gis-reg-31).",
+  "quality": "Synthetic pre-decision planning schema only. Raw parcelization tables contain holder names and remain excluded; Mooring Truth .qgz references an unresolvable external cloud-shortcut GeoPackage (ptown_moorings_20251204.gpkg). Planning drafts must never be promoted to operational mooring assignments.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Synthetic schema fixture modeled on non-sensitive study boundary and draft field area layers; holder columns and external project dependencies withheld.",
+    "attribution": "Town of Provincetown Harbormaster Office (synthetic planning fixture)",
+    "redistribution": "permitted",
+    "cache": "Synthetic GeoJSON fixture committed under products/mooring/data/field_design_sample.geojson.",
+    "fields": [
+      "feature_id",
+      "register_row",
+      "layer_role",
+      "field_id",
+      "status",
+      "authority_note",
+      "native_crs",
+      "pii_redacted"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.183, 42.045, -70.175, 42.051],
+    "vertical": "none",
+    "resolution": "Synthetic bounding geometry (source layers in EPSG:2249 ftUS and EPSG:6348 m)",
+    "nodata": "null",
+    "uncertainty": "Synthetic illustrative bounding box only; pre-decision planning geometry carries no operational or regulatory authority"
+  },
+  "time": {
+    "meaning": "example",
+    "basis": "UTC (synthetic planning schema modeled on 2026-09-12 and 2026-12-01 workfiles)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/field_design_sample.geojson",
+    "format": "geojson",
+    "sha256": "e00aa8bd41d999e5467e9cb1d36345a2b106e82f772de577b73f0c046e3cd945"
+  },
+  "update": {
+    "cadence": "on planning milestone or steward approval",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Keep planning drafts strictly separated from operational mooring assignments."
+  }
+}

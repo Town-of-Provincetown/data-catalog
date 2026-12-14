@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "harbor.mooring-evidence",
+  "edition": "2026-12-14.0",
+  "title": "Prior unredacted mooring evidence holdings snapshot (excluded baseline)",
+  "owner": "mooring",
+  "steward": "Town of Provincetown Harbormaster GIS Steward",
+  "provider": "Town of Provincetown Harbormaster Office",
+  "source_key": "harbor-mooring-evidence-raw-baseline",
+  "citation": "Pre-redaction mooring evidence baseline (gis-reg-16, 17, 22, 33) withheld from public release.",
+  "vintage": "2025-12 to 2026-06",
+  "retrieved_at": "2026-12-14T18:40:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["mooring", "qgis", "inventory"],
+  "parents": [],
+  "supersedes": null,
+  "status": "excluded",
+  "transformation": "Records the pre-redaction mooring evidence baseline (LynxLog CSV, OnlineMooring CSV/GPKG, Flyers KMZ, and external KML/KMZ/0-byte GeoJSON) as an excluded metadata-only edition superseded by the redacted synthetic register 2026-12-14.1.",
+  "quality": "Excluded prior edition: raw exports contain holder, personal contact, billing, vessel registration, and credential columns or lack verified redistribution rights.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown restricted operational mooring holdings",
+    "evidence": "Operational exports held in controlled Town storage; withheld pending PII redaction and steward clearance.",
+    "attribution": "Town of Provincetown Harbormaster Office",
+    "redistribution": "prohibited",
+    "cache": "Strictly excluded from Git and public distribution.",
+    "fields": [],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.37, 42.00, -70.00, 42.10],
+    "vertical": "none",
+    "resolution": "Operational point coordinates withheld",
+    "nodata": "null",
+    "uncertainty": "Superseded by redacted synthetic register 2026-12-14.1; raw coordinates withheld."
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (prior unredacted baseline superseded 2026-12-14)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Excluded prior unredacted baseline containing holder, vessel, billing, and credential PII; superseded by redacted synthetic register 2026-12-14.1."
+  },
+  "update": {
+    "cadence": "superseded by 2026-12-14.1",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Remain excluded from all public distributions."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "consumer": "embeds",
+  "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+  "reads": [
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"},
+    {"id": "views.waterfront", "edition": "2026-12-14.1"},
+    {"id": "views.harbor", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Harbor Tools root launch index (tools/index.html -> water-level/)",
+    "Water Level embeddable hydrograph view (water-level/index.html)",
+    "Windy embed widget vs Map Forecast API vs Point/Webcams secret policy table",
+    "MacMillan shareable waterfront view URL integration (?view=... and ?asset=...)",
+    "Explicit disposition for unlinked tools (wind-and-tide/, bid-manager/, lex-lean/)"
+  ],
+  "exclusions": [
+    "Gitignored runtime config.js and GitHub Actions secret WINDY_MAP_KEY are never stored in data-catalog",
+    "Windy Point Forecast API and Webcams API server-side secrets are excluded from browser JavaScript and config.js",
+    "Windy Plugins (docs.windy-plugins.com) cannot be embedded on GitHub Pages or Notion"
+  ]
+}

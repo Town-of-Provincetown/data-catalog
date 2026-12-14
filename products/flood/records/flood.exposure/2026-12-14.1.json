@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "flood.exposure",
+  "edition": "2026-12-14.1",
+  "title": "Modeled building and road flood exposure scorecard with parcel LOC_ID deduplication",
+  "owner": "flood",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (modeled intersection of flood grids, buildings, and roads)",
+  "source_key": "public/data/flood/asset_exposure.json",
+  "citation": "MacMillan pipeline/build_flood_layers.py build_asset_exposure() & src/sim/exposure.ts parcel-deduplicated exposure tally",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["flood", "wind", "pack"],
+  "parents": [
+    {"id": "flood.reach", "edition": "2026-12-14.1"},
+    {"id": "property.buildings", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.roads", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Samples baseline and intervention reach grids, compound_pits, MC-FRM (2030/2050/2070), and FEMA NFHL zones at 3,282 building centroids (clamped >= groundNavd88Ft) and 785 road segments (min reach over vertices; worst MC-FRM/pit depth over vertices). Deduplicates parcel assessed property value (totalVal) by unique LOC_ID across 2,087 parcels ($5,940,321,310 total vs $13,377,303,980 naive un-deduplicated sum) and writes benchmark tallies across water levels +8.5 to +13.5 ft NAVD88.",
+  "quality": "Verified parcel deduplication ($5,940,321,310) and benchmark counts against macmillan/public/data/flood/asset_exposure.json at prod ce8cd11. IMPORTANT: outputs represent modeled terrain-water contact at building ground centroids—never observed historical flooding, surveyed first-floor elevations, safe egress determinations, or actual dollar losses.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+    "evidence": "Aggregated modeled exposure benchmarks derived strictly from public MassGIS parcels/buildings, MassDOT roads, FEMA/MC-FRM, and USGS/NOAA terrain.",
+    "attribution": "Town of Provincetown · MassGIS · MassDOT · FEMA · MA CZM",
+    "redistribution": "permitted",
+    "cache": "Aggregate benchmark summary CSV committed in products/flood/data/exposure_benchmarks.csv.",
+    "fields": [
+      "water_level_navd88_ft",
+      "scenario_id",
+      "flooded_buildings",
+      "saved_buildings",
+      "exposed_val_usd",
+      "saved_val_usd",
+      "flooded_road_segs",
+      "saved_road_segs",
+      "saved_road_miles",
+      "exposure_basis"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.26, 42.02, -70.13, 42.10],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "3,282 building centroids + 785 road polylines sampled against 31.25/62.5 ft grids",
+    "nodata": "null for unmatched locId / outside FEMA SFHA",
+    "uncertainty": "Assessed total property value is parcel-deduplicated exposure proxy, not first-floor elevation or actual damage loss"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (modeled water-level exposure benchmarks; not observed flood events)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/exposure_benchmarks.csv",
+    "format": "csv",
+    "sha256": "ceb12609c9c760971c6e93a2f8c1cebe3c2893a1408d087a6f30442b7439dcc8"
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing benchmark exposure summary and asset_exposure.json."
+  }
+}

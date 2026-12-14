@@ -1,0 +1,68 @@
+[
+  {
+    "id": "ryder_dune",
+    "name": "Ryder St / Lopes Square Dune & Seawall Berm",
+    "crest_navd88_ft": 14.0,
+    "width_ft": 45.0,
+    "town_bin": "scenarios/ryder_dune_town.bin",
+    "core_bin": "scenarios/ryder_dune_core.bin",
+    "datum": "NAVD88",
+    "kind": "coastal_barrier_intervention",
+    "synthetic": true
+  },
+  {
+    "id": "west_end_barriers",
+    "name": "West End Commercial St / Shank Painter Deployable Barriers",
+    "crest_navd88_ft": 13.5,
+    "width_ft": 45.0,
+    "town_bin": "scenarios/west_end_barriers_town.bin",
+    "core_bin": "scenarios/west_end_barriers_core.bin",
+    "datum": "NAVD88",
+    "kind": "coastal_barrier_intervention",
+    "synthetic": true
+  },
+  {
+    "id": "long_point_dike",
+    "name": "Long Point Dike Reinforcement & Tidal Gate",
+    "crest_navd88_ft": 13.5,
+    "width_ft": 45.0,
+    "town_bin": "scenarios/long_point_dike_town.bin",
+    "core_bin": "scenarios/long_point_dike_core.bin",
+    "datum": "NAVD88",
+    "kind": "coastal_barrier_intervention",
+    "synthetic": true
+  },
+  {
+    "id": "east_end_corridor",
+    "name": "East End Commercial St / Route 6 Corridor & Revetment",
+    "crest_navd88_ft": 14.0,
+    "width_ft": 50.0,
+    "town_bin": "scenarios/east_end_corridor_town.bin",
+    "core_bin": "scenarios/east_end_corridor_core.bin",
+    "datum": "NAVD88",
+    "kind": "coastal_barrier_intervention",
+    "synthetic": true
+  },
+  {
+    "id": "all",
+    "name": "All 4 Coastal Resilience Projects Combined",
+    "crest_navd88_ft": 14.0,
+    "width_ft": 50.0,
+    "town_bin": "scenarios/all_town.bin",
+    "core_bin": "scenarios/all_core.bin",
+    "datum": "NAVD88",
+    "kind": "combined_barrier_intervention",
+    "synthetic": true
+  },
+  {
+    "id": "storm_exercise_6h",
+    "name": "Synthetic symmetric surge, 6 min samples, 4.00 to 13.50 ft",
+    "crest_navd88_ft": 13.5,
+    "width_ft": 0.0,
+    "town_bin": "none",
+    "core_bin": "none",
+    "datum": "NAVD88",
+    "kind": "synthetic_storm_exercise",
+    "synthetic": true
+  }
+]

@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "id": "flood.reach",
+  "edition": "2026-12-14.1",
+  "title": "Priority-Flood connected water reach and compound rainfall drainage pocket grids (town 62.5 ft & core 31.25 ft)",
+  "owner": "flood",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (derived from MacMillan 3.125 ft core topobathy DEM)",
+  "source_key": "public/data/flood/dem_{town,core}.bin;reach_baseline_{town,core}.bin;compound_pits_{town,core}.bin",
+  "citation": "MacMillan pipeline/build_flood_layers.py (4-connected Priority-Flood minimax reach and Barnes et al. 2014 depression filling over 512x384 town 62.5 ft and core 31.25 ft grids)",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["flood", "wind", "pack"],
+  "parents": [
+    {"id": "terrain.topobathy", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Aggregates the 3.125 ft core DEM with crest-preserving barrier rules onto two 512x384 grids in EPSG:2249 ft NAVD88: town (dx=62.5 ft, X[-20000,12000], Z[-14000,10000]) and core (dx=31.25 ft, X[-8000,8000], Z[-6000,6000]), encoded as little-endian Int16 at scale 0.02 ft (nodata -32768). Computes 4-connected min-heap Priority-Flood reach_baseline (minimum harbor/ocean WSE to reach each cell) and Barnes et al. 2014 compound_pits (Uint8 at 0.1 ft scale, clamped [0,25.5] ft, for enclosed inland basins with dem >= 1.5 ft and reach >= 1.5 ft).",
+  "quality": "Verified 512x384 dimensions, 62.5 ft and 31.25 ft cell spacing, 0 nodata cells, NAVD88 ft units, and 31,916 disconnected depression cells where reach_baseline - dem > 2.0 ft against macmillan/public/data/flood/ at prod ce8cd11. Static bathtub connectivity does not model wave runup, storm duration, infiltration, or pipe drainage capacity.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+    "evidence": "Derived strictly from public USGS/NOAA/MassGIS topobathy in pipeline/build_flood_layers.py.",
+    "attribution": "Town of Provincetown · USGS 3DEP · NOAA CUDEM",
+    "redistribution": "permitted",
+    "cache": "Grid metadata and decoded statistics committed in products/flood/data/flood_grid_specs.json; binary grids bundled in MacMillan public/data/flood/.",
+    "fields": [
+      "layer",
+      "file",
+      "grid_id",
+      "nx",
+      "nz",
+      "dx_ft",
+      "dz_ft",
+      "x_min_ft",
+      "x_max_ft",
+      "z_min_ft",
+      "z_max_ft",
+      "cell_center_0_x_ft",
+      "cell_center_0_z_ft",
+      "dtype",
+      "scale_ft",
+      "nodata",
+      "vertical_datum",
+      "min_val_ft",
+      "max_val_ft",
+      "nodata_count"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.26, 42.02, -70.13, 42.10],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "town 512x384 at 62.5 ft; core 512x384 at 31.25 ft",
+    "nodata": "-32768 (Int16); 0 occurrences in baseline dem and reach grids",
+    "uncertainty": "Hydrological connectivity bounded by 62.5/31.25 ft cell resolution and bare-earth DEM accuracy"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (hydrological connectivity over static topobathymetry)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/flood_grid_specs.json",
+    "format": "json",
+    "sha256": "dc0765a3b1d08ba82f593562f5b4ab7f13d5fb3b636790465198e33c35ad5677"
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing baseline flood connectivity grids."
+  }
+}

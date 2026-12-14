@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "consumer": "relay",
+  "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "infrastructure.asset-registry", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Access-controlled pier asset telemetry status contract (REST snapshot, SSE stream, watchdog)"
+  ],
+  "exclusions": [
+    "Internal or live relay service URLs, hostnames, and deployment configuration",
+    "Authentication secrets (INGEST_TOKEN, STAFF_TOKEN, READ_AUTH_TOKEN) and notification webhook URLs",
+    "Physical device configurations, RTU/SCADA sensor bindings, and email parser credentials",
+    "Persisted operational runtime state (relay/data/state.json)"
+  ]
+}

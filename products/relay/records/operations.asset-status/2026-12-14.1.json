@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "operations.asset-status",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan Pier operational asset telemetry interface metadata",
+  "owner": "relay",
+  "steward": "Town of Provincetown Marine Department",
+  "provider": "Town of Provincetown MacMillan Pier Telemetry Relay",
+  "source_key": "macmillan-relay-interface-v1",
+  "citation": "MacMillan Digital Twin relay/core.mjs, relay/server.mjs, relay/cloudflare/worker.mjs, and src/sim/liveInfraAdapter.ts (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["relay", "pack"],
+  "parents": [
+    {"id": "infrastructure.asset-registry", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Documents the protocol-agnostic telemetry state machine: event ingestion, 300s heartbeat watchdog (comm_lost transition for auto/hybrid assets while preserving manual assets), staff acknowledgment/override, SSE snapshot/update streaming, and 5000ms polling fallback.",
+  "quality": "Contract verified with synthetic fixture tests covering event timestamps, 300s freshness watchdog, SSE reconnect backoff, unknown-asset 404 rejection, and stale status transitions. Internal endpoints, credentials, and device configurations are strictly excluded.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown operational telemetry interface (access-controlled)",
+    "evidence": "Relay security model separates public/optional read auth from ingest and staff write authorization; operational endpoints and secrets remain outside the public catalog.",
+    "attribution": "Town of Provincetown Marine Department",
+    "redistribution": "prohibited",
+    "cache": "Status streams set Cache-Control: no-store; never cached by offline meeting-sw.js.",
+    "fields": [
+      "assetId",
+      "status",
+      "message",
+      "metrics",
+      "acknowledged",
+      "acknowledgedBy",
+      "lastHeartbeatAt",
+      "updatedAt",
+      "manualOverride",
+      "manualNote"
+    ],
+    "review": "pending"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC epoch milliseconds and ISO-8601 UTC (Z) event timestamps; 300s heartbeat freshness threshold"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Access-controlled operational telemetry interface; internal relay endpoints, authentication configuration, webhook targets, and device sensor configurations are excluded from public distribution."
+  },
+  "update": {
+    "cadence": "event-driven SSE stream with 300s heartbeat watchdog and 5s polling fallback",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Exponential SSE backoff [3000, 6000, 15000, 30000] ms, fallback to HTTP polling, and surface comm_lost after heartbeat timeout."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "consumer": "qgis",
+  "revision": "main-qgz@2026-12-01;staff-gis-register@2026-12-14;library-readme@2026-12-01",
+  "reads": [
+    {"id": "terrain.bathymetry-edited", "edition": "2026-12-14.1"},
+    {"id": "survey.sidescan", "edition": "2026-12-14.1"},
+    {"id": "survey.targets", "edition": "2026-12-14.1"},
+    {"id": "coast.eelgrass-survey", "edition": "2026-12-14.1"},
+    {"id": "coast.habitat", "edition": "2026-12-14.1"},
+    {"id": "boundaries.reference", "edition": "2026-12-14.1"},
+    {"id": "chart.archive", "edition": "2026-12-14.1"},
+    {"id": "harbor.mooring-evidence", "edition": "2026-12-14.1"},
+    {"id": "harbor.field-design", "edition": "2026-12-14.1"},
+    {"id": "harbor.reconstruction", "edition": "2026-12-14.1"},
+    {"id": "harbor.float-layout", "edition": "2026-12-14.1"},
+    {"id": "imagery.aerial", "edition": "2026-12-14.1"},
+    {"id": "imagery.satellite", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "projects.harbor (redacted 55-layer dependency table for Pier and Harbor QGIS Project 2026.12.01.qgz)",
+    "Original vs edited bathymetry binding comparison across active, superseded, and retired QField projects",
+    "Superseded project (gis-reg-24) and retired QField sync archive (gis-reg-27) dispositions"
+  ],
+  "exclusions": [
+    "Internal GIS library directory hierarchies, local filesystem paths, and cloud links are redacted from all committed files",
+    "Ephemeral local-session layer hand_points (mfe101_points.geojson) in the active main project is unresolvable outside its originating session",
+    "Superseded project versions (gis-reg-24, 18 files 2025-12 to 2026-10) retain pre-reorganization paths and are excluded from active use",
+    "Retired QFieldSync package (gis-reg-27, retired 2026-12-02, 18 files / ~1.95 GiB, 25 cloud QGS layers with 16 broken local/external refs and 1 remote WMS) is excluded from automatic refresh",
+    "16 public XYZ/WMS orthoimagery and satellite tile services in the main project reference remote endpoints (imagery.aerial, imagery.satellite) without local raster redistribution"
+  ]
+}

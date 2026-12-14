@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "projects.harbor",
+  "edition": "2026-12-14.1",
+  "title": "Redacted Pier and Harbor QGIS project layer dependency table and archive disposition",
+  "owner": "qgis",
+  "steward": "Town of Provincetown GIS Steward",
+  "provider": "Town of Provincetown Harbormaster Staff",
+  "source_key": "pier-harbor-qgis-project",
+  "citation": "Read-only XML inspection of Pier and Harbor QGIS Project 2026.12.01.qgz, superseded projects (gis-reg-24), and retired QField package (gis-reg-27).",
+  "vintage": "2025-12 to 2026-12-01",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "project",
+  "synthetic": false,
+  "consumers": ["qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts the 55-layer dependency manifest (including layer renderers, vectorjoins, editorlayout forms, and print layouts) from Pier and Harbor QGIS Project 2026.12.01.qgz via read-only XML inspection, redacts all internal filesystem paths and library folder trees into tier-based classifications, maps each layer to its V1 catalog ID or unresolved reason, and documents bathymetry bindings across active, superseded, and retired QField projects.",
+  "quality": "Main project (55 layers, EPSG:4326) binds terrain.bathymetry-edited (120,650,393 bytes, 8 IFDs) rather than terrain.bathymetry-survey (89,712,367 bytes, 1 IFD), binds 3 survey/eelgrass layers to copies inside the retired QField package, and has 1 ephemeral local-session layer (hand_points / mfe101_points.geojson) outside the library. Project metadata confirms 54 layers with embedded default styles (29 vector renderer-v2, 21 rasterrenderer, 0 external .qml references, empty NpFCWH_styles.db symbol tables), 0 vector joins, 0 project relations, 33 default generatedlayout attribute forms (0 custom editform/attributeEditorForm definitions), and 0 print layouts. Superseded projects (18 files, gis-reg-24) and the retired QField package (18 files, ~1.95 GiB, 25 layers with 16 broken local/external refs, retired 2026-12-02, gis-reg-27) remain excluded.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Redacted structural dependency table omitting all internal filesystem paths, library folder trees, cloud links, and restricted dataset payloads.",
+    "attribution": "Town of Provincetown Harbormaster Office / Town GIS Steward",
+    "redistribution": "permitted",
+    "cache": "Cleared 55-row redacted dependency CSV committed under products/qgis/data/qgis_layer_dependencies.csv; raw .qgz/.qgs project files and QField binaries remain in controlled Town storage.",
+    "fields": [
+      "layer_index",
+      "layer_name",
+      "layer_type",
+      "provider",
+      "layer_crs",
+      "source_tier",
+      "catalog_id",
+      "resolution_status",
+      "style_renderer",
+      "editor_layout",
+      "vector_joins",
+      "notes"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude (project CRS; member layers span EPSG:2249, EPSG:3438, EPSG:3857, EPSG:4269, EPSG:4326, and EPSG:6348)",
+    "horizontal_units": "degree",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.37, 42.00, -70.00, 42.10],
+    "vertical": "none",
+    "resolution": "Project dependency manifest across vector, raster, and XYZ/WMS layers",
+    "nodata": "unspecified for layers lacking embedded CRS authid",
+    "uncertainty": "Layer resolution reflects 2026-12-01 desktop library layout; ephemeral hand_points and retired QField GeoPackage references require steward cleanup."
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (main QGZ repointed 2026-12-01; QField package retired 2026-12-02)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/qgis_layer_dependencies.csv",
+    "format": "csv",
+    "sha256": "06a338b4b65a06d0d91320ae39ca760b3d2d4745751f7e716b70aa4595959c44"
+  },
+  "update": {
+    "cadence": "on QGIS project reorganization or layer repointing",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain redacted dependency report; never expose internal paths or reactivate retired QField copies."
+  }
+}

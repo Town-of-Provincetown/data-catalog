@@ -9,7 +9,11 @@ The Town will maintain a shared register of the data behind its tools. A map, a 
 | [V1 · Inventory and publish](https://github.com/Town-of-Provincetown/data-catalog/milestone/1) | A complete tool-to-source inventory, stable identifiers, reusable data products and a versioned public catalog. | Every input has a disposition. A new reader can reproduce or resolve each approved release. Existing tools are unchanged. |
 | [V2 · Rewire the tools](https://github.com/Town-of-Provincetown/data-catalog/milestone/2) | Each active tool, project and export consumes its approved catalog inputs. | A comparison against the old version passes, access rules hold, and rollback has been tested. All exceptions have owners and reasons. |
 
-See the [inventory and issue map](docs/inventory.md) for independent assignments and the [publication and migration guide](docs/plan.md) for the data rules.
+## Where to start
+
+The [inventory and issue map](docs/inventory.md) pairs 30 initial surveys with 30 migrations. Start the [record definitions](https://github.com/Town-of-Provincetown/data-catalog/issues/1), [consumer census](https://github.com/Town-of-Provincetown/data-catalog/issues/2) and [GIS reconciliation](https://github.com/Town-of-Provincetown/data-catalog/issues/3) in parallel. Each tool owner can trace inputs during that work. Follow the [publication and migration guide](docs/plan.md) for data rules.
+
+[Publish V1](https://github.com/Town-of-Provincetown/data-catalog/issues/37) after all inventory, standardization and validation work passes. Then [pin the release for V2](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the **Blocked by** relationships on each issue before switching consumers. The [final migration report](https://github.com/Town-of-Provincetown/data-catalog/issues/71) accounts for every active tool and approved exception.
 
 ## Who maintains what
 

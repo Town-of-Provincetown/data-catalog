@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "consumer": "lex",
+  "revision": "Town-of-Provincetown/lex@origin/main:ad64a35cf85c191b7bbd2e48d2b08c62689c69c5; origin/design/structure-mode:6dcd97d141f1a13306c310ec3d6cdc3915e24518; origin/gh-pages:4ec9e3ee0746a7d66b94711aa76932eaa7b122f5",
+  "reads": [
+    {"id": "law.source-editions", "edition": "2026-12-14.1"},
+    {"id": "law.bylaws-general", "edition": "2026-12-14.1"},
+    {"id": "law.bylaws-zoning", "edition": "2026-12-14.1"},
+    {"id": "law.regs-harbor", "edition": "2026-12-14.1"},
+    {"id": "law.regs-parking", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "law.reader-structure (2026-12-14.1) collection registry, block/alias counts, fingerprints, and sample page-to-provision deep links",
+    "gh-pages:Lex.html single-file reader and index.html redirect built from origin/design/structure-mode"
+  ],
+  "exclusions": [
+    "Full extracted PDF page strings (pages.json embedded in Lex.html) and WebP figure data URIs (26 pages: h39, h55, z92..z129) are excluded from redistribution in data-catalog until municipal PDF redistribution clearance is confirmed.",
+    "Browser localStorage editorial drafts (lex:groups:v1:* and lex:editorial:v1:*) are private to the visitor browser and excluded.",
+    "Legal effective dates remain unverified (null) across all four collections.",
+    "Uncommitted local workspace changes in developer checkouts are excluded from the V1 baseline."
+  ]
+}

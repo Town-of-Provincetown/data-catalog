@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "law.reader-structure",
+  "edition": "2026-12-14.1",
+  "title": "Lex municipal code reader structure, digests, and deep-link crosswalk",
+  "owner": "lex",
+  "steward": "Town Clerk and Civic Legal Survey Team",
+  "provider": "Town of Provincetown (Lex alpha reader)",
+  "source_key": "lex-jurisdictions-provincetown",
+  "citation": "Town-of-Provincetown/lex@origin/design/structure-mode (6dcd97d141f1a13306c310ec3d6cdc3915e24518) and origin/gh-pages (4ec9e3ee0746a7d66b94711aa76932eaa7b122f5).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:41:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["lex"],
+  "parents": [
+    {"id": "law.source-editions", "edition": "2026-12-14.1"},
+    {"id": "law.bylaws-general", "edition": "2026-12-14.1"},
+    {"id": "law.bylaws-zoning", "edition": "2026-12-14.1"},
+    {"id": "law.regs-harbor", "edition": "2026-12-14.1"},
+    {"id": "law.regs-parking", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracted collection manifests (jurisdictions/provincetown/*/manifest.json), verified SHA256SUMS and page counts against gh-pages Lex.html, and recorded sample page-to-provision deep links as a flat structural crosswalk.",
+  "quality": "All 4 PDF SHA-256 digests, 353 total pages (g=102, z=138, h=55, p=58), block ID counts (1274, 1821, 604, 1099), alias counts (31, 24, 13, 4), and manifest fingerprints match across design/structure-mode and gh-pages. Effective dates are preserved as null (unverified).",
+  "rights": {
+    "access": "public",
+    "license": "Catalog structural metadata and citation crosswalk only; full PDF page text redistribution unconfirmed",
+    "evidence": "Verified against lex@origin/design/structure-mode (6dcd97d) and lex@origin/gh-pages (4ec9e3e)",
+    "attribution": "Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Public structural index and deep-link coordinates only; extracted PDF text and WebP figures are excluded",
+    "fields": [
+      "record_kind",
+      "collection_code",
+      "collection_folder",
+      "lean_source_id",
+      "cover_revision",
+      "effective_date",
+      "effective_date_status",
+      "pdf_sha256",
+      "page_count",
+      "block_id_count",
+      "alias_count",
+      "manifest_fingerprint",
+      "editorial_head",
+      "provision_id",
+      "page_number",
+      "fragment_hash",
+      "citation_label",
+      "notes"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/reader-structure.json",
+    "format": "json",
+    "sha256": "91d68f26584e5112a2240f6c3b050e9f37ecfb79ab60e1bfa6002b191ef76137"
+  },
+  "update": {
+    "cadence": "on alpha.yml build or editorial history publication",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned structure manifest and flag upstream source checksum or fingerprint drift."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "consumer": "world",
+  "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "imagery.satellite", "edition": "2026-12-14.1"},
+    {"id": "imagery.aerial", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "public/data/earth/{0..2}-{x}-{y}.jpg (21 offline NASA Blue Marble globe tiles)",
+    "public/data/earth/northeast.jpg and public/data/earth/cape.jpg (regional WMS EPSG:3857 excerpts)",
+    "public/data/earth/approach/{town,waterfront,pier}_r*_c*.webp and manifest.json (9 feathered approach tiles)",
+    "src/ui/world.ts MapLibre globe-to-town handoff and WebGL fallback"
+  ],
+  "exclusions": [
+    ".cache/gis/orthos/ local MassGIS tile cache (local-only, gitignored)",
+    "EOxCloudless s2cloudless_3857 tiles (online WMTS streaming only; no offline bundle redistribution)",
+    "Legacy openWorld() modal wrapper retained only for 2D fallback map button (retired as primary entry)"
+  ]
+}

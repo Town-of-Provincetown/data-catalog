@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "imagery.aerial",
+  "edition": "2026-12-14.1",
+  "title": "MassGIS Spring 2023 orthoimagery service and MacMillan feathered approach textures",
+  "owner": "world",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "MassGIS (Bureau of Geographic Information) & Town of Provincetown",
+  "source_key": "orthos2023;earth/approach",
+  "citation": "MassGIS Spring 2023 Statewide Orthoimagery ArcGIS Tile Service (hGdibHYSPO59RG1h/orthos2023/MapServer); MacMillan pipeline/build_terrain.py & scripts/build_approach_imagery.mjs",
+  "vintage": "2023",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["world", "terrain", "pack", "chart", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Upstream MassGIS orthos2023 Web Mercator tiles (EPSG:3857) are fetched into gitignored local cache .cache/gis/orthos/{z}/{y}/{x}.jpg at z14 (LOD0), z16 (LOD1), and z17 (LOD2), warped to EPSG:2249 terrain tile textures with smooth offshore bathymetric hypsometry fallback, and rendered by scripts/build_approach_imagery.mjs into 9 feathered WebP approach tiles (town 2x2, waterfront 2x2, pier 1x1) under public/data/earth/approach/.",
+  "quality": "Verified approach tile bounds, corner WGS84 coordinates (townXZToLonLat), and 96 px edge feathering against macmillan/public/data/earth/approach/manifest.json at prod ce8cd11. Approach WebPs embed a fixed +4.35 ft NAVD88 water plane for globe-to-town visual handoff.",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS public open data (attribution required: Commonwealth of Massachusetts EOEA / MassGIS)",
+    "evidence": "Public ArcGIS Online tile endpoint (hGdibHYSPO59RG1h/orthos2023/MapServer) documented in pipeline/build_terrain.py; online service terms, local .cache/gis/orthos/ build cache, and bundled terrain/approach WebP derivatives tracked separately.",
+    "attribution": "MassGIS Spring 2023 Statewide Orthoimagery · Town of Provincetown Digital Twin",
+    "redistribution": "prohibited",
+    "cache": "Local build tile cache (.cache/gis/orthos/) is local-only and excluded from Git; bundled WebP approach tiles and terrain WebP textures are derived MacMillan runtime textures only.",
+    "fields": ["id", "tier", "file", "width", "height", "minZoom", "maxZoom"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:3857",
+    "working_crs": "EPSG:2249",
+    "axes": "x easting, y northing",
+    "horizontal_units": "metre",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.2585, 42.0230, -70.1393, 42.0902],
+    "vertical": "none",
+    "resolution": "MassGIS 2023 orthos sampled at z14 (~9.5 m), z16 (~2.4 m), z17 (~1.2 m); 9 approach WebPs at 1024x768 (town/waterfront) and 1024x1024 (pier)",
+    "nodata": "HTTP 404 cached as .missing offshore; feathered alpha=0 border on approach WebP tiles",
+    "uncertainty": "Spring 2023 leaf-off capture; approach WebP tiles bake +4.35 ft NAVD88 water level and must not be used for tide-level measurement"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (Spring 2023 aerial orthoimagery capture; approach WebPs generated 2026-12-13T22:45:01Z)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer",
+    "recipe": "Fetch MassGIS Spring 2023 Web Mercator tiles via /tile/{z}/{ty}/{tx} (z14, z16, z17) into local cache; warp to EPSG:2249 terrain textures in pipeline/build_terrain.py or render feathered WebP approach tiles via scripts/build_approach_imagery.mjs."
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Use existing bundled terrain WebP textures and approach WebP tiles; skip local cache refresh."
+  }
+}

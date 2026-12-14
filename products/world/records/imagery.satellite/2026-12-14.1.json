@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "imagery.satellite",
+  "edition": "2026-12-14.1",
+  "title": "Global and Cape-scale satellite and relief basemap tiles for MacMillan globe",
+  "owner": "world",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "NASA Earthdata GIBS & EOX IT Services GmbH",
+  "source_key": "BlueMarble_ShadedRelief_Bathymetry;s2cloudless_3857",
+  "citation": "NASA GIBS Blue Marble Shaded Relief & Bathymetry (GoogleMapsCompatible_Level8); EOX EOxCloudless Sentinel-2 3857 WMTS (CC BY 4.0); MacMillan pipeline/earth.py",
+  "vintage": "2024",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["world", "terrain", "pack", "chart", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Bundled offline globe z0-z2 tiles (21 JPEG files) and WMS EPSG:3857 regional excerpts (northeast.jpg [-95,23,-45,59] zoom 4, cape.jpg [-73,40,-67,44] zoom 7) fetched via pipeline/earth.py from NASA GIBS; online runtime streams NASA GIBS z3-z8 and EOX s2cloudless_3857 z7-z13 directly in src/ui/world.ts.",
+  "quality": "Verified tile addressing and regional bounds against macmillan/src/ui/world.ts and approachImagery.json at prod ce8cd11. EOxCloudless is an annual cloud-free Sentinel-2 mosaic (~10 m native) not intended for cadastral or navigational positioning.",
+  "rights": {
+    "access": "public",
+    "license": "NASA Earthdata public domain (Blue Marble); CC BY 4.0 (EOxCloudless Sentinel-2 by EOX IT Services GmbH)",
+    "evidence": "Verified in macmillan/src/ui/world.ts attribution footer and NASA GIBS / EOX public WMTS documentation; online service terms separated from bundled NASA offline cache.",
+    "attribution": "NASA Blue Marble (GIBS); EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
+    "redistribution": "prohibited",
+    "cache": "Online WMTS streaming for EOX s2cloudless_3857 z7-z13 (no bulk redistribution); static NASA Blue Marble z0-z2 tiles and northeast/cape regional JPEGs bundled in public/data/earth/ for offline globe fallback.",
+    "fields": ["z", "x", "y", "url", "bounds"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:3857",
+    "working_crs": "EPSG:3857",
+    "axes": "x easting, y northing",
+    "horizontal_units": "metre",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -85.051129, 180.0, 85.051129],
+    "vertical": "none",
+    "resolution": "256x256 px Web Mercator raster tiles (NASA GIBS z0-z8; EOX s2cloudless z7-z13 ~10m)",
+    "nodata": "none",
+    "uncertainty": "Web Mercator spherical projection; EOX annual composite may lag recent shoreline changes"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (annual cloudless composite and static Blue Marble shaded relief)"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8",
+    "request": "WMTS GET /{z}/{y}/{x}.jpeg (z3-z8); zoom z7-z13 transitions to https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg; offline fallback uses bundled public/data/earth/{z}-{x}-{y}.jpg and northeast.jpg/cape.jpg",
+    "response_mapping": "256x256 RGB JPEG raster tiles bound to MapLibre globe sources (earth, relief, imagery) and feathered canvas region overlays",
+    "max_age_seconds": 2592000
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Fall back cleanly to bundled offline public/data/earth/{z}-{x}-{y}.jpg (z0-z2) and northeast.jpg/cape.jpg regional mosaics."
+  }
+}

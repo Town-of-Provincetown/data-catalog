@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "id": "coast.shoreline",
+  "edition": "2026-12-14.1",
+  "title": "Long Point historical high-water shoreline comparison (1933, 1994, 2018)",
+  "owner": "replay",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Massachusetts Office of Coastal Zone Management (CZM) and U.S. Geological Survey (USGS)",
+  "source_key": "MA-CZM-USGS-Shoreline-L12-LongPoint",
+  "citation": "Massachusetts CZM / USGS Shoreline Change Project 2018 Update Layer 12 (objectIds 66, 67, 124, 130, 182, 187), clipped via macmillan pipeline/build_replay.mjs (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "1933, 1994, and 2018 shoreline surveys",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["replay", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Queries FeatureServer/12 in EPSG:2249 (outSR=2249), converts to Town World feet (E - E0, -(N - N0)), clips disconnected segments to Long Point bounds X [1800, 5600] Z [5300, 9000] at 0.1 ft precision (preserving survey gaps), and reprojects segments to WGS84 EPSG:4326 GeoJSON LineStrings.",
+  "quality": "Planning and educational comparison only. 1933 and 1994 topographic/photo-interpreted high-water marks and 2018 lidar mean high water use different indicators; local survey uncertainty is unquantified and gaps are left open.",
+  "rights": {
+    "access": "public",
+    "license": "Commonwealth of Massachusetts EEA / CZM planning use permission (supplied as is for planning)",
+    "evidence": "MassCZM Shoreline Change Project ArcGIS Online item e6295fcb5f2240b791a845c96547b908 and macmillan/docs/harbor-history.md attribution terms.",
+    "attribution": "Commonwealth of Massachusetts, EEA / CZM and USGS",
+    "redistribution": "permitted",
+    "cache": "Bundled in MacMillan offline meeting pack (public/data/replay/shore.json).",
+    "fields": [
+      "survey_year",
+      "segment_index",
+      "datum_indicator",
+      "source_authority",
+      "planning_only"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude (GeoJSON LineString; clipped in Town feet EPSG:2249)",
+    "horizontal_units": "US survey foot",
+    "geometry": "LineString",
+    "bbox_wgs84": [-70.1782, 42.0261, -70.1666, 42.0349],
+    "vertical": "none",
+    "resolution": "0.1 ft storage precision in shore.json (source survey resolution unquantified)",
+    "nodata": "missing survey runs preserved as gaps between LineString segments",
+    "uncertainty": "Unquantified local horizontal/datum indicator differences across 1933, 1994, and 2018"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "Survey vintage years 1933, 1994, and 2018 recorded per feature"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/long_point_shoreline.geojson",
+    "format": "geojson",
+    "sha256": "e9a71a520dd2ea37aa962d35fe89ce635e2ae9b253ed2e20449d033c33944242"
+  },
+  "update": {
+    "cadence": "static historical reference unless MassCZM publishes a new shoreline update",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Retain pinned offline GeoJSON; show unavailability notice in Long Point modal if fetch fails."
+  }
+}

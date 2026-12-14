@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "harbor.replay",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Harbor deterministic 24-hour replay fixture (July 15 and December 21, 2024)",
+  "owner": "replay",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA CO-OPS (station 8446121) and Iowa Environmental Mesonet (KPVC ASOS archive)",
+  "source_key": "macmillan-replay-20240715-20241221",
+  "citation": "MacMillan Digital Twin pipeline/fetch_replay.sh and pipeline/build_replay.mjs (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2024-07-15 EDT and 2024-12-21 EST",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["replay", "pack"],
+  "parents": [
+    {"id": "coast.shoreline", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Aligns NOAA CO-OPS 8446121 6-minute harmonic tide predictions (241 points, MLLW converted to NAVD88 via -5.28 ft local offset) and hourly IEM KPVC ASOS reports (25 rows at :56 past each hour, second_offset = i*3600 - 240) to midnight-to-midnight America/New_York windows.",
+  "quality": "Deterministic offline fixture verified across all 24 hours of both days. Preserves missing wind direction (2024-07-15 at second_offset 64560 / 21:56Z) and enforces <3600s weather hold without extrapolation across gaps. Rejects 23h/25h DST transition days.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (NOAA CO-OPS) and IEM public domain ASOS archive",
+    "evidence": "NOAA CO-OPS API public data, IEM disclaimer (mesonet.agron.iastate.edu/disclaimer.php), and macmillan/docs/harbor-history.md.",
+    "attribution": "NOAA CO-OPS 8446121; Iowa Environmental Mesonet (KPVC ASOS)",
+    "redistribution": "permitted",
+    "cache": "Bundled in MacMillan offline meeting pack (public/data/replay/2024-07-15.json, 2024-12-21.json, manifest.json).",
+    "fields": [
+      "date",
+      "record_kind",
+      "second_offset",
+      "utc_time",
+      "tide_navd88_ft",
+      "tide_mllw_ft",
+      "wind_dir_deg",
+      "wind_speed_kt",
+      "sky_cover"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.225, 42.04, -70.18, 42.075],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "2010.0",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "360-second astronomical tide step; hourly :56 KPVC weather reports",
+    "nodata": "empty string for non-applicable columns or missing wind_dir_deg (2024-07-15T21:56:00Z)",
+    "uncertainty": "Astronomical tide prediction only (observations unavailable for 2024 queries; local 5.28 ft MLLW-to-NAVD88 offset assumption); KPVC airport weather differs from pier"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC timestamps (Z) aligned to midnight-to-midnight America/New_York (04:00Z start in July EDT, 05:00Z start in December EST)",
+    "valid_from": "2024-07-15T04:00:00Z",
+    "valid_to": "2024-12-22T05:00:00Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/harbor_replay_days.csv",
+    "format": "csv",
+    "sha256": "8722d80f9e9180fef7778ae2e658586285bb2cc0f4606519af3c60ec143aa429"
+  },
+  "update": {
+    "cadence": "static verified historical day fixtures",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Retain deterministic fixture; hide replay day rather than fabricating predictions."
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "release_version": "v1.0.0",
+  "canonical_edition": "2026-12-14.1",
+  "consumer": "marina",
+  "v2_issue": "#57",
+  "reads": [
+    {
+      "id": "harbor.reconstruction",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/marina/data/reconstructions_sample.geojson",
+      "sha256": "5e97b46954ad7e440513f08e581532f64a3c0780c321d8967785026d0c8e4214"
+    },
+    {
+      "id": "harbor.float-layout",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/marina/data/float_layout_sample.geojson",
+      "sha256": "17904960784c8156efd08d6d4d78167ab4e57b30d0952099b634b568fda3fc7e"
+    }
+  ],
+  "working_crs": "EPSG:2249",
+  "excluded_ephemeral": [
+    "hand_points",
+    "mfe101_points.geojson"
+  ],
+  "forbidden_fields": [
+    "licensee",
+    "licensee_name",
+    "issued_to",
+    "holder_name"
+  ]
+}

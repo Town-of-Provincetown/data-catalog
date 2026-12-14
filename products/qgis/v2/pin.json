@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "release_version": "v1.0.0",
+  "canonical_edition": "2026-12-14.1",
+  "consumer": "qgis",
+  "v2_issue": "#60",
+  "reads": [
+    {
+      "id": "terrain.bathymetry-edited",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "survey.sidescan",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "survey.targets",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "coast.eelgrass-survey",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "coast.habitat",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "reference"
+    },
+    {
+      "id": "boundaries.reference",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "reference"
+    },
+    {
+      "id": "chart.archive",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "public",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "harbor.mooring-evidence",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/mooring/data/mooring_evidence_sources.json",
+      "sha256": "9cb4e9b4f6b3a8fb2acadc572f7a3f45f575b16d10f39478a528308288aa7b72",
+      "synthetic": true,
+      "deferred_in_qgis_scope": true
+    },
+    {
+      "id": "harbor.field-design",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/mooring/data/field_design_sample.geojson",
+      "sha256": "e00aa8bd41d999e5467e9cb1d36345a2b106e82f772de577b73f0c046e3cd945",
+      "synthetic": true,
+      "deferred_in_qgis_scope": true
+    },
+    {
+      "id": "harbor.reconstruction",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/marina/data/reconstructions_sample.geojson",
+      "sha256": "5e97b46954ad7e440513f08e581532f64a3c0780c321d8967785026d0c8e4214"
+    },
+    {
+      "id": "harbor.float-layout",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/marina/data/float_layout_sample.geojson",
+      "sha256": "17904960784c8156efd08d6d4d78167ab4e57b30d0952099b634b568fda3fc7e"
+    },
+    {
+      "id": "imagery.aerial",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "reference"
+    },
+    {
+      "id": "imagery.satellite",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "service"
+    }
+  ],
+  "scope": {
+    "project": "projects.harbor",
+    "manifest_sha256": "06a338b4b65a06d0d91320ae39ca760b3d2d4745751f7e716b70aa4595959c44",
+    "total_rows": 55,
+    "in_scope_rows": 41,
+    "excluded_rows": 14,
+    "excluded_layer_indices": {
+      "retired_qfield": [3, 6, 26],
+      "temporary_session": [54],
+      "deferred_moorings": [9, 16, 18, 27, 32, 48, 49, 50, 51, 53]
+    }
+  }
+}

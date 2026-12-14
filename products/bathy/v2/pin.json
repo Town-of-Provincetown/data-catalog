@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "release_version": "v1.0.0",
+  "canonical_edition": "2026-12-14.1",
+  "consumer": "bathy",
+  "v2_issue": "#47",
+  "reads": [
+    {
+      "id": "survey.harbor-delivery",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true
+    },
+    {
+      "id": "terrain.bathymetry-survey",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "role": "authoritative_source",
+      "public_redistribution_cleared": true,
+      "metadata_only": true
+    },
+    {
+      "id": "terrain.bathymetry-edited",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "role": "working_display_derivative",
+      "public_redistribution_cleared": false,
+      "metadata_only": true
+    }
+  ],
+  "raster_fingerprints": {
+    "filename": "2025_PtownH_bathy_50cm_rev0.tif",
+    "crs_epsg": 6348,
+    "vertical_datum": "NAVD88",
+    "vertical_units": "m",
+    "vertical_positive": "up",
+    "source_geotiff": {
+      "record_id": "terrain.bathymetry-survey",
+      "bytes": 89712367,
+      "sha256": "8cd939c52e82bfda7247d161701b70eb65bf7253b1ba4e9998aed4c7aea1daf4",
+      "internal_ifd_count": 1
+    },
+    "working_geotiff": {
+      "record_id": "terrain.bathymetry-edited",
+      "bytes": 120650393,
+      "sha256": "e04963d74a41ad348005c16a24b0c514b304a4aace6166f22c8000761a7c13e",
+      "internal_ifd_count": 8
+    }
+  }
+}

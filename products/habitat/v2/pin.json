@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "release_version": "v1.0.0",
+  "canonical_edition": "2026-12-14.1",
+  "consumer": "habitat",
+  "v2_issue": "#51",
+  "reads": [
+    {
+      "id": "coast.habitat",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "reference"
+    },
+    {
+      "id": "coast.eelgrass-survey",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true,
+      "geometry": "LineString",
+      "crs": "EPSG:6348"
+    },
+    {
+      "id": "boundaries.reference",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "reference",
+      "native_crs": "EPSG:4269",
+      "working_crs": "EPSG:26986"
+    },
+    {
+      "id": "chart.archive",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "public",
+      "distribution_kind": "metadata",
+      "metadata_only": true,
+      "non_navigational": true,
+      "vertical_positive": "down"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "municipality.public-facts",
+  "edition": "2026-12-14.1",
+  "title": "PierKeeper TownSheet approved public municipal facts contract and synthetic sample",
+  "owner": "towns",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Authority Research",
+  "source_key": "pierkeeper-authority-facts",
+  "citation": "Synthetic illustration of PierKeeper staging GET /towns/{geoid}/facts public-only projection (approved facts and public fields only).",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "export",
+  "synthetic": true,
+  "consumers": ["towns", "inventory", "permits"],
+  "parents": [
+    {"id": "boundaries.municipal", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Flattened synthetic public-facts projection filtered to state=approved and is_public=true; customer Authorities return isCustomer=true with empty groups; internal review drafts and quotes excluded.",
+  "quality": "Synthetic structural sample matching staging backend/internal/authorityfacts/public.go; excludes internal research notes, draft facts, and contact emails.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Synthetic example derived from PierKeeper staging authorityfacts/public.go and towns/towns.go at 2a7569be21b5dec5fd4504f2341f9935dd10979c",
+    "attribution": "Town of Provincetown / PierKeeper",
+    "redistribution": "permitted",
+    "cache": "Public TownSheet responses carry private, max-age=60; sample fixture is static",
+    "fields": [
+      "geoid",
+      "name",
+      "state",
+      "lsad",
+      "namelsad",
+      "suggested_slug",
+      "coastal",
+      "is_customer",
+      "public_facts_count",
+      "sample_group",
+      "sample_field_key",
+      "sample_label",
+      "sample_value",
+      "source_kind"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "MultiPolygon",
+    "bbox_wgs84": [-73.73, 40.95, -66.88, 47.46],
+    "vertical": "none",
+    "resolution": "Town-level attributes joined on 10-digit Census GEOID",
+    "nodata": "null",
+    "uncertainty": "Synthetic example; live staging facts carry per-fact confidence and lastConfirmedAt internally"
+  },
+  "time": {
+    "meaning": "example",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/public-facts-sample.json",
+    "format": "json",
+    "sha256": "4f537026855f9dee205a2266561a0ce295b7e62743255f0276f7cdb6d1dd6e85"
+  },
+  "update": {
+    "cadence": "on authority fact approval",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Return 404 for unknown/hidden towns and 403 when TownSheet is disabled; never expose draft or unapproved facts."
+  }
+}

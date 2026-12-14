@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "standards.reference.control-points",
+  "title": "Provincetown Public Reference Control Points",
+  "notes": "Publicly verifiable Provincetown reference locations for deterministic coordinate round-trip testing across EPSG:4326, EPSG:26986, EPSG:2249, MacMillan Town World (X, Z), and MacMillan Pier Local (xp, zp). Ground elevations are NAVD88 ft from public landmarks metadata where available.",
+  "tolerances": {
+    "epsg2249_ftus": 0.001,
+    "epsg26986_m": 0.001,
+    "epsg4326_deg": 1e-7,
+    "macmillan_town_xz_ft": 0.001,
+    "macmillan_pier_xz_ft": 0.001
+  },
+  "bbox_wgs84": [-70.3, 42.0, -70.1, 42.1],
+  "control_points": [
+    {
+      "id": "macmillan_pier_origin",
+      "name": "MacMillan Pier Origin (Town World Origin)",
+      "source": "macmillan/src/core/coords.ts (E0, N0, S0)",
+      "epsg2249_ftus": [1013485.78, 2846356.57],
+      "epsg26986_m": [308911.083465, 867571.217678],
+      "epsg4326_lonlat": [-70.184311611, 42.050976855],
+      "macmillan_town_xz_ft": [0.0, 0.0],
+      "macmillan_pier_xz_ft": [0.0, 291.05],
+      "elev_navd88_ft": 0.0
+    },
+    {
+      "id": "macmillan_pier_t_head",
+      "name": "MacMillan Pier T-Head",
+      "source": "macmillan/src/core/worldBenchmark.ts (pier_head: xp=130, zp=1245)",
+      "epsg2249_ftus": [1014307.180192, 2845854.352589],
+      "epsg26986_m": [309161.446744, 867418.141506],
+      "epsg4326_lonlat": [-70.181316187, 42.049564029],
+      "macmillan_town_xz_ft": [821.400192, 502.217411],
+      "macmillan_pier_xz_ft": [130.0, 1245.0],
+      "elev_navd88_ft": null
+    },
+    {
+      "id": "town_hall",
+      "name": "Provincetown Town Hall (260 Commercial St)",
+      "source": "macmillan/public/data/buildings/landmarks.json (town_hall)",
+      "epsg2249_ftus": [1012590.29, 2846451.66],
+      "epsg26986_m": [308638.137567, 867600.201168],
+      "epsg4326_lonlat": [-70.187603005, 42.051275625],
+      "macmillan_town_xz_ft": [-895.49, -95.09],
+      "macmillan_pier_xz_ft": [-492.31935, -462.983226],
+      "elev_navd88_ft": 8.6
+    },
+    {
+      "id": "long_point_light",
+      "name": "Long Point Light",
+      "source": "macmillan/public/data/buildings/landmarks.json (long_point_light)",
+      "epsg2249_ftus": [1017844.22, 2839920.5],
+      "epsg26986_m": [310239.538633, 865609.499619],
+      "epsg4326_lonlat": [-70.168635798, 42.033131536],
+      "macmillan_town_xz_ft": [4358.44, 6436.07],
+      "macmillan_pier_xz_ft": [-2232.610315, 7736.481314],
+      "elev_navd88_ft": 4.96
+    },
+    {
+      "id": "kpvc_airport",
+      "name": "Provincetown Municipal Airport (KPVC)",
+      "source": "macmillan/public/data/buildings/landmarks.json (pvc_airport)",
+      "epsg2249_ftus": [1004525.81, 2855380.81],
+      "epsg26986_m": [306180.079147, 870321.811532],
+      "epsg4326_lonlat": [-70.216798372, 42.076112796],
+      "macmillan_town_xz_ft": [-8959.97, -9024.24],
+      "macmillan_pier_xz_ft": [1329.769628, -12356.071519],
+      "elev_navd88_ft": 6.46
+    },
+    {
+      "id": "pilgrim_monument",
+      "name": "Pilgrim Monument (1 High Pole Hill Rd)",
+      "source": "macmillan/public/data/buildings/landmarks.json (pilgrim_monument)",
+      "epsg2249_ftus": [1012295.94, 2846788.78],
+      "epsg26986_m": [308548.419507, 867702.95555],
+      "epsg4326_lonlat": [-70.188667588, 42.052213062],
+      "macmillan_town_xz_ft": [-1189.84, -432.21],
+      "macmillan_pier_xz_ft": [-417.127139, -904.161136],
+      "elev_navd88_ft": 89.95
+    }
+  ]
+}

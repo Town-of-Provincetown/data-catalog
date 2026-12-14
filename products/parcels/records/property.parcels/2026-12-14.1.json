@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "property.parcels",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown parcel polygons reconciling MassGIS L3 FY26 (M242) and Town 2025 parcels",
+  "owner": "parcels",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "MassGIS (Bureau of Geographic Information) & Town of Provincetown GIS",
+  "source_key": "M242TaxPar_CY26_FY26;parcels20",
+  "citation": "MassGIS Level 3 Tax Parcels FY26 for Provincetown (TOWN_ID=242, M242TaxPar_CY26_FY26.shp, received 2026-11-30) reconciled with Town of Provincetown GIS 2025-05 parcels (parcels20.shp, received 2026-12-01).",
+  "vintage": "FY26 / 2025-05",
+  "retrieved_at": "2026-12-01T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["parcels", "built", "access", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Catalogs MassGIS M242TaxPar_CY26_FY26 (2,418 polygons, native EPSG:26986 verified via .prj despite register EPSG:2249 note; plus 190 OthLeg and 0 Misc polygons) alongside Town parcels20.shp (2,383 polygons, EPSG:2249, no valuation/owner attributes). Cleared sample reprojects 4 representative polygons (shared multi-building parcel, condo multi-account parcel, single-family parcel, and unmatched PRIV_ROW parcel) to WGS84 with non-PII join attributes.",
+  "quality": "Cross-source LOC_ID reconciliation: 2,357 LOC_IDs appear in both MassGIS TaxPar (2,418 unique) and Town parcels20 (2,372 unique, plus 11 blank LOC_IDs); 15 LOC_IDs appear only in parcels20 and 61 only in MassGIS TaxPar. Assessor mapping is for planning reference only, not a legal boundary survey.",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS Public Open Data / Town of Provincetown Public GIS Record",
+    "evidence": "Public MassGIS L3 parcel distribution (mass.gov/info-details/massgis-data-property-tax-parcels) and Town GIS public parcel geometry (parcels20); owner/mailing attributes omitted from cleared public sample.",
+    "attribution": "MassGIS (Bureau of Geographic Information) · Town of Provincetown GIS",
+    "redistribution": "permitted",
+    "cache": "Cleared 4-feature non-PII WGS84 GeoJSON sample committed at products/parcels/data/parcel_join_sample.geojson; full source shapefiles remain in controlled Town GIS storage.",
+    "fields": [
+      "loc_id",
+      "map_par_id",
+      "town_pid",
+      "poly_type",
+      "situs_addr",
+      "use_code",
+      "zoning",
+      "assess_accounts",
+      "bldg_val",
+      "total_val",
+      "join_case",
+      "town_matched",
+      "assess_matched"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:26986",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing",
+    "horizontal_units": "metre",
+    "geometry": "Polygon",
+    "bbox_wgs84": [-70.248258, 42.018669, -70.146191, 42.083100],
+    "vertical": "none",
+    "resolution": "Cadastral tax parcel polygons (Town parcels20 in EPSG:2249; MassGIS M242 in EPSG:26986)",
+    "nodata": "empty string or 0 for unmatched TOWN_ID / PRIV_ROW / WATER polygons",
+    "uncertainty": "Assessor tax parcel geometry for reference and planning joins only; not a legal boundary survey"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (FY26 MassGIS DBF update 2026-05-14; Town parcels20 update 2025-05-19)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/parcel_join_sample.geojson",
+    "format": "geojson",
+    "sha256": "1e4c9d87032e417a0dc64eb8850718518469b8272f9a2ec0aa3a6bccbc98cc98"
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain verified FY26 MassGIS and 2025-05 Town source editions and document any LOC_ID drift."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "property.structures-2025",
+  "edition": "2026-12-14.1",
+  "title": "Town structures 2025 (structures25) — declined and absent from source holdings",
+  "owner": "parcels",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Town of Provincetown GIS",
+  "source_key": "structures25-not-acquired",
+  "citation": "Staff GIS Register row gis-reg-13 (Town structures 2025, offered 2026-12-01 and declined 2026-12-02).",
+  "vintage": "2025",
+  "retrieved_at": "2026-12-02T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["parcels"],
+  "parents": [],
+  "supersedes": null,
+  "status": "excluded",
+  "transformation": "None; offered by Town GIS alongside parcels25 on 2026-12-01 and decided on 2026-12-02 not to obtain or file in the GIS library.",
+  "quality": "Read-only verification of Town GIS source holdings confirms 0 structure files exist (only parcels20.shp is held). Downstream building footprints are owned by built (property.buildings) and coastal structures by terrain (coast.structures).",
+  "rights": {
+    "access": "unknown",
+    "license": "Not acquired",
+    "evidence": "Verified absent from Town GIS source holdings during 2026-12-14 reconciliation (gis-reg-13 marked Superseded / missing).",
+    "attribution": "Town of Provincetown GIS",
+    "redistribution": "prohibited",
+    "cache": "Not held in library or catalog.",
+    "fields": [],
+    "review": "pending"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (2026-12-02 acquisition decision)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Town structures 2025 (gis-reg-13) was declined on 2026-12-02 and is absent (0 files) from Town GIS source holdings; building footprints and coastal structures are served by built (property.buildings) and terrain (coast.structures)."
+  },
+  "update": {
+    "cadence": "none",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Keep status excluded unless Town GIS structures25 is formally acquired in a future edition."
+  }
+}

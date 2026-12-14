@@ -1,0 +1,5 @@
+loc_id,prop_id,fy,use_code,zoning,n_accounts,bldg_val,land_val,total_val,lot_size,lot_units,taxpar_matched,join_case
+M_308026_866032,5-1_2_0,2026,3010,R1,1,7724300,13296200,21063800,2.62667000000e+05,S,true,shared_parcel_multiple_buildings
+M_308090_866752,6-2_55_1-A01 (+12),2026,1020,R3,13,21323200,0,21323200,3.97400000000e+04,S,true,condo_multi_account
+M_308473_867426,7-4_4_0,2026,1010,R3,1,1204800,1143900,2348700,5.11600000000e+03,S,true,single_parcel_1to1
+M_307728_866824,6-1_11_0,2026,1060,R3,1,0,238300,260500,1.58459000000e+05,S,false,unmatched_assess_only_no_taxpar

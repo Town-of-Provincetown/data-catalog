@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "basemap.street",
+  "edition": "2026-12-14.1",
+  "title": "PierKeeper street and imagery basemap tile services (OSM and Esri fallback)",
+  "owner": "chart",
+  "steward": "PierKeeper platform engineering",
+  "provider": "OpenStreetMap Foundation and Esri",
+  "source_key": "osm-esri-basemap",
+  "citation": "OpenStreetMap contributors raster tiles and Esri World Imagery MapServer tiles; display reference only, not for navigation.",
+  "vintage": "rolling",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["chart", "towns", "surveys", "inventory"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Direct browser tile requests in MapLibre GL (EPSG:3857); Esri World Imagery also serves as automatic fallback when HEAD /tiles/protomaps-new-england.pmtiles fails.",
+  "quality": "Third-party global street and satellite tile services capped at maxzoom 19 so MapLibre overzooms cleanly without 404 requests; not for navigation.",
+  "rights": {
+    "access": "reference-only",
+    "license": "ODbL-1.0 / OSMF Tile Usage Policy; Esri World Imagery Terms of Use",
+    "evidence": "Verified in Town-of-Provincetown/pierkeeper web/src/map/basemap.ts and docs/security/201-cmr-17-assessment.md at 92738430878bd96e5052392cf13cedeaf1cc8cb3",
+    "attribution": "© OpenStreetMap contributors; Imagery © Esri",
+    "redistribution": "prohibited",
+    "cache": "Browser HTTP cache only; bulk scraping or server-side imagery mirroring prohibited",
+    "fields": [],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:3857",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-180, -85.0511, 180, 85.0511],
+    "vertical": "none",
+    "resolution": "z0-z19 256px Web Mercator raster tiles",
+    "nodata": "null",
+    "uncertainty": "Third-party street and aerial positional accuracy varies by zoom and region"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "request": "GET https://tile.openstreetmap.org/{z}/{x}/{y}.png (z 0..19, 256px PNG; Esri fallback at https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x})",
+    "response_mapping": "256x256 Web Mercator PNG/JPEG raster tiles rendered beneath PierKeeper harbor overlays",
+    "max_age_seconds": 86400
+  },
+  "update": {
+    "cadence": "continuous upstream",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "OSM failure keeps harbor vector overlays over background; Protomaps PMTiles HEAD failure falls back to Esri World Imagery."
+  }
+}

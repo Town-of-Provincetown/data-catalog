@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "consumer": "chart",
+  "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+  "reads": [
+    {"id": "imagery.satellite", "edition": "2026-12-14.1"},
+    {"id": "chart.archive", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "protomaps-new-england.pmtiles (z0-z14 base land/water/places)",
+    "shoals-new-england.pmtiles (NOAA ENC DEPARE DRVAL2 <= 5.5 m)",
+    "noaa-enc-new-england.pmtiles (staging z10-z14 DEPARE/DEPCNT/SOUNDG/SBDARE/DRGARE/SNDWAV)",
+    "MapLibre basemap selector (Nautical chart, OpenStreetMap, Esri World Imagery fallback)"
+  ],
+  "exclusions": [
+    "Esri World Imagery tile bytes are never mirrored or redistributed; browser loads directly under Esri terms only as fallback or user-selected layer",
+    "OSM raster tile servers are never scraped or cached outside browser HTTP cache per OSMF Tile Usage Policy",
+    "NOAA ENC PMTiles are explicitly display-only and carry the non-navigation warning"
+  ]
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "domain": "permits",
+    "vocabulary_group": "spatial_mode",
+    "code": "area|inventory|mooring|none",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Enum PermitTypeSpatialMode in api/gen.go and permits/service.go"
+  },
+  {
+    "domain": "permits",
+    "vocabulary_group": "billing_period",
+    "code": "annual|daily|monthly|one_time|seasonal|weekly",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Enum PermitTypeBillingPeriod in api/gen.go"
+  },
+  {
+    "domain": "billing",
+    "vocabulary_group": "pricing_mode",
+    "code": "flat|per_foot",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "PermitFeeCents in billing/pricing.go; per_foot multiplies priceCents by LOA rounded half-up and floors at minimumCents"
+  },
+  {
+    "domain": "permits",
+    "vocabulary_group": "waitlist_mode",
+    "code": "none|always|when_full",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Waitlist policy enum in permits/service.go"
+  },
+  {
+    "domain": "permits",
+    "vocabulary_group": "capacity_mode",
+    "code": "unlimited|fixed|inventory",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Capacity policy enum in permits/service.go"
+  },
+  {
+    "domain": "permits",
+    "vocabulary_group": "expiration_mode",
+    "code": "billing_period|none|interval|calendar_year_end",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Expiration and renewal policy enum in permits/service.go"
+  },
+  {
+    "domain": "applications",
+    "vocabulary_group": "application_status",
+    "code": "submitted|under_review|approved|proposed|granted|rejected|withdrawn|waitlisted|offered|awaiting_applicant",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "State machine in applications/statemachine.go"
+  },
+  {
+    "domain": "applications",
+    "vocabulary_group": "application_kind",
+    "code": "point|claim_existing",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Application kinds in applications/statemachine.go"
+  },
+  {
+    "domain": "fields",
+    "vocabulary_group": "field_type",
+    "code": "text|textarea|number|boolean|select|date|address|document",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": true,
+    "notes": "Typed field schema; staging fields/sensitive.go rejects tax IDs and payment card numbers"
+  },
+  {
+    "domain": "fields",
+    "vocabulary_group": "field_requirement",
+    "code": "optional|required_to_submit|required_to_approve",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": true,
+    "notes": "Unified requirement enum in fields/requirement.go"
+  },
+  {
+    "domain": "billing",
+    "vocabulary_group": "gl_code_rule",
+    "code": "UNASSIGNED_placeholder_excluded_from_active",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": true,
+    "notes": "billing/glcode.go requires an active municipality GL registry entry other than UNASSIGNED"
+  },
+  {
+    "domain": "compliance",
+    "vocabulary_group": "compliance_state",
+    "code": "ok|due_soon|missing|late",
+    "disposition": "public_reference",
+    "tenant_scoped_customization": false,
+    "notes": "Status vocabulary in compliance/status.go"
+  },
+  {
+    "domain": "permits_and_applications",
+    "vocabulary_group": "transactional_records",
+    "code": "permits,applications,application_messages",
+    "disposition": "local_only",
+    "tenant_scoped_customization": true,
+    "notes": "Excluded from catalog publication; tenant-scoped operational permit grants, numbers, and applicant threads"
+  },
+  {
+    "domain": "billing_and_payments",
+    "vocabulary_group": "financial_records",
+    "code": "invoices,charges,stripe_accounts,shop_purchases",
+    "disposition": "local_only",
+    "tenant_scoped_customization": true,
+    "notes": "Excluded from catalog publication; tenant payment intents, Stripe connected accounts, and purchase tokens"
+  },
+  {
+    "domain": "people_and_vessels",
+    "vocabulary_group": "pii_and_documents",
+    "code": "people,identities,vessels,documents,compliance_records",
+    "disposition": "local_only",
+    "tenant_scoped_customization": true,
+    "notes": "Excluded from catalog publication; personal contact details, vessel registrations, photos, insurance docs, and compliance evidence"
+  }
+]

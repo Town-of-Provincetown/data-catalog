@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "harbor.permit-reference",
+  "edition": "2026-12-14.1",
+  "title": "PierKeeper common permit, application, billing, field, and compliance reference vocabulary",
+  "owner": "permits",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Platform",
+  "source_key": "pierkeeper-permit-reference",
+  "citation": "Approved common reference vocabulary and local-only exclusion dispositions extracted from PierKeeper permits, applications, billing, fields, and compliance packages.",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["permits"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracted shared enum vocabularies and explicit local_only disposition boundaries from Go packages without exporting tenant-specific permit rows, PII, or payment records.",
+  "quality": "Verified directly against PierKeeper Go source and OpenAPI definitions; zero transactional, personal, or payment bytes.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Verified in Town-of-Provincetown/pierkeeper backend/internal/{permits,applications,billing,fields,compliance} at 92738430878bd96e5052392cf13cedeaf1cc8cb3 and 2a7569be21b5dec5fd4504f2341f9935dd10979c",
+    "attribution": "Town of Provincetown / PierKeeper",
+    "redistribution": "permitted",
+    "cache": "Static reference vocabulary; transactional and PII records remain local_only",
+    "fields": [
+      "domain",
+      "vocabulary_group",
+      "code",
+      "disposition",
+      "tenant_scoped_customization",
+      "notes"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/permit-reference-vocabulary.json",
+    "format": "json",
+    "sha256": "6cd7299784822aea24387daad9e02d0181c96863fc416ae0dcc5fe252b68fbe4"
+  },
+  "update": {
+    "cadence": "on platform schema release",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Retain local_only exclusion for all transactional, PII, payment, and tenant-specific records."
+  }
+}

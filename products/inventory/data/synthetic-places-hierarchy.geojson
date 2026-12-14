@@ -1,0 +1,93 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.1835, 42.0485]},
+      "properties": {
+        "node_id": "syn-alpha-root",
+        "parent_id": "",
+        "root_id": "syn-alpha-root",
+        "tenant_slug": "synth-harbor-a",
+        "kind": "group",
+        "name": "Synthetic Kayak Racks",
+        "code": "",
+        "slug": "kayak-racks",
+        "shares_location": true,
+        "active": true,
+        "capacity": 0,
+        "held": 1,
+        "open_count": 1,
+        "total_count": 2,
+        "unlimited": false,
+        "record_class": "operational_inventory"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.1835, 42.0485]},
+      "properties": {
+        "node_id": "syn-alpha-unit-01",
+        "parent_id": "syn-alpha-root",
+        "root_id": "syn-alpha-root",
+        "tenant_slug": "synth-harbor-a",
+        "kind": "unit",
+        "name": "Rack Slot 001",
+        "code": "001",
+        "slug": "",
+        "shares_location": false,
+        "active": true,
+        "capacity": 2,
+        "held": 1,
+        "open_count": 1,
+        "total_count": 2,
+        "unlimited": false,
+        "record_class": "operational_inventory"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.1810, 42.0460]},
+      "properties": {
+        "node_id": "syn-alpha-unit-retired",
+        "parent_id": "syn-alpha-root",
+        "root_id": "syn-alpha-root",
+        "tenant_slug": "synth-harbor-a",
+        "kind": "unit",
+        "name": "Retired Slot 099",
+        "code": "099",
+        "slug": "",
+        "shares_location": false,
+        "active": false,
+        "capacity": 1,
+        "held": 0,
+        "open_count": 0,
+        "total_count": 0,
+        "unlimited": false,
+        "record_class": "retired_inventory"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.0320, 41.9310]},
+      "properties": {
+        "node_id": "syn-beta-unit-01",
+        "parent_id": "syn-beta-root",
+        "root_id": "syn-beta-root",
+        "tenant_slug": "synth-harbor-b",
+        "kind": "unit",
+        "name": "Outer Float 001",
+        "code": "001",
+        "slug": "",
+        "shares_location": false,
+        "active": true,
+        "capacity": 1,
+        "held": 0,
+        "open_count": 1,
+        "total_count": 1,
+        "unlimited": false,
+        "record_class": "operational_inventory"
+      }
+    }
+  ]
+}

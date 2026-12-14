@@ -1,0 +1,128 @@
+[
+  {
+    "asset_key": "inventory.group",
+    "category": "inventory_hierarchy",
+    "availability": "prod_and_staging",
+    "geometry_type": "Point_Polygon_MultiPolygon_or_None",
+    "operational_authority": "operational_container",
+    "public_fields": "id,rootId,parentId,kind,name,slug,sharesLocation,openCount,totalCount,unlimited,markerPoint",
+    "excluded_fields": "internal admin notes"
+  },
+  {
+    "asset_key": "inventory.unit",
+    "category": "inventory_hierarchy",
+    "availability": "prod_and_staging",
+    "geometry_type": "Point_Polygon_MultiPolygon_or_Inherited",
+    "operational_authority": "operational_permittable_unit",
+    "public_fields": "id,rootId,parentId,kind,name,code,capacity,held,openCount,totalCount,taken,unlimited,traits",
+    "excluded_fields": "holder (permitId, permitNumber, holder name, periodEnd) is admin-only"
+  },
+  {
+    "asset_key": "structure.pier_deck",
+    "category": "waterfront_structure",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "operational_infrastructure",
+    "public_fields": "id,name,structureGroup,kind,geom,baseElevationM,topElevationM,color",
+    "excluded_fields": "audit actor identity"
+  },
+  {
+    "asset_key": "structure.finger_pier",
+    "category": "waterfront_structure",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "operational_infrastructure",
+    "public_fields": "id,name,structureGroup,kind,geom,baseElevationM,topElevationM,color",
+    "excluded_fields": "audit actor identity"
+  },
+  {
+    "asset_key": "structure.floating_dock",
+    "category": "waterfront_structure",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "operational_infrastructure",
+    "public_fields": "id,name,structureGroup,kind,geom,baseElevationM,topElevationM,color",
+    "excluded_fields": "audit actor identity"
+  },
+  {
+    "asset_key": "structure.wave_attenuator",
+    "category": "waterfront_structure",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "operational_infrastructure",
+    "public_fields": "id,name,structureGroup,kind,geom,baseElevationM,topElevationM,color",
+    "excluded_fields": "audit actor identity"
+  },
+  {
+    "asset_key": "structure.building",
+    "category": "waterfront_structure",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "operational_infrastructure",
+    "public_fields": "id,name,structureGroup,kind,geom,baseElevationM,topElevationM,color",
+    "excluded_fields": "audit actor identity"
+  },
+  {
+    "asset_key": "structure.other",
+    "category": "waterfront_structure",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "operational_infrastructure",
+    "public_fields": "id,name,structureGroup,kind,geom,baseElevationM,topElevationM,color",
+    "excluded_fields": "audit actor identity"
+  },
+  {
+    "asset_key": "zone.mooring_field",
+    "category": "harbor_zone",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "placement_gate",
+    "public_fields": "id,name,geom",
+    "excluded_fields": "none"
+  },
+  {
+    "asset_key": "zone.restricted",
+    "category": "harbor_zone",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_MultiPolygon",
+    "operational_authority": "placement_exclusion",
+    "public_fields": "id,name,geom",
+    "excluded_fields": "none"
+  },
+  {
+    "asset_key": "zone.permit_area",
+    "category": "harbor_zone",
+    "availability": "prod_and_staging",
+    "geometry_type": "Polygon_or_Point",
+    "operational_authority": "operational_permit_area",
+    "public_fields": "id,name,slug,geom",
+    "excluded_fields": "none"
+  },
+  {
+    "asset_key": "staging.paton",
+    "category": "aid_to_navigation",
+    "availability": "staging_only",
+    "geometry_type": "Point",
+    "operational_authority": "navigation_aid_tracking",
+    "public_fields": "id,aidName,llnrOrLocalId,waterway,status",
+    "excluded_fields": "inspection photos and internal check notes"
+  },
+  {
+    "asset_key": "staging.mooring_field_definition",
+    "category": "mooring_schema",
+    "availability": "staging_only",
+    "geometry_type": "non_spatial",
+    "operational_authority": "custom_field_schema",
+    "public_fields": "key,label,fieldType,required,options,sortOrder,archived",
+    "excluded_fields": "tenant mooring_field_values with operational notes"
+  },
+  {
+    "asset_key": "staging.observed_position_check",
+    "category": "mooring_inspection_overlay",
+    "availability": "staging_only",
+    "geometry_type": "Point",
+    "operational_authority": "inspection_overlay_never_mutates_mooring",
+    "public_fields": "none (admin inspection overlay only)",
+    "excluded_fields": "observed coordinates, tolerance, accuracy, inspector notes"
+  }
+]

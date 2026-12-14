@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "harbor.asset-types",
+  "edition": "2026-12-14.1",
+  "title": "PierKeeper harbor asset, structure, zone, and staging aid-to-navigation type vocabulary",
+  "owner": "inventory",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Platform",
+  "source_key": "pierkeeper-asset-types",
+  "citation": "Enumerated harbor asset, waterfront structure, zone, and staging PATON/inspection types from PierKeeper prod and staging.",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["inventory", "permits"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Flattened asset-type reference table separating prod operational types from staging-only PATON, mooring field schema, and observed-position overlays.",
+  "quality": "Verified against PierKeeper spatial/structures.go, spatial/patons.go, spatial/mooring_fields.go, inventory/tree.go, and web/src/map/layerIds.ts.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Type vocabulary verified in Town-of-Provincetown/pierkeeper at 92738430878bd96e5052392cf13cedeaf1cc8cb3 and 2a7569be21b5dec5fd4504f2341f9935dd10979c",
+    "attribution": "Town of Provincetown / PierKeeper",
+    "redistribution": "permitted",
+    "cache": "Static reference vocabulary",
+    "fields": [
+      "asset_key",
+      "category",
+      "availability",
+      "geometry_type",
+      "operational_authority",
+      "public_fields",
+      "excluded_fields"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "example",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/asset-types-vocabulary.json",
+    "format": "json",
+    "sha256": "6d2fd9af9c791294156499487fd95c33d68df75b2b4f6ea0af1f8c81c8884ce9"
+  },
+  "update": {
+    "cadence": "on platform schema release",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Keep staging-only layers marked staging_only and exclude holder/inspection PII."
+  }
+}

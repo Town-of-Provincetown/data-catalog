@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "infrastructure.asset-registry",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan Pier operational utility and equipment asset registry metadata",
+  "owner": "pier",
+  "steward": "Town of Provincetown Marine Department and DPW",
+  "provider": "Town of Provincetown Marine Department (TP-090 electrical/utility sheets & BCE 33925-01)",
+  "source_key": "macmillan-pier-infra-registry",
+  "citation": "MacMillan Digital Twin public/data/pier/infra_points.geojson and infra_lines.geojson schema contract (origin/prod ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0).",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "working",
+  "synthetic": false,
+  "consumers": ["pier", "relay", "pack", "inventory"],
+  "parents": [
+    {"id": "infrastructure.pier", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Catalogs the 22-asset pier utility registry taxonomy (17 point assets, 5 linear mains/feeders across electrical, water, sewer, ice, and mechanical systems) with stable asset_id keys, upstream_id cascade graph, mount classification (deck, under_deck, buried, float, building), and telemetry_mode (auto, manual, hybrid).",
+  "quality": "Schema and system taxonomy verified against macmillan/scripts/verify_infra.py. Operational utility coordinates, buried/under-deck line alignments, and SCADA point identifiers are withheld from public catalog distribution.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown internal operational infrastructure registry",
+    "evidence": "Public-safety and operational security review pending for utility layout coordinates and SCADA sensor bindings.",
+    "attribution": "Town of Provincetown Marine Department",
+    "redistribution": "prohibited",
+    "cache": "Do not redistribute operational utility coordinates or SCADA bindings in public catalog artifacts.",
+    "fields": [
+      "asset_id",
+      "name",
+      "system",
+      "asset_type",
+      "mount",
+      "elev_mlw_ft",
+      "elev_navd88_ft",
+      "width_ft",
+      "length_ft",
+      "height_ft",
+      "bury_depth_ft",
+      "diameter_in",
+      "heading_deg",
+      "float_group",
+      "upstream_id",
+      "telemetry_mode"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.1853, 42.0490, -70.1806, 42.0515],
+    "vertical": "none",
+    "resolution": "asset-level point and utility main geometry (withheld)",
+    "nodata": "null for non-applicable dimensional or float_group attributes",
+    "uncertainty": "Derived from TP-090 utility sheets and BCE marina drawings; operational security restrictions apply"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "Static asset topology and mounting metadata; live operational state is tracked separately by operations.asset-status"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Operational pier utility layouts (switchgear, buried sewer headworks, under-deck water/electric mains) and SCADA identifiers are withheld from public catalog redistribution pending Town Marine/DPW security clearance."
+  },
+  "update": {
+    "cadence": "on pier utility commissioning or rehabilitation change",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Keep operational asset registry restricted and fall back to public structural reference geometry only."
+  }
+}

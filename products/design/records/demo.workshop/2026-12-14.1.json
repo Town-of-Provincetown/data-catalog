@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "demo.workshop",
+  "edition": "2026-12-14.1",
+  "title": "Design System Workshop illustrative Water, Land, and Services examples",
+  "owner": "design",
+  "steward": "Civic Design Workshop Survey Team",
+  "provider": "Town of Provincetown (design-system workshop)",
+  "source_key": "design-system-workshop-examples",
+  "citation": "Town-of-Provincetown/design-system (origin/main, commit a4dd5acb827db218912da8bbe1a15337b9a5d136, workshop.js).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:41:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["design"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracted the deterministic illustrative datasets for Water readings, Land pier stops, and Services parking permit steps/requirements from workshop.js, stripping presentational branding, fonts, SVG/motion assets, and localStorage preferences.",
+  "quality": "Deterministic offline sample verified against workshop.js and tests/workshop.py. All values are synthetic design placeholders and imply no official observations, GIS coordinates, or permit requirements.",
+  "rights": {
+    "access": "public",
+    "license": "MIT",
+    "evidence": "Town-of-Provincetown/design-system LICENSE (MIT) at commit a4dd5acb827db218912da8bbe1a15337b9a5d136",
+    "attribution": "Town of Provincetown Design System Workshop",
+    "redistribution": "permitted",
+    "cache": "Public offline illustrative fixtures",
+    "fields": [
+      "study_domain",
+      "study_title",
+      "record_kind",
+      "item_order",
+      "label",
+      "description",
+      "time_et",
+      "value_ft",
+      "value_m",
+      "series_kind",
+      "pos_top_pct",
+      "pos_left_pct",
+      "step_phase",
+      "is_official_requirement",
+      "synthetic"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "example",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/workshop-examples.json",
+    "format": "json",
+    "sha256": "7ed027de579fd71e281c6f2e7d20b1a4ead5b88a6bde27bf1fc361ae20544916"
+  },
+  "update": {
+    "cadence": "on design-system workshop data revision",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned synthetic workshop sample; do not substitute live service data."
+  }
+}

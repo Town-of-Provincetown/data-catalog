@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "consumer": "design",
+  "revision": "Town-of-Provincetown/design-system (origin/main, commit a4dd5acb827db218912da8bbe1a15337b9a5d136)",
+  "reads": [],
+  "outputs": [
+    "demo.workshop (2026-12-14.1) offline deterministic illustrative data samples for Water, Land, and Services"
+  ],
+  "exclusions": [
+    "Presentational branding, color palettes, typography (Newsreader, Archivo, Space Grotesk, DM Sans, IBM Plex Mono), WOFF2 fonts, and Open Font License notices are outside shared data products.",
+    "SVG icon marks, wave/pin/ticket animations, and synthetic chart artwork (icons/*.svg, assets/press.svg, signal.svg, soundings.svg, identity.js, motion.js, artwork.py, preview.mp4, water-level.mp4, preview.png) are presentational assets.",
+    "Browser localStorage preferences and workshop notes (ppc-saved, ppc-notes, ppc-mix) and user-exported files (provincetown-charrette.txt, provincetown-tokens.css, provincetown-motion.css) are local-only.",
+    "No live service calls, resident data, or official Town permit/tide/pier requirements are included."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "consumer": "replay",
+  "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "water.astronomical", "edition": "2026-12-14.1"},
+    {"id": "wind.observed", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "MacMillan One Day in the Harbor 24-hour replay (2024-07-15 EDT, 2024-12-21 EST)",
+    "Long Point historical high-water shoreline comparison (1933, 1994, 2018)"
+  ],
+  "exclusions": [
+    "Historical aerial photography overlays (excluded; no verified geo-aligned frame with cleared redistribution)",
+    "DST spring-forward (23h) and fall-back (25h) transition days (unsupported by 24h linear playback picker)"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "consumer": "water",
+  "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+  "reads": [
+    {"id": "water.observed", "edition": "2026-12-14.1"},
+    {"id": "water.forecast", "edition": "2026-12-14.1"},
+    {"id": "water.astronomical", "edition": "2026-12-14.1"},
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Provincetown Harbor water level hydrograph in America/New_York (water-level/index.html)",
+    "10-day astronomical tide extension beyond NWPS forecast horizon",
+    "NWS flood threshold bands (Action, Minor, Moderate, Major)"
+  ],
+  "exclusions": [
+    "No server-side proxy or cached readings published in Git",
+    "Missing forecast surge is never coerced to 0 beyond the ~72h NWPS forecast horizon"
+  ]
+}

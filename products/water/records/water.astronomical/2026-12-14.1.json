@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "water.astronomical",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown NOAA CO-OPS 8446121 astronomical tide prediction service",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA Center for Operational Oceanographic Products and Services (CO-OPS)",
+  "source_key": "8446121-predictions",
+  "citation": "NOAA CO-OPS Data API product=predictions for station 8446121 (https://api.tidesandcurrents.noaa.gov/api/prod/datagetter), checked 2026-12-14T18:41:35Z.",
+  "vintage": "1983-2001 NTDE harmonic predictions (checked 2026-12-14)",
+  "retrieved_at": "2026-12-14T18:41:35Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water", "weather", "replay", "marine"],
+  "parents": [
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Queries 6-minute harmonic tide predictions in GMT/UTC (time_zone=gmt), English feet (units=english), MLLW datum (1983-2001 epoch) across a 10-day forward horizon, converting space-separated GMT timestamps to UTC ISO-8601 (Z).",
+  "quality": "Verified against live NOAA CO-OPS datagetter response at 2026-12-14T18:41:35Z (240 points/day). Astronomical predictions exclude wind and storm surge; missing surge beyond NWPS horizon must never be presented as zero surge.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA CO-OPS Data API documentation and verified HTTPS GET response on 2026-12-14T18:41:35Z.",
+    "attribution": "NOAA CO-OPS",
+    "redistribution": "permitted",
+    "cache": "Harmonic predictions may be cached per requested UTC window; refresh on horizon advance.",
+    "fields": ["t", "v"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic latitude, geodetic longitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1822, 42.04959, -70.18216, 42.0497],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "single station (8446121), 6-minute harmonic interval, 10-day horizon in water-level",
+    "nodata": "null or non-finite values filtered",
+    "uncertainty": "Harmonic astronomical tide only (no meteorological forcing, wind setup, or storm surge)"
+  },
+  "time": {
+    "meaning": "astronomical",
+    "basis": "UTC (time_zone=gmt) formatted YYYY-MM-DD HH:MM mapped to ISO-8601 UTC (Z); displayed in America/New_York across DST transitions"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+    "request": "product=predictions&application=ptown-harbor-tools&station=8446121&datum=MLLW&units=english&time_zone=gmt&format=json&begin_date=YYYYMMDD&end_date=YYYYMMDD",
+    "response_mapping": "predictions[].t (space-separated UTC -> YYYY-MM-DDTHH:MM:00Z) -> valid_at; predictions[].v -> astronomical_tide_ft_mllw",
+    "max_age_seconds": 86400
+  },
+  "update": {
+    "cadence": "10 minutes client poll for rolling 10-day window; static harmonic constituents",
+    "checked_at": "2026-12-14T18:41:35Z",
+    "on_failure": "Display tide prediction error notice while keeping NWPS gauge series visible; do not fabricate predictions."
+  }
+}

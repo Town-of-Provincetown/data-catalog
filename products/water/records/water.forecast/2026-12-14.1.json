@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "water.forecast",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Harbor NWPS gauge PVHM3 surge-inclusive water level forecast service",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Water Prediction Service (NWPS)",
+  "source_key": "PVHM3-stageflow-forecast",
+  "citation": "NOAA NWPS stageflow endpoint for gauge PVHM3 (https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow), forecast series (pedts HMIFE), checked 2026-12-14T18:41:35Z.",
+  "vintage": "rolling NWPS forecast guidance (checked 2026-12-14)",
+  "retrieved_at": "2026-12-14T18:41:35Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water", "weather"],
+  "parents": [
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Filters forecast.data entries where primary > -900; pairs forecast.issuedTime with validTime and primary total water level (ft MLLW, includes storm surge). Missing forecast surge must remain unknown, never coerced to 0.",
+  "quality": "Verified against live NOAA NWPS stageflow response at 2026-12-14T18:41:35Z (72 hourly forecast points, issuedTime 2026-12-14T09:06:00Z). Forecast uncertainty increases with lead time and ends ~72 hours ahead.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA NWPS public API documentation and verified HTTPS GET response on 2026-12-14T18:41:35Z.",
+    "attribution": "NOAA National Water Prediction Service (NWPS)",
+    "redistribution": "permitted",
+    "cache": "Client-side refresh every 600s; track forecast.issuedTime and enforce max_age_seconds 21600.",
+    "fields": ["validTime", "generatedTime", "primary", "secondary"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic latitude, geodetic longitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1822, 42.04959, -70.18216, 42.0497],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "single gauge (PVHM3), 1-hour forecast steps (~72h horizon)",
+    "nodata": "primary <= -900 and secondary == -999 sentinels",
+    "uncertainty": "Storm surge forecast guidance subject to meteorological model error; separate from astronomical tide"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC ISO-8601 timestamps (Z) for forecast.issuedTime, generatedTime, and validTime; rendered in America/New_York including DST transitions"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow",
+    "request": "GET /nwps/v1/gauges/pvhm3/stageflow (read forecast.issuedTime and forecast.data[] where primary > -900)",
+    "response_mapping": "forecast.issuedTime -> issued_at (UTC Z); forecast.data[].validTime -> valid_at (UTC Z); forecast.data[].primary -> forecast_stage_ft_mllw; surge = forecast - astronomical only when both exist within 30 minutes (missing surge != 0)",
+    "max_age_seconds": 21600
+  },
+  "update": {
+    "cadence": "6 hours upstream guidance, 10 minutes client poll",
+    "checked_at": "2026-12-14T18:41:35Z",
+    "on_failure": "Mark forecast unavailable; do not substitute astronomical tide predictions as surge-inclusive forecast."
+  }
+}

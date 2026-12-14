@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "infrastructure.roads",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown road, Commercial St one-way, bike trail, and airport runway network",
+  "owner": "built",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "MassDOT / MassGIS & OpenStreetMap",
+  "source_key": "MassDOTRoads_gdb;OSM_trails_and_runway",
+  "citation": "MassDOTRoads_gdb FeatureServer/0 (CITY=242, EPSG:2249) fused with OSM Province Lands bike trails and KPVC Runway 07/25 (way 32562604) in MacMillan pipeline/build_buildings_roads.py",
+  "vintage": "2026",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["built", "flood", "marine", "pack", "wind"],
+  "parents": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Queries MassDOTRoads_gdb FeatureServer/0 (CITY=242, EPSG:2249), classifies segments into route6 (38), arterial (159), commercial (79), and local (453), fuses OSM Province Lands paved bike trails (49 trail segments) and PVC Airport Runway 07/25 + taxiways (7 runway segments, OSM way 32562604), clips to Town boundary, densifies vertices, samples elevation in ft NAVD88 from the 3.125 ft core DEM, and preserves oneway directional flags (Commercial St, Race Point Rd, etc.) across 785 segments (61.38 mi).",
+  "quality": "Verified 785 segments totaling 324,108.6 ft (61.38 mi) in macmillan/public/data/roads/roads.json at prod ce8cd11. Note that oneway=true reflects MassDOT/OSM encoded directionality (does not capture seasonal/temporary municipal traffic orders) and vertex elevations reflect bare-earth DEM sampling rather than engineering crown surveys.",
+  "rights": {
+    "access": "public",
+    "license": "MassGIS/MassDOT Public Open Data + ODbL 1.0 (OpenStreetMap trails & runway)",
+    "evidence": "Public MassGIS MassDOTRoads_gdb FeatureServer/0 and public OSM Overpass query documented in pipeline/build_buildings_roads.py.",
+    "attribution": "MassDOT · MassGIS · OpenStreetMap contributors (ODbL)",
+    "redistribution": "permitted",
+    "cache": "Runtime segments bundled in macmillan/public/data/roads/roads.json; upstream ArcGIS and Overpass pulls cached locally in gitignored .cache/gis/.",
+    "fields": ["id", "name", "cls", "oneway", "widthFt", "lengthFt", "minElevFt", "maxElevFt", "pts"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "LineString",
+    "bbox_wgs84": [-70.25, 42.02, -70.13, 42.09],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "Densified road polylines sampled on 3.125 ft core DEM",
+    "nodata": "null",
+    "uncertainty": "MassDOT centerline alignment + OSM trail accuracy; vertex elevation ~0.33 ft RMSEz"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (MassDOT road inventory + 2026 OSM trails)"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/MassDOTRoads_gdb/FeatureServer/0",
+    "recipe": "Query MassDOTRoads_gdb FeatureServer/0 where CITY=242 in EPSG:2249, merge OSM bike trails and KPVC runway via Overpass, sample 3.125 ft core DEM vertex elevations, and emit public/data/roads/roads.json."
+  },
+  "update": {
+    "cadence": "yearly",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing roads.json segment network."
+  }
+}

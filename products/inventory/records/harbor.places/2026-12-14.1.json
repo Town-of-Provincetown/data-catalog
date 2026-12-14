@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "harbor.places",
+  "edition": "2026-12-14.1",
+  "title": "Synthetic PierKeeper harbor inventory hierarchy and multi-town place isolation sample",
+  "owner": "inventory",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Platform (synthetic)",
+  "source_key": "pierkeeper-inventory-places",
+  "citation": "Synthetic hierarchical place tree fixture modeled on PierKeeper backend/internal/inventory and web/src/inventory/mapLayer.ts.",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["inventory", "permits"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Models active and retired group/unit nodes, RollUp capacity counts, tenant_slug isolation, and sharesLocation inheritance in EPSG:4326 without holder PII.",
+  "quality": "Synthetic multi-town fixture; operational holder names, permit numbers, and planning drafts from harbor.field-design are excluded.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Synthetic fixture derived from PierKeeper inventory/tree.go and inventory/mapLayer.ts (prod 92738430878bd96e5052392cf13cedeaf1cc8cb3 and staging 2a7569be21b5dec5fd4504f2341f9935dd10979c)",
+    "attribution": "Town of Provincetown / PierKeeper (synthetic)",
+    "redistribution": "permitted",
+    "cache": "Static synthetic fixture; runtime tenant inventory served under Postgres RLS without holder PII",
+    "fields": [
+      "node_id",
+      "parent_id",
+      "root_id",
+      "tenant_slug",
+      "kind",
+      "name",
+      "code",
+      "slug",
+      "shares_location",
+      "active",
+      "capacity",
+      "held",
+      "open_count",
+      "total_count",
+      "unlimited",
+      "record_class"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.20, 41.92, -70.02, 42.06],
+    "vertical": "none",
+    "resolution": "Point / Polygon municipal harbor asset features",
+    "nodata": "null",
+    "uncertainty": "Synthetic coordinates for hierarchy and tenant-isolation verification only"
+  },
+  "time": {
+    "meaning": "example",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/synthetic-places-hierarchy.geojson",
+    "format": "geojson",
+    "sha256": "0083e65dc62362d58411fcad98c2f6fec30b754cd5b203ccbbf3492ff1513bd9"
+  },
+  "update": {
+    "cadence": "static synthetic fixture",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Exclude retired or cross-tenant nodes from public reads; never promote planning drafts to assigned moorings."
+  }
+}

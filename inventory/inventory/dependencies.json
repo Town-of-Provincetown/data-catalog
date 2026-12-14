@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "consumer": "inventory",
+  "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+  "reads": [
+    {"id": "harbor.mooring-evidence", "edition": "2026-12-14.1"},
+    {"id": "harbor.field-design", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.asset-registry", "edition": "2026-12-14.1"},
+    {"id": "basemap.street", "edition": "2026-12-14.1"},
+    {"id": "basemap.nautical", "edition": "2026-12-14.1"},
+    {"id": "boundaries.municipal", "edition": "2026-12-14.1"},
+    {"id": "municipality.public-facts", "edition": "2026-12-14.1"},
+    {"id": "survey.layer-contract", "edition": "2026-12-14.1"},
+    {"id": "survey.depth-tile", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "GET /api/v1/inventory/available and GET /api/v1/inventory/by-slug/{slug} (public place hierarchy without holder PII)",
+    "GET /api/v1/map (harbor boundaries, mooring fields, restricted zones, structures, permit areas, inventory layers, and staging PATONs)",
+    "Admin PermitMapEditor, LocationPicker, and CSV inventory import wizard"
+  ],
+  "exclusions": [
+    "Holder identity fields (permitId, permitNumber, holder name, periodEnd) are admin-only and never emitted to public inventory reads or catalog artifacts",
+    "Planning drafts (harbor.field-design) and staging observed-position inspection overlays never promote unapproved locations to assigned moorings",
+    "Inspection photos, mooring_field_values notes, and retired/soft-deleted inventory items remain excluded from public availability"
+  ]
+}

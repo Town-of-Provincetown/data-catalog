@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "consumer": "mooring",
+  "revision": "staff-gis-register@2026-12-14;library-readme@2026-12-01",
+  "reads": [],
+  "outputs": [
+    "harbor.mooring-evidence (synthetic/redacted source disposition register for gis-reg-16, 17, 22, 33)",
+    "harbor.field-design (synthetic/redacted study boundary and pre-decision draft planning schema for gis-reg-21, 31, 32)"
+  ],
+  "exclusions": [
+    "gis-reg-17 (LynxLog CSV, 314 rows): excluded due to personal contact, billing balance, and vessel registration PII",
+    "gis-reg-22 (OnlineMooring CSV 503 rows / 207 cols + GPKG 523 points): excluded and awaiting review due to operational assignments, contacts, and credential columns",
+    "gis-reg-16 (Flyers boats GPS places KMZ): excluded due to unverified third-party redistribution rights and operational mooring coordinates",
+    "gis-reg-33 (Other mooring KML/KMZ/GeoJSON): awaiting review; includes 0-byte Rental Mooring Fields.geojson and unreviewed external exports",
+    "gis-reg-32 (Mooring parcelization GPKG, 21 parcels + 21 centroids): holder attribution excluded; pre-decision planning drafts never promoted to assigned moorings",
+    "gis-reg-31 (Mooring Truth QGZ): broken external cloud-shortcut GeoPackage reference (ptown_moorings_20251204.gpkg) flagged for steward resolution"
+  ]
+}

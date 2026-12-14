@@ -1,0 +1,85 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "synth-study-boundary-01",
+        "register_row": "gis-reg-21",
+        "layer_role": "study_boundary",
+        "field_id": "SYNTH-STUDY",
+        "status": "synthetic-example",
+        "authority_note": "Illustrative synthetic polygon modeled on 2026-09-12 study boundary schema; never represents an approved assignment.",
+        "native_crs": "EPSG:2249",
+        "pii_redacted": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.182,
+              42.046
+            ],
+            [
+              -70.1765,
+              42.046
+            ],
+            [
+              -70.1765,
+              42.0505
+            ],
+            [
+              -70.182,
+              42.0505
+            ],
+            [
+              -70.182,
+              42.046
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "feature_id": "synth-draft-field-01",
+        "register_row": "gis-reg-32",
+        "layer_role": "draft_field_area",
+        "field_id": "SYNTH-FIELD-A",
+        "status": "pre-decision-draft-synthetic",
+        "authority_note": "Synthetic planning draft fixture; holder columns excluded and never promoted to operational moorings.",
+        "native_crs": "EPSG:2249",
+        "pii_redacted": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -70.181,
+              42.047
+            ],
+            [
+              -70.178,
+              42.047
+            ],
+            [
+              -70.178,
+              42.049
+            ],
+            [
+              -70.181,
+              42.049
+            ],
+            [
+              -70.181,
+              42.047
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

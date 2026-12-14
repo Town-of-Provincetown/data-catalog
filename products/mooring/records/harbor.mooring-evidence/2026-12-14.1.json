@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "harbor.mooring-evidence",
+  "edition": "2026-12-14.1",
+  "title": "Redacted mooring evidence holdings register and synthetic source schema",
+  "owner": "mooring",
+  "steward": "Town of Provincetown Harbormaster GIS Steward",
+  "provider": "Town of Provincetown Harbormaster Office (synthetic redacted register)",
+  "source_key": "harbor-mooring-evidence-register",
+  "citation": "Reconciled staff GIS register rows gis-reg-16, gis-reg-17, gis-reg-22, and gis-reg-33 (2026-12-14).",
+  "vintage": "2025-12 to 2026-06",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["mooring", "qgis", "inventory"],
+  "parents": [],
+  "supersedes": {"id": "harbor.mooring-evidence", "edition": "2026-12-14.0"},
+  "status": "approved",
+  "transformation": "Supersedes the excluded unredacted baseline (2026-12-14.0) by cataloging the four mooring evidence holdings (gis-reg-16 Flyers KMZ, gis-reg-17 LynxLog 314-row CSV, gis-reg-22 OnlineMooring 503-row CSV / 523-point GPKG, gis-reg-33 external KML/KMZ/0-byte GeoJSON) as a redacted tabular disposition register with zero vessel, permit, or holder PII.",
+  "quality": "All raw operational exports (gis-reg-16, 17, 22, 33) are strictly excluded from public distribution due to PII, credentials, unverified third-party rights, 0-byte empty GeoJSON (Rental Mooring Fields.geojson), or pending steward review. Artifact contains synthetic metadata summary only.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Redacted non-PII metadata summary of excluded staff GIS holdings; zero personal, vessel, permit, or operational mooring coordinate records are redistributed.",
+    "attribution": "Town of Provincetown Harbormaster Office (redacted metadata fixture)",
+    "redistribution": "permitted",
+    "cache": "Safe synthetic metadata register committed under products/mooring/data/mooring_evidence_sources.json; raw source exports remain restricted in authorized storage.",
+    "fields": [
+      "register_row",
+      "catalog_id",
+      "source_title",
+      "format",
+      "native_crs",
+      "register_status",
+      "holding_availability",
+      "publication_clearance",
+      "record_count",
+      "redaction_reason"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.37, 42.00, -70.00, 42.10],
+    "vertical": "none",
+    "resolution": "Non-operational metadata summary (raw EPSG:4326 point coordinates withheld)",
+    "nodata": "0 for uncounted or empty external holdings",
+    "uncertainty": "Synthetic disposition summary only; raw OnlineMooring/LynxLog/KMZ points awaiting review and PII redaction"
+  },
+  "time": {
+    "meaning": "example",
+    "basis": "UTC (synthetic redacted register describing 2025-12 to 2026-06 holdings)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/mooring_evidence_sources.json",
+    "format": "json",
+    "sha256": "9cb4e9b4f6b3a8fb2acadc572f7a3f45f575b16d10f39478a528308288aa7b72"
+  },
+  "update": {
+    "cadence": "on steward review of pending mooring imports",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain exclusion of all raw PII/unreviewed exports; never promote unreviewed imports."
+  }
+}

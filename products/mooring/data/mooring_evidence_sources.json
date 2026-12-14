@@ -1,0 +1,62 @@
+[
+  {
+    "register_row": "gis-reg-16",
+    "catalog_id": "harbor.mooring-evidence",
+    "source_title": "Flyers boats GPS places",
+    "format": "KMZ",
+    "native_crs": "EPSG:4326",
+    "register_status": "current",
+    "holding_availability": "verified",
+    "publication_clearance": "excluded",
+    "record_count": 0,
+    "redaction_reason": "External third-party GPS KMZ without verified redistribution rights; operational mooring coordinates withheld."
+  },
+  {
+    "register_row": "gis-reg-17",
+    "catalog_id": "harbor.mooring-evidence",
+    "source_title": "LynxLog property points",
+    "format": "CSV",
+    "native_crs": "EPSG:4326",
+    "register_status": "current",
+    "holding_availability": "verified",
+    "publication_clearance": "excluded",
+    "record_count": 314,
+    "redaction_reason": "Operational LynxLog export contains personal contact, billing balance, and vessel registration columns; strictly excluded."
+  },
+  {
+    "register_row": "gis-reg-22",
+    "catalog_id": "harbor.mooring-evidence",
+    "source_title": "Online mooring data export and points",
+    "format": "CSV;GeoPackage",
+    "native_crs": "EPSG:4326",
+    "register_status": "to-review",
+    "holding_availability": "verified",
+    "publication_clearance": "excluded",
+    "record_count": 523,
+    "redaction_reason": "Unreviewed SaaS export (503 CSV rows / 207 cols, 523 GPKG points) containing operational assignments, personal contacts, and credentials; strictly excluded."
+  },
+  {
+    "register_row": "gis-reg-33",
+    "catalog_id": "harbor.mooring-evidence",
+    "source_title": "Other mooring KML, KMZ and GeoJSON",
+    "format": "KML;KMZ;GeoJSON",
+    "native_crs": "EPSG:4326",
+    "register_status": "to-review",
+    "holding_availability": "external",
+    "publication_clearance": "excluded",
+    "record_count": 0,
+    "redaction_reason": "Unreviewed external mooring exports including 0-byte Rental Mooring Fields.geojson and MyMaps/meeting KMLs; strictly excluded."
+  },
+  {
+    "register_row": "synthetic-example",
+    "catalog_id": "harbor.mooring-evidence",
+    "source_title": "Synthetic redacted mooring evidence schema fixture",
+    "format": "JSON",
+    "native_crs": "EPSG:4326",
+    "register_status": "example",
+    "holding_availability": "synthetic",
+    "publication_clearance": "approved",
+    "record_count": 1,
+    "redaction_reason": "Synthetic illustrative entry with zero vessel, permit, or holder PII."
+  }
+]

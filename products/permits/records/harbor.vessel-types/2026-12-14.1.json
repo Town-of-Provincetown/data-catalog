@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "harbor.vessel-types",
+  "edition": "2026-12-14.1",
+  "title": "PierKeeper seeded built-in vessel types and vessel field reference vocabulary",
+  "owner": "permits",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Platform",
+  "source_key": "pierkeeper-vessel-types",
+  "citation": "Seeded built-in vessel types and built-in vessel field definitions extracted from PierKeeper backend/internal/vessels/catalog.go and seed.go.",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["permits"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracted platform-seeded vessel type slugs, insurance policies, and built-in field keys; tenant vessel registrations and personal ownership records remain local_only.",
+  "quality": "Verified directly against PierKeeper backend/internal/vessels/catalog.go and seed.go; zero vessel registration or owner data.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Verified in Town-of-Provincetown/pierkeeper backend/internal/vessels/{catalog,seed}.go at 92738430878bd96e5052392cf13cedeaf1cc8cb3",
+    "attribution": "Town of Provincetown / PierKeeper",
+    "redistribution": "permitted",
+    "cache": "Static reference vocabulary; tenant custom vessel types and vessel records remain local_only",
+    "fields": [
+      "entry_kind",
+      "slug",
+      "label",
+      "built_in",
+      "insurance_show",
+      "insurance_required",
+      "field_type",
+      "options",
+      "disposition"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/vessel-types-vocabulary.json",
+    "format": "json",
+    "sha256": "0cc9292722a1e50390b0cc601ba5a7d1e3ad65059f694aa0e0212c09eb4be6c3"
+  },
+  "update": {
+    "cadence": "on platform schema release",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Keep vessel registrations, photos, and people records strictly local_only."
+  }
+}

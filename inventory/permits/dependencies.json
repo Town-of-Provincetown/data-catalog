@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "consumer": "permits",
+  "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+  "reads": [
+    {"id": "boundaries.municipal", "edition": "2026-12-14.1"},
+    {"id": "municipality.public-facts", "edition": "2026-12-14.1"},
+    {"id": "harbor.places", "edition": "2026-12-14.1"},
+    {"id": "harbor.asset-types", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Common permit-type, application-lifecycle, billing-mode, and field-schema reference vocabularies",
+    "Seeded built-in vessel types and vessel field reference vocabulary",
+    "Explicit local-only exclusion boundary for transactional, PII, payment, and tenant-specific records"
+  ],
+  "exclusions": [
+    "local_only: granted permits, applications, application_messages, and waitlists remain strictly inside tenant RLS databases",
+    "local_only: billing invoices, charges, Stripe connected accounts, and shop purchases remain excluded from data-catalog",
+    "local_only: people, identities, personal contact fields, vessels, documents, vessel photos, and compliance evidence remain excluded from data-catalog",
+    "Sensitive identity/tax numbers and payment card numbers are blocked from custom fields by backend/internal/fields/sensitive.go"
+  ]
+}

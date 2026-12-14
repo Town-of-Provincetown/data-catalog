@@ -1,0 +1,200 @@
+[
+  {
+    "entry_kind": "vessel_type",
+    "slug": "kayak",
+    "label": "Kayak / Canoe / Paddleboard",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_if_commercial",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "vessel_type",
+    "slug": "dinghy",
+    "label": "Dinghy / Tender",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_if_commercial",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "vessel_type",
+    "slug": "powerboat",
+    "label": "Powerboat",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_if_commercial",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "vessel_type",
+    "slug": "sailboat",
+    "label": "Sailboat",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_if_commercial",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "vessel_type",
+    "slug": "pwc",
+    "label": "Personal watercraft",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_if_commercial",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "vessel_type",
+    "slug": "commercial",
+    "label": "Commercial / working vessel",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "vessel_type",
+    "slug": "other",
+    "label": "Other",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_if_commercial",
+    "field_type": "none",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "propulsion",
+    "label": "Propulsion",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "select",
+    "options": "human|power|sail|sail+power",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "beam_ft",
+    "label": "Beam (ft)",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "number",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "draft_ft",
+    "label": "Draft (ft)",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "number",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "registration_number",
+    "label": "Registration #",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "required_on_powerboat_pwc_commercial",
+    "field_type": "text",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "hull_id",
+    "label": "Hull ID (HIN)",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "text",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "town_permit_number",
+    "label": "Town permit #",
+    "built_in": true,
+    "insurance_show": "commercial_or_always",
+    "insurance_required": "optional",
+    "field_type": "text",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "commercial_use",
+    "label": "Commercial use",
+    "built_in": true,
+    "insurance_show": "commercial_or_always",
+    "insurance_required": "required",
+    "field_type": "select",
+    "options": "fishing|charter|passenger|rental|other",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "year",
+    "label": "Year",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "number",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "make",
+    "label": "Make",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "text",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "model",
+    "label": "Model",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "text",
+    "options": "",
+    "disposition": "public_reference"
+  },
+  {
+    "entry_kind": "builtin_field",
+    "slug": "color",
+    "label": "Color",
+    "built_in": true,
+    "insurance_show": "always",
+    "insurance_required": "optional",
+    "field_type": "text",
+    "options": "",
+    "disposition": "public_reference"
+  }
+]

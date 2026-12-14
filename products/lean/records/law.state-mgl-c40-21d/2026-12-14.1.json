@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.state-mgl-c40-21d",
+  "edition": "2026-12-14.1",
+  "title": "MGL c. 40 s. 21D Non-criminal disposition opening clause (excerpt)",
+  "owner": "lean",
+  "steward": "Shellfish Pilot Survey Team",
+  "provider": "Massachusetts General Court",
+  "source_key": "section21d-txt",
+  "citation": "Massachusetts General Laws Part I, Title VII, Chapter 40, Section 21D (opening sentence excerpt retrieved 2026-12-13, 299 bytes).",
+  "vintage": "2026-12-13",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Opening sentence excerpt stored in tools/lex-lean/sources/Section21D.txt and cataloged by reference with verified SHA-256.",
+  "quality": "SHA-256 114816f5d31603a94dee3b309f64b73d5b681e898e008d5f6874d8474c99cf96 verified; contains opening sentence only, so full official MGL c. 40 s. 21D text must be checked for notice, hearing, and payment procedures.",
+  "rights": {
+    "access": "reference-only",
+    "license": "Commonwealth statutory text excerpt; official text hosted at malegislature.gov",
+    "evidence": "Pinned in tools/lex-lean/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Massachusetts General Court",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute statutory excerpt file; verify official text at malegislature.gov",
+    "fields": ["sha256", "byte_size", "retrieved_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleVII/Chapter40/Section21D",
+    "recipe": "Read official MGL c. 40 s. 21D text from malegislature.gov; pinned 299-byte first-sentence snapshot in tools/lex-lean/sources/Section21D.txt has SHA-256 114816f5d31603a94dee3b309f64b73d5b681e898e008d5f6874d8474c99cf96."
+  },
+  "update": {
+    "cadence": "on statutory amendment",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 excerpt reference and re-check malegislature.gov."
+  }
+}

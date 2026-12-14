@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.state-322cmr6",
+  "edition": "2026-12-14.1",
+  "title": "322 CMR 6.00 Regulation of Catches (Mass. Register #1580, 2026-08-14)",
+  "owner": "lean",
+  "steward": "Shellfish Pilot Survey Team",
+  "provider": "Massachusetts Division of Marine Fisheries",
+  "source_key": "state-322cmr6-pdf",
+  "citation": "322 CMR 6.00 Regulation of Catches (Mass. Register #1580, August 14, 2026, 94 pages), including 322 CMR 6.20(1), (2)(a), (d)-(e).",
+  "vintage": "2026-08-14",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Original Commonwealth PDF archived in tools/lex-lean/sources/322CMR6.pdf and cataloged by reference with verified SHA-256.",
+  "quality": "SHA-256 d7ba1f2c7ff97d7c4a95dec4b896cc136bc82d6525af3053d652bcd617905a36 and 94-page count verified; Pilot.lean models only wild recreational quahogs in possession by separate container (20 * undersized <= total, exact thousandths hinge width).",
+  "rights": {
+    "access": "reference-only",
+    "license": "Commonwealth regulatory PDF; downstream PDF byte redistribution unconfirmed",
+    "evidence": "Pinned in tools/lex-lean/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Massachusetts Division of Marine Fisheries",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute raw PDF bytes in data-catalog; verify SHA-256 on fetch",
+    "fields": ["sha256", "page_count", "cover_revision", "effective_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.mass.gov/doc/322-cmr-6-regulation-of-catches/download",
+    "recipe": "Fetch PDF from mass.gov URL and verify SHA-256 equals d7ba1f2c7ff97d7c4a95dec4b896cc136bc82d6525af3053d652bcd617905a36 (94 pages, Mass. Register #1580)."
+  },
+  "update": {
+    "cadence": "on Mass. Register amendment",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 reference and verify official 322 CMR 6 text before reliance."
+  }
+}

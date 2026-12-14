@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.regs-parking",
+  "edition": "2026-12-14.1",
+  "title": "Town of Provincetown Parking and Traffic Regulations (cover revision 2026-11-09)",
+  "owner": "lean",
+  "steward": "Select Board and Parking Department",
+  "provider": "Town of Provincetown",
+  "source_key": "parking-and-traffic-2026-11-09",
+  "citation": "Town of Provincetown Traffic and Parking Rules and Regulations, cover revision November 9, 2026 (DocumentCenter/View/41, 58 pages).",
+  "vintage": "2026-11-09",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean", "lex"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Original municipal PDF archived in tools/lex-lean/regulations_source/parking-and-traffic-2026-11-09.pdf and cataloged by reference with verified SHA-256.",
+  "quality": "SHA-256 d3f1302c7392730492d50ca03f9b0ef5558c345c8dd7963f63d1462db2d82408 and 58-page count verified; cover revision date does not establish legal effective dates.",
+  "rights": {
+    "access": "reference-only",
+    "license": "Municipal public document; downstream PDF byte redistribution unconfirmed",
+    "evidence": "Pinned in tools/lex-lean/regulations_source/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Town of Provincetown",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute raw PDF bytes in data-catalog; verify SHA-256 on fetch",
+    "fields": ["sha256", "page_count", "cover_revision", "effective_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.provincetown-ma.gov/DocumentCenter/View/41/Traffic-and-Parking-Rules--Regulations",
+    "recipe": "Fetch PDF from Town DocumentCenter URL and verify SHA-256 equals d3f1302c7392730492d50ca03f9b0ef5558c345c8dd7963f63d1462db2d82408 (58 pages, cover revision 2026-11-09). Verify effective dates separately."
+  },
+  "update": {
+    "cadence": "on Select Board traffic/parking revision",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 reference and flag upstream digest mismatch."
+  }
+}

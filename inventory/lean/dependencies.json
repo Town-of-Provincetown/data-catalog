@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "consumer": "lean",
+  "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 (origin/prod, lex-lean/)",
+  "reads": [],
+  "outputs": [
+    "law.source-editions (2026-12-14.1) pinned checksum manifest across SHA256SUMS and regulations_source/SHA256SUMS",
+    "demo.shellfish-cases (2026-12-14.1) deterministic Lean 4.19.0 verification cases preserving strict and tolerance readings",
+    "verification.txt batch outputs and axiom report from Pilot.lean"
+  ],
+  "exclusions": [
+    "Source PDF and statute excerpt bytes (tools/lex-lean/sources/* and regulations_source/*) are cataloged as reference descriptors only because third-party/municipal redistribution clearance is unconfirmed.",
+    "Effective dates for municipal bylaws and regulations remain unverified and are omitted/null rather than inferred from cover revision dates.",
+    "Legal conclusions, interpretive priority between strict vs tolerance size rules, and unverified Town authorization under MGL c. 130 s. 52 are explicitly excluded.",
+    "Additional recreational rules (gauge, permit, weekly volume, location, closures, harvesting hours) and non-criminal notice discretion are outside the Lean pilot scope."
+  ]
+}

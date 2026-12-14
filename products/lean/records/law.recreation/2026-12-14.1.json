@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.recreation",
+  "edition": "2026-12-14.1",
+  "title": "Town of Provincetown Recreational Shellfishing Regulations (revised 2004-03-29)",
+  "owner": "lean",
+  "steward": "Shellfish Constable and Select Board",
+  "provider": "Town of Provincetown",
+  "source_key": "recreation-shellfishing-pdf",
+  "citation": "Town of Provincetown Recreational Shellfishing Regulations (approved June 12, 2000; revised March 29, 2004, DocumentCenter/View/210, 2 pages).",
+  "vintage": "2004-03-29",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Original municipal PDF archived in tools/lex-lean/sources/Recreation.pdf and cataloged by reference with verified SHA-256.",
+  "quality": "SHA-256 79df745a14f8a1549b6adee5bede545ceb8057408b13a43485872a4e6e507b79 and 2-page count verified. Whether Rule 3 governs possession strictly or incorporates state 5 percent tolerance, and whether later amendments apply, remain open legal questions.",
+  "rights": {
+    "access": "reference-only",
+    "license": "Municipal public document; downstream PDF byte redistribution unconfirmed",
+    "evidence": "Pinned in tools/lex-lean/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Town of Provincetown",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute raw PDF bytes in data-catalog; verify SHA-256 on fetch",
+    "fields": ["sha256", "page_count", "cover_revision", "effective_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://www.provincetown-ma.gov/DocumentCenter/View/210",
+    "recipe": "Fetch PDF from Town DocumentCenter URL (posted via board index provincetown-ma.gov/258/Town-Board-Regulations) and verify SHA-256 equals 79df745a14f8a1549b6adee5bede545ceb8057408b13a43485872a4e6e507b79 (2 pages)."
+  },
+  "update": {
+    "cadence": "on Select Board / Town Board Regulation revision",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 reference and check Town Board Regulations index."
+  }
+}

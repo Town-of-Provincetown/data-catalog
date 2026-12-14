@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "law.state-mgl-c90b",
+  "edition": "2026-12-14.1",
+  "title": "MGL c. 130 s. 52 Municipal shellfish authority and companion clause (registry ID law.state-mgl-c90b)",
+  "owner": "lean",
+  "steward": "Shellfish Pilot Survey Team",
+  "provider": "Massachusetts General Court",
+  "source_key": "section52-txt",
+  "citation": "Massachusetts General Laws Part I, Title XIX, Chapter 130, Section 52 (first paragraph excerpt retrieved 2026-12-13, 1,336 bytes; cataloged under V1 registry ID law.state-mgl-c90b).",
+  "vintage": "2026-12-13",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["lean"],
+  "parents": [{"id": "law.source-editions", "edition": "2026-12-14.1"}],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "First-paragraph excerpt stored in tools/lex-lean/sources/Section52.txt and cataloged under the V1 registry ID law.state-mgl-c90b with verified SHA-256.",
+  "quality": "SHA-256 0e2955fe5cb46bf6e1fc96fdadddca3de095803da7db5b814b0aae7ba1886b44 verified. NOTE FOR RECONCILIATION: tools/lex-lean/sources/Section52.txt and Pilot.lean cite MGL c. 130 s. 52 (not c. 90B); the V1 registry logical ID law.state-mgl-c90b is preserved here per V1 ID contract and flagged for #36 reconciliation. Underlying Town authorization under s. 52 was not verified.",
+  "rights": {
+    "access": "reference-only",
+    "license": "Commonwealth statutory text excerpt; official text hosted at malegislature.gov",
+    "evidence": "Pinned in tools/lex-lean/SHA256SUMS at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+    "attribution": "Massachusetts General Court",
+    "redistribution": "unknown",
+    "cache": "Do not redistribute statutory excerpt file; verify official text at malegislature.gov",
+    "fields": ["sha256", "byte_size", "retrieved_date"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "reference",
+    "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleXIX/Chapter130/Section52",
+    "recipe": "Read official MGL c. 130 s. 52 text from malegislature.gov; pinned 1,336-byte first-paragraph snapshot in tools/lex-lean/sources/Section52.txt has SHA-256 0e2955fe5cb46bf6e1fc96fdadddca3de095803da7db5b814b0aae7ba1886b44."
+  },
+  "update": {
+    "cadence": "on statutory amendment",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain pinned SHA-256 excerpt reference and re-check malegislature.gov."
+  }
+}

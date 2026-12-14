@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "demo.shellfish-cases",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown shellfish pilot verification cases (strict vs tolerance readings)",
+  "owner": "lean",
+  "steward": "Civic Legal Survey Team",
+  "provider": "Town of Provincetown (tools/lex-lean Pilot.lean)",
+  "source_key": "tools-lex-lean-verification-cases",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 (lex-lean/Pilot.lean and lex-lean/verification.txt, Lean 4.19.0).",
+  "vintage": "2026-12-13",
+  "retrieved_at": "2026-12-13T12:00:00Z",
+  "role": "derived",
+  "synthetic": true,
+  "consumers": ["lean"],
+  "parents": [
+    {"id": "law.bylaws-general", "edition": "2026-12-14.1"},
+    {"id": "law.state-322cmr6", "edition": "2026-12-14.1"},
+    {"id": "law.recreation", "edition": "2026-12-14.1"},
+    {"id": "law.state-mgl-c40-21d", "edition": "2026-12-14.1"},
+    {"id": "law.state-mgl-c90b", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracted deterministic test batches and axiom-checked theorem outcomes from Pilot.lean and verification.txt into a flat tabular regression dataset.",
+  "quality": "Matches Lean 4.19.0 verification.txt output [(19, 1, false, false, false), (20, 1, true, false, true), (10, 0, true, true, true)]. Preserves both strict and tolerance hypotheses without asserting legal priority or lawful-harvest conclusions.",
+  "rights": {
+    "access": "public",
+    "license": "MIT",
+    "evidence": "Synthetic verification batch outputs from Pilot.lean and verification.txt in tools/lex-lean",
+    "attribution": "Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Public synthetic verification fixtures",
+    "fields": [
+      "case_id",
+      "case_kind",
+      "batch_expression",
+      "container_count",
+      "total_count",
+      "undersized_count",
+      "state_possession_pass",
+      "combined_strict_pass",
+      "combined_tolerance_pass",
+      "readings_differ",
+      "in_verification_txt",
+      "effective_date",
+      "legal_conclusion",
+      "notes"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "example",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/shellfish-cases.json",
+    "format": "json",
+    "sha256": "b082cb6f622867aec68e219e06f8575f5b5f3ce53908c764454bca177625f2a6"
+  },
+  "update": {
+    "cadence": "on Pilot.lean or underlying law source update",
+    "checked_at": "2026-12-14T18:41:00Z",
+    "on_failure": "Retain regression cases and mark verification stale when source editions change."
+  }
+}

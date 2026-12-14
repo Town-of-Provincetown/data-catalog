@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "consumer": "wind",
+  "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+  "reads": [
+    {"id": "property.buildings", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.roads", "edition": "2026-12-14.1"},
+    {"id": "flood.reach", "edition": "2026-12-14.1"},
+    {"id": "demo.wind-field", "edition": "2026-12-14.1"},
+    {"id": "demo.tide-surge", "edition": "2026-12-14.1"},
+    {"id": "demo.extra-water", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Wind & Tide single-file static map and 48h timeline viewer (wind-and-tide/index.html)",
+    "Embedded gzip+base64 offline MacMillan geography snapshot (3282 footprints, 785 roads, core/town Int16 reach grids)",
+    "Synthetic 4-model wind field, tide+surge curve, and +0..+4 ft extra-water perimeter overlap intervals"
+  ],
+  "exclusions": [
+    "Embedded 1.07 MB gzip+base64 payload is not committed verbatim to data-catalog; documented via reproducible unpack/rebuild recipe",
+    "Model labels ECMWF/GFS/HRRR/ICON are synthetic analytical curves, not live weather provider feeds",
+    "Local +5.28 ft NAVD88->MLLW conversion constant is an unverified local assumption not valid outside Provincetown Harbor"
+  ]
+}

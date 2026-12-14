@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "demo.tide-surge",
+  "edition": "2026-12-14.1",
+  "title": "Wind & Tide synthetic 48-hour astronomical tide and storm surge series",
+  "owner": "wind",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town-of-Provincetown/tools (Wind & Tide analytical simulation)",
+  "source_key": "wind-and-tide-synthetic-water",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3, wind-and-tide/index.html sample(t) generator.",
+  "vintage": "2026-12-06 embedded snapshot / 2026-12-14 simulation window",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["wind"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Evaluated sample(t) over t=0..48h: astro_tide = 5.2 + 4.8 * cos((t - 10.75) * pi / 6.25), storm_surge = 0.38 + 2.05 * exp(-((t - 10) / 7)^2) + 0.23 * cos(t / 3), total_water = astro_tide + storm_surge (ft MLLW).",
+  "quality": "100% synthetic demonstration series independent of NOAA PVHM3/8446121 and independent of the selected synthetic wind model; for visual comparison only.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Analytical synthetic demonstration formula authored in Town-of-Provincetown/tools.",
+    "attribution": "Town of Provincetown Harbor Tools (synthetic demonstration)",
+    "redistribution": "permitted",
+    "cache": "Static synthetic sample CSV; may be cached offline.",
+    "fields": [
+      "hour_offset",
+      "utc_time",
+      "astro_tide_ft_mllw",
+      "storm_surge_ft",
+      "total_water_ft_mllw",
+      "datum",
+      "synthetic"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic latitude, geodetic longitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1822, 42.04959, -70.18216, 42.0497],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "0.5-hour sample steps over 48-hour synthetic window (plus t=4.5h low and t=10.75h high)",
+    "nodata": "none",
+    "uncertainty": "Fictional tide and storm surge curve; not NOAA predictions or observations"
+  },
+  "time": {
+    "meaning": "simulation",
+    "basis": "48-hour fictional storm window starting 2026-12-14T05:00:00Z (2026-12-14 00:00 EST in America/New_York) through 2026-12-16T05:00:00Z",
+    "valid_from": "2026-12-14T05:00:00Z",
+    "valid_to": "2026-12-16T05:00:00Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/tide-surge-sample.csv",
+    "format": "csv",
+    "sha256": "67013533eb6efc7437e85059ae5270857b92f4c17e228408dc4c6d7ef2eee652"
+  },
+  "update": {
+    "cadence": "static demonstration edition",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain pinned synthetic sample edition."
+  }
+}

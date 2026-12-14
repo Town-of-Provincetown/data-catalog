@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "harbor.float-layout",
+  "edition": "2026-12-14.1",
+  "title": "MacMillan West Float Spaces chainage layout and field survey reference point",
+  "owner": "marina",
+  "steward": "Town of Provincetown Harbormaster & Pier Steward",
+  "provider": "Town of Provincetown Harbormaster Staff",
+  "source_key": "macmillan-west-float-spaces",
+  "citation": "Reconciled staff GIS register rows gis-reg-18 (2026-10-21 GeoPackage) and gis-reg-23 (reference point N42 02.891 W070 11.132, 2026-09-09).",
+  "vintage": "2026-09-09 to 2026-10-21",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["marina", "qgis", "pier"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Transforms non-sensitive MacMillan West Float Spaces layers (2 Reference points, West pier edge linestring fitted to MassGIS 2025 7.5 cm orthophoto, and 10 Vessel areas - 54 ft grid polygons) from EPSG:2249 (US survey foot) to EPSG:4326 GeoJSON while omitting the non-public licensee column, and bundles the WGS84 reference marker N42 02.891 W070 11.132.",
+  "quality": "Chainage starts at 0.0 ft at the parking-lot bulkhead corner (E 1013481.40, N 2846350.99) and increases seaward/southeast to 630.0 ft (16 MacMillan 2003 float edge at 620.75 ft). Widths and 130 ft vessel-area depths compare the 54 ft grid (1988 vote / 2003 template) with halfway (2003) layouts; non-public licensee names are omitted.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public pier layout reference",
+    "evidence": "Public municipal pier dimensioning and chainage reference (gis-reg-18, gis-reg-23) with private licensee attribution strictly redacted.",
+    "attribution": "Town of Provincetown Harbormaster Office",
+    "redistribution": "permitted",
+    "cache": "Cleared 14-feature WGS84 GeoJSON sample committed under products/marina/data/float_layout_sample.geojson.",
+    "fields": [
+      "feature_id",
+      "source_layer",
+      "label",
+      "space",
+      "kind",
+      "layout",
+      "chainage_ft",
+      "ch_from",
+      "ch_to",
+      "width_ft",
+      "depth_ft",
+      "note"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude (2D WGS84 GeoJSON transformed from EPSG:2249 US survey feet)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.186, 42.048, -70.182, 42.051],
+    "vertical": "none",
+    "resolution": "0.01 ft stationing along MassGIS 2025 7.5 cm fitted west pier edge",
+    "nodata": "0.0 for non-applicable numeric attributes",
+    "uncertainty": "West pier edge fitted to MassGIS Spring 2025 7.5 cm orthoimagery; 54 ft grid vs 2003 halfway layouts represent comparison models rather than surveyed float corners."
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (2003 float measurement templates fitted 2026-10-21; reference point 2026-09-09)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/float_layout_sample.geojson",
+    "format": "geojson",
+    "sha256": "17904960784c8156efd08d6d4d78167ab4e57b30d0952099b634b568fda3fc7e"
+  },
+  "update": {
+    "cadence": "on measured float layout or pier edge update",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain pinned reference geometry; keep licensee column excluded."
+  }
+}

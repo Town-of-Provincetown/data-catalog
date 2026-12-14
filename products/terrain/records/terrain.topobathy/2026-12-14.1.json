@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "terrain.topobathy",
+  "edition": "2026-12-14.1",
+  "title": "Fused topobathymetric LOD tile pyramid and water depth grid (USGS 3DEP + NOAA CUDEM + CCS 2025)",
+  "owner": "terrain",
+  "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
+  "provider": "Town of Provincetown (fusing USGS 3DEP, NOAA NCEI CUDEM, and CCS 2025 pier crop)",
+  "source_key": "public/data/terrain/manifest.json",
+  "citation": "MacMillan pipeline/build_terrain.py fusing USGS 3DEP 1m (2021), NOAA NCEI CUDEM 2021v1 (1/9 & 1/3 arc-sec), and MacMillan Pier CCS 2025 crop + dredged shadow prior",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["terrain", "built", "flood", "marine", "pack", "wind"],
+  "parents": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Fuses cleaned USGS 3DEP 1m (full weight >= +1.5 ft NAVD88 or on coastal breaklines, smooth ramp [-3.5..+1.5 ft]) over NOAA CUDEM 2021v1 (EPSG:4269, NAVD88 m * 3.280839895), then blends CCS 2025 6 ft pier sonar fixture (from macmillan_pier.json, converted from MLW to NAVD88 via local offset assumption NAVD88_IN_MLW = 4.95 ft) and dredged shadow basin over pier window X[-350,1750] Z[-850,1350]. Resamples with crest-preserving rules on coastal breaklines/barriers into LOD0 (1x1, 257x257, dx=250 ft), LOD1 (4x3, 129x129, dx=62.5 ft), LOD2 (5x3, 161x161, dx=25 ft) Int16 binaries (scale 0.02 ft, nodata -32768) plus 256x256 water_depth_grid.bin.",
+  "quality": "Verified 28 LOD tiles + 1 water_depth_grid against macmillan/public/data/terrain/manifest.json at prod ce8cd11 (0 nodata cells emitted). Note two documented local assumptions: (1) NAVD88_IN_MLW = 4.95 ft is applied to CCS pier bathymetry (distinct from wind-and-tide 5.28 ft MLLW offset and unverified against local benchmark survey), and (2) M_TO_FT = 3.280839895 (~2.0 ppm vs US survey foot). Cross-datum source terrain.bathymetry-survey is linked in inventory/terrain/dependencies.json:reads rather than record.parents.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
+    "evidence": "Verified public USGS/NOAA sources and bundled MacMillan public/data/terrain/manifest.json; tile index CSV published as cleared flat table.",
+    "attribution": "Town of Provincetown · USGS 3DEP · NOAA NCEI CUDEM 2021v1 · Center for Coastal Studies",
+    "redistribution": "permitted",
+    "cache": "Int16 binary heightmaps and WebP textures reside in MacMillan public/data/terrain/; flat LOD index CSV committed in data-catalog.",
+    "fields": [
+      "lod",
+      "row",
+      "col",
+      "nx",
+      "nz",
+      "dx_ft",
+      "dz_ft",
+      "x_min_ft",
+      "x_max_ft",
+      "z_min_ft",
+      "z_max_ft",
+      "scale_ft",
+      "nodata",
+      "min_ft",
+      "max_ft",
+      "heightmap",
+      "texture"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "easting, northing (+X East = E - E0, -Z North = N - N0, +Y Up)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.32, 41.96, -70.07, 42.15],
+    "vertical": {"datum": "NAVD88", "epoch": "1988", "units": "ft", "positive": "up"},
+    "resolution": "3.125 ft core master; LOD0 250 ft (257x257), LOD1 62.5 ft (129x129), LOD2 25 ft (161x161); water_depth_grid 250 ft (256x256)",
+    "nodata": "-32768 (Int16 binary sentinel; 0 nodata cells in published grids)",
+    "uncertainty": "Fuses 1m USGS, ~3m/10m NOAA CUDEM, and 6ft CCS pier crop; local NAVD88_IN_MLW = 4.95 ft offset applied to pier sonar"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (fused multi-vintage topobathymetry)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/lod_tiles.csv",
+    "format": "csv",
+    "sha256": "8124d4a908a948d65aa4d66e9c1e466ce167da170d3d724d87c4cd8edbfa14a6"
+  },
+  "update": {
+    "cadence": "on-release",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain existing LOD tile manifest and binary grids; verify local cache before rebuild."
+  }
+}

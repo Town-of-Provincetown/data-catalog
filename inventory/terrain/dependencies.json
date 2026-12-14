@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "consumer": "terrain",
+  "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "terrain.elevation", "edition": "2026-12-14.1"},
+    {"id": "terrain.topobathy", "edition": "2026-12-14.1"},
+    {"id": "coast.structures", "edition": "2026-12-14.1"},
+    {"id": "imagery.aerial", "edition": "2026-12-14.1"},
+    {"id": "terrain.bathymetry-survey", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "public/data/terrain/lod0/lod0_r0_c0.{bin,webp} (257x257, 250 ft spacing)",
+    "public/data/terrain/lod1/lod1_r{0..2}_c{0..3}.{bin,webp} (12 tiles, 129x129, 62.5 ft spacing)",
+    "public/data/terrain/lod2/lod2_r{0..2}_c{0..4}.{bin,webp} (15 tiles, 161x161, 25.0 ft spacing)",
+    "public/data/terrain/water_depth_grid.bin (256x256 Int16 seabed NAVD88 ft over LOD0)",
+    "public/data/terrain/coastal_structures.json (6 coastal structures with NAVD88/MLW crest stats)",
+    "public/data/terrain/manifest.json"
+  ],
+  "exclusions": [
+    ".cache/gis/usgs_3dep_1m/, .cache/gis/noaa_cudem/, .cache/gis/work/core_fused_3ft_ftnavd88.tif (local-only, gitignored)",
+    "Optional --local-ccs GeoTIFF override input (local staff delivery not bundled in public build)",
+    "CCS 2025 vs edited bathymetry copy selection (tracked under bathy #14; MacMillan uses public/data/pier/macmillan_pier.json ccsBathy fixture)"
+  ]
+}

@@ -1,0 +1,235 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1686358,
+          42.0331315
+        ]
+      },
+      "properties": {
+        "id": "long_point_light",
+        "name": "Long Point Light",
+        "kind": "lighthouse",
+        "characteristic": "Fl G 4s",
+        "color": "green",
+        "uscg_ll_nr": "13140",
+        "focal_navd88_ft": 37.56,
+        "seabed_navd88_ft": 4.96,
+        "floating": false,
+        "has_existing_landmark": true,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1934443,
+          42.0212198
+        ]
+      },
+      "properties": {
+        "id": "wood_end_light",
+        "name": "Wood End Light",
+        "kind": "lighthouse",
+        "characteristic": "Fl R 10s",
+        "color": "red",
+        "uscg_ll_nr": "13135",
+        "focal_navd88_ft": 42.02,
+        "seabed_navd88_ft": 9.42,
+        "floating": false,
+        "has_existing_landmark": true,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2431021,
+          42.0623202
+        ]
+      },
+      "properties": {
+        "id": "race_point_light",
+        "name": "Race Point Light",
+        "kind": "lighthouse",
+        "characteristic": "Fl W 10s",
+        "color": "white",
+        "uscg_ll_nr": "13125",
+        "focal_navd88_ft": 48.09,
+        "seabed_navd88_ft": 10.19,
+        "floating": false,
+        "has_existing_landmark": true,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1811335,
+          42.0459474
+        ]
+      },
+      "properties": {
+        "id": "east_brk_west_light",
+        "name": "East Breakwater West Light",
+        "kind": "breakwater_light",
+        "characteristic": "Fl(2) R 5s",
+        "color": "red",
+        "uscg_ll_nr": "13160",
+        "focal_navd88_ft": 24.5,
+        "seabed_navd88_ft": 9.4,
+        "floating": false,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1757258,
+          42.0514476
+        ]
+      },
+      "properties": {
+        "id": "east_brk_east_light",
+        "name": "East Breakwater East Light",
+        "kind": "breakwater_light",
+        "characteristic": "Fl G 2.5s",
+        "color": "green",
+        "uscg_ll_nr": "13165",
+        "focal_navd88_ft": 24.5,
+        "seabed_navd88_ft": 9.4,
+        "floating": false,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1966352,
+          42.0368398
+        ]
+      },
+      "properties": {
+        "id": "west_end_brk_beacon",
+        "name": "West End Breakwater Beacon",
+        "kind": "beacon",
+        "characteristic": "Fl W 4s",
+        "color": "white",
+        "uscg_ll_nr": "13152",
+        "focal_navd88_ft": 21.5,
+        "seabed_navd88_ft": 8.4,
+        "floating": false,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1662518,
+          42.0306778
+        ]
+      },
+      "properties": {
+        "id": "buoy_g1",
+        "name": "Provincetown Harbor Lighted Buoy G \"1\"",
+        "kind": "buoy_green",
+        "characteristic": "Fl G 4s",
+        "color": "green",
+        "uscg_ll_nr": "13142",
+        "focal_navd88_ft": 11.5,
+        "seabed_navd88_ft": -19.07,
+        "floating": true,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1638715,
+          42.0335867
+        ]
+      },
+      "properties": {
+        "id": "buoy_r2",
+        "name": "Provincetown Harbor Lighted Buoy R \"2\"",
+        "kind": "buoy_red",
+        "characteristic": "Fl R 4s",
+        "color": "red",
+        "uscg_ll_nr": "13145",
+        "focal_navd88_ft": 11.5,
+        "seabed_navd88_ft": -21.17,
+        "floating": true,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1741386,
+          42.0408419
+        ]
+      },
+      "properties": {
+        "id": "buoy_g3",
+        "name": "Provincetown Harbor Lighted Buoy G \"3\"",
+        "kind": "buoy_green",
+        "characteristic": "Fl G 4s",
+        "color": "green",
+        "uscg_ll_nr": "13150",
+        "focal_navd88_ft": 11.5,
+        "seabed_navd88_ft": -59.7,
+        "floating": true,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.1800916,
+          42.0449452
+        ]
+      },
+      "properties": {
+        "id": "buoy_r4",
+        "name": "Provincetown Harbor Lighted Buoy R \"4\"",
+        "kind": "buoy_red",
+        "characteristic": "Fl R 4s",
+        "color": "red",
+        "uscg_ll_nr": "13155",
+        "focal_navd88_ft": 11.5,
+        "seabed_navd88_ft": -25.26,
+        "floating": true,
+        "has_existing_landmark": false,
+        "source_basis": "USCG_Light_List_Vol_1_reference"
+      }
+    }
+  ]
+}

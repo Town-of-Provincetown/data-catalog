@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "consumer": "marine",
+  "revision": "prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "terrain.topobathy", "edition": "2026-12-14.1"},
+    {"id": "coast.structures", "edition": "2026-12-14.1"},
+    {"id": "property.landmarks", "edition": "2026-12-14.1"},
+    {"id": "terrain.bathymetry-survey", "edition": "2026-12-14.1"},
+    {"id": "coast.eelgrass-survey", "edition": "2026-12-14.1"},
+    {"id": "infrastructure.pier", "edition": "2026-12-14.1"},
+    {"id": "water.observed", "edition": "2026-12-14.1"},
+    {"id": "water.astronomical", "edition": "2026-12-14.1"},
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"},
+    {"id": "marine.harbor-depth", "edition": "2026-12-14.1"},
+    {"id": "marine.navigation", "edition": "2026-12-14.1"},
+    {"id": "coast.eelgrass-state", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "public/data/marine/harbor_bathy.bin (256x256 Int16, 70.3125 ft spacing, 0.02 ft scale, NAVD88 ft)",
+    "public/data/marine/navigation.json (10 USCG navAids, 4 mooring fields, 104 illustrative moorings, 5 fairways)",
+    "public/data/marine/eelgrass.json (4 MassDEP eelgrass beds totaling 592.85 acres)",
+    "public/data/marine/manifest.json",
+    "src/sim/marineOps.ts wave exposure, draft & under-keel clearance overlays"
+  ],
+  "exclusions": [
+    ".cache/gis/marine/ raw MassDEP FeatureServer downloads (local-only, gitignored)",
+    "Procedurally placed illustrative mooring spots (104) in navigation.json are excluded from nav_aids.geojson and kept distinct from operational mooring permit records (mooring #17 / inventory #34)"
+  ]
+}

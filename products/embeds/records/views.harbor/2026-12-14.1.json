@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "views.harbor",
+  "edition": "2026-12-14.1",
+  "title": "Harbor Tools portal routes, embed settings, Windy terms, and unlinked tool dispositions",
+  "owner": "embeds",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town-of-Provincetown/tools and Town-of-Provincetown/macmillan",
+  "source_key": "harbor-tools-embeds",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 (index.html, water-level/index.html, docs/windy-and-secrets.md, config.example.js, .github/workflows/pages.yml) and macmillan@ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (src/ui/share.ts, src/core/viewState.ts).",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "project",
+  "synthetic": false,
+  "consumers": ["embeds"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Inventoried every public launch URL, embed mechanism, Notion /embed compatibility, browser-safe vs server-side Windy key policy, MacMillan shareable view URL contract, and unlinked routes (wind-and-tide, bid-manager, lex-lean) omitted from tools/index.html.",
+  "quality": "Verified against tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 and macmillan@ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0; secrets and runtime config.js values are strictly excluded.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0 (configuration table); third-party Windy widget and API usage governed by Windy.com terms",
+    "evidence": "Public repository configuration and docs/windy-and-secrets.md verified 2026-12-14.",
+    "attribution": "Town of Provincetown Harbor Tools / MacMillan Digital Twin / Windy.com (for Windy embeds)",
+    "redistribution": "permitted",
+    "cache": "Static route and embed configuration CSV; runtime config.js secrets are never cached in Git.",
+    "fields": [
+      "surface_id",
+      "repo",
+      "route_path",
+      "public_url",
+      "linked_from_root",
+      "embed_mechanism",
+      "notion_supported",
+      "key_requirement",
+      "catalog_reads",
+      "notes"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "Route, embed, and third-party integration rules pinned to tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3 and macmillan@ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/harbor-views.csv",
+    "format": "csv",
+    "sha256": "6e5e5bb774e593c6f9126624d16ae6df78e25b969034ee256c2b888732faa311"
+  },
+  "update": {
+    "cadence": "on Harbor Tools portal, Pages workflow, or MacMillan embed update",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Retain last verified route table and verify link targets before V2 embed migration (#70)."
+  }
+}

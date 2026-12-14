@@ -57,8 +57,21 @@
     "std_m": 3.582867383956909
   },
   "steward_decision": {
-    "needs_owner_input": true,
-    "status": "pending_steward_confirmation",
-    "summary": "Full-resolution Band 1 float32 values are bit-for-bit identical across all 22,413,312 cells; the 2026-04-13 working copy embeds 7 internal TIFF pyramid IFDs (matching the external .ovr byte size) without documented edit notes while active QGIS projects bind to the working copy."
+    "needs_owner_input": false,
+    "status": "resolved",
+    "evidence": "https://github.com/Town-of-Provincetown/data-catalog/issues/14",
+    "edition": "2026-12-14.2",
+    "authoritative": "terrain.bathymetry-survey",
+    "working_derivative": "terrain.bathymetry-edited",
+    "public_redistribution": [
+      "terrain.bathymetry-survey"
+    ],
+    "project_bindings": {
+      "gis-reg-26": "terrain.bathymetry-edited",
+      "gis-reg-25": "terrain.bathymetry-edited",
+      "gis-reg-27": "terrain.bathymetry-survey",
+      "gis-reg-24/CCS": "terrain.bathymetry-survey"
+    },
+    "summary": "Preserve both copies. The source controls survey elevations. The working raster supplies internal overviews for display. Keep all original project bindings unchanged."
   }
 }

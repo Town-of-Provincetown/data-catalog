@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "pin_id": "v2-baseline-v1.0.0",
+  "release_version": "v1.0.0",
+  "canonical_edition": "2026-12-14.1",
+  "consumer": "parcels",
+  "v2_issue": "#45",
+  "reads": [
+    {
+      "id": "property.parcels",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/parcels/data/parcel_join_sample.geojson",
+      "sha256": "1e4c9d87032e417a0dc64eb8850718518469b8272f9a2ec0aa3a6bccbc98cc98"
+    },
+    {
+      "id": "property.assessments",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/parcels/data/assessments_join_sample.csv",
+      "sha256": "7d3ce22bac5ffcf595ee7ffa2292aec9a0cc143b192104b0038f9537a343af34"
+    },
+    {
+      "id": "property.addresses",
+      "edition": "2026-12-14.1",
+      "status": "approved",
+      "access": "public",
+      "distribution_kind": "file",
+      "path": "products/parcels/data/addresses_sample.csv",
+      "sha256": "3c61cdd379a7f0175ea39675ce6fa339f6b50ab2eee9c6e8daaaebc1a9c28949"
+    },
+    {
+      "id": "property.parcel-exports",
+      "edition": "2026-12-14.1",
+      "status": "candidate",
+      "access": "restricted",
+      "distribution_kind": "metadata",
+      "metadata_only": true,
+      "redistribution": "prohibited",
+      "note": "MassGIS FY26 KMZ/DBF working exports remain metadata-only pending removal of owner/mailing popup fields."
+    }
+  ],
+  "excluded_quarantined": [
+    {
+      "id": "property.structures-2025",
+      "edition": "2026-12-14.1",
+      "status": "excluded",
+      "access": "unknown",
+      "distribution_kind": "metadata",
+      "quarantined": true,
+      "reason": "Town structures 2025 (structures25) not acquired in Town source holdings; building footprints are owned by built (property.buildings)."
+    }
+  ],
+  "pii_denylist": [
+    "OWNER1",
+    "OWN_ADDR",
+    "OWN_CITY",
+    "OWN_STATE",
+    "OWN_ZIP",
+    "OWN_CO",
+    "LS_DATE",
+    "LS_PRICE",
+    "LS_BOOK",
+    "LS_PAGE",
+    "mailing_address",
+    "mail_address"
+  ],
+  "allowlist_fields": [
+    "MAP_PAR_ID",
+    "LOC_ID",
+    "POLY_TYPE",
+    "MAP_NO",
+    "SITE_ADDR",
+    "USE_CODE",
+    "USE_DESC",
+    "ZONING",
+    "TOTAL_VAL",
+    "N_ACCTS",
+    "PID",
+    "ADDRESS",
+    "MAPBASE",
+    "JWS_TYPE"
+  ],
+  "crs_policy": {
+    "native_crs": "EPSG:26986",
+    "working_crs": "EPSG:2249",
+    "export_crs": "EPSG:4326"
+  }
+}

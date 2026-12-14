@@ -2,7 +2,7 @@
 
 The Town will maintain a shared register of the data behind its tools. A map, a tide graph and a field project should be able to use the same approved release of a layer and explain where it came from.
 
-**Status** — Planning and inventory. No catalog data release is available yet. Existing tools continue to use their current sources.
+**Status** — **V1 Release Candidate (`v1.0.0`, `2026-12-14.1`)**. All 30 consumer surveys (`80` catalog records across `79` logical IDs: `67` `approved`, `11` `candidate`, `2` `excluded`, `1` `supersedes` edge), the [consumer census](docs/coverage.md), the [33-row GIS register reconciliation](docs/gis-register.md), and the [edition relationship audit](reports/reconciliation/v1-reconciliation.md) pass validation and build deterministically in [`releases/v1/`](releases/v1/RELEASE_NOTES.md). Pending PR review, merge to `production`, and annotated tag/GitHub Release `v1.0.0` publication; existing tools continue to use their current sources until V2 ([`#38`](https://github.com/Town-of-Provincetown/data-catalog/issues/38)).
 
 | Milestone | Deliverable | Completion test |
 | --- | --- | --- |
@@ -13,9 +13,9 @@ The Town will maintain a shared register of the data behind its tools. A map, a 
 
 Read the [agent instructions](AGENTS.md), [record and manifest format](docs/standards/README.md) and [review policy](docs/governance.md). Run the [five local checks](scripts/catalog/README.md) before opening a pull request against `production`.
 
-The [inventory and issue map](docs/inventory.md) pairs 30 initial surveys with 30 migrations. Start the [record definitions](https://github.com/Town-of-Provincetown/data-catalog/issues/1), [consumer census](https://github.com/Town-of-Provincetown/data-catalog/issues/2) and [GIS reconciliation](https://github.com/Town-of-Provincetown/data-catalog/issues/3) in parallel. Each tool owner can trace inputs during that work. Follow the [publication and migration guide](docs/plan.md) for data rules.
-
-[Publish V1](https://github.com/Town-of-Provincetown/data-catalog/issues/37) after all inventory, standardization and validation work passes. Then [pin the release for V2](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the **Blocked by** relationships on each issue before switching consumers. The [final migration report](https://github.com/Town-of-Provincetown/data-catalog/issues/71) accounts for every active tool and approved exception.
+- **V1 Release Bundle (`v1.0.0`):** Review the [release notes](releases/v1/RELEASE_NOTES.md), [release manifest](releases/v1/manifest.json), [catalog index](releases/v1/index.json), [coverage report](releases/v1/coverage.json), and [SHA-256 checksums](releases/v1/checksums.sha256).
+- **V1 Audits & Inventory:** Inspect the [inventory and issue map](docs/inventory.md), [consumer census and coverage ledger](docs/coverage.md), [staff GIS register reconciliation](docs/gis-register.md), and [V1 edition reconciliation report](reports/reconciliation/v1-reconciliation.md). Follow the [publication and migration guide](docs/plan.md) for data rules.
+- **V2 Transition:** Complete [V1 publication (`#37`)](https://github.com/Town-of-Provincetown/data-catalog/issues/37) on `production`, then [pin the release for V2 (`#38`)](https://github.com/Town-of-Provincetown/data-catalog/issues/38). Follow the **Blocked by** relationships on each issue before switching consumers. The [final migration report](https://github.com/Town-of-Provincetown/data-catalog/issues/71) accounts for every active tool and approved exception.
 
 ## Who maintains what
 

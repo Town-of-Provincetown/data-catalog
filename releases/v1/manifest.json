@@ -1,0 +1,804 @@
+{
+  "schema_version": 1,
+  "release_version": "v1.0.0",
+  "release_tag": "v1.0.0",
+  "release_status": "release-candidate",
+  "baseline_date": "2026-12-14",
+  "canonical_edition": "2026-12-14.1",
+  "generated_at": "2026-12-14T19:15:00Z",
+  "target_branch": "production",
+  "base_commit": "ac4b68a4bc1b2c873fba3f97da79f81218c27954",
+  "milestone": {
+    "number": 1,
+    "title": "V1 \u00b7 Inventory and publish",
+    "release_issue": "#37",
+    "v2_pinning_issue": "#38",
+    "v2_pinning_url": "https://github.com/Town-of-Provincetown/data-catalog/issues/38"
+  },
+  "counts": {
+    "total_records": 80,
+    "unique_logical_ids": 79,
+    "total_manifests": 30,
+    "total_manifest_reads": 137,
+    "supersedes_edges": 1,
+    "approved_records": 67,
+    "candidate_records": 11,
+    "excluded_records": 2,
+    "synthetic_records": 14,
+    "non_synthetic_records": 66,
+    "by_distribution_kind": {
+      "file": 39,
+      "metadata": 13,
+      "reference": 19,
+      "service": 9
+    },
+    "by_rights_access": {
+      "public": 57,
+      "reference-only": 12,
+      "restricted": 10,
+      "unknown": 1
+    },
+    "coverage": {
+      "keys_count": 30,
+      "missing": [],
+      "unexpected": [],
+      "unapproved_count": 11
+    },
+    "gis_register_recount": {
+      "total_rows": 33,
+      "by_tier": {
+        "export": 2,
+        "field-package": 1,
+        "other": 4,
+        "project": 3,
+        "source": 14,
+        "working": 9
+      },
+      "by_register_status": {
+        "current": 28,
+        "superseded": 3,
+        "to-review": 2
+      },
+      "by_holding_availability": {
+        "external": 4,
+        "missing": 1,
+        "verified": 28
+      },
+      "by_publication_clearance": {
+        "candidate": 24,
+        "excluded": 9
+      },
+      "by_domain_issue": {
+        "#13": 6,
+        "#14": 3,
+        "#15": 4,
+        "#16": 5,
+        "#17": 7,
+        "#18": 4,
+        "#19": 1,
+        "#20": 3
+      }
+    }
+  },
+  "release_artifacts": {
+    "index": {
+      "path": "releases/v1/index.json",
+      "bytes": 331118,
+      "sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633"
+    },
+    "coverage": {
+      "path": "releases/v1/coverage.json",
+      "bytes": 771,
+      "sha256": "f1d44a433ac18717ee9bdf0f69efbe70e9045010f53c410984edce7671f553b2"
+    },
+    "summary": {
+      "path": "releases/v1/summary.md",
+      "bytes": 4746,
+      "sha256": "cf7581fa25e21c018343e2cea8e83868e5d84e0417f059b81a796cb867a2d325"
+    },
+    "checksums": "releases/v1/checksums.sha256",
+    "release_notes": "releases/v1/RELEASE_NOTES.md",
+    "verification_suite": "releases/v1/test_release.py",
+    "deep_privacy_suite": "releases/v1/test_deep_privacy.py"
+  },
+  "file_artifacts": [
+    {
+      "id": "coast.access-reference",
+      "edition": "2026-12-14.1",
+      "owner": "access",
+      "format": "geojson",
+      "path": "products/access/data/town_landings_sample.geojson",
+      "bytes": 8784,
+      "sha256": "47215aaebcf7f3fd67e1f3239f8ec518ee57ed6dbdb88b4887cd79b17b049cad",
+      "synthetic": false
+    },
+    {
+      "id": "coast.shoreline",
+      "edition": "2026-12-14.1",
+      "owner": "replay",
+      "format": "geojson",
+      "path": "products/replay/data/long_point_shoreline.geojson",
+      "bytes": 13820,
+      "sha256": "e9a71a520dd2ea37aa962d35fe89ce635e2ae9b253ed2e20449d033c33944242",
+      "synthetic": false
+    },
+    {
+      "id": "coast.structures",
+      "edition": "2026-12-14.1",
+      "owner": "terrain",
+      "format": "geojson",
+      "path": "products/terrain/data/coastal_structures.geojson",
+      "bytes": 11029,
+      "sha256": "037c162292ed21410332dea55a41882659cfb8c04dda6f68632bb93e5157143d",
+      "synthetic": false
+    },
+    {
+      "id": "demo.bids",
+      "edition": "2026-12-14.1",
+      "owner": "bid",
+      "format": "csv",
+      "path": "products/bid/data/demo-bids-sample.csv",
+      "bytes": 663,
+      "sha256": "8f9b7baa87b71e2a4981ab3bc9ad87f155c0b9e74e3beddb4276957af12fe49e",
+      "synthetic": true
+    },
+    {
+      "id": "demo.extra-water",
+      "edition": "2026-12-14.1",
+      "owner": "wind",
+      "format": "json",
+      "path": "products/wind/data/extra-water-sample.json",
+      "bytes": 3877,
+      "sha256": "a32eb6d5f35b42e7ea230d98b987ae573bf59965e73d82186591fe9074b74f8c",
+      "synthetic": true
+    },
+    {
+      "id": "demo.shellfish-cases",
+      "edition": "2026-12-14.1",
+      "owner": "lean",
+      "format": "json",
+      "path": "products/lean/data/shellfish-cases.json",
+      "bytes": 3699,
+      "sha256": "b082cb6f622867aec68e219e06f8575f5b5f3ce53908c764454bca177625f2a6",
+      "synthetic": true
+    },
+    {
+      "id": "demo.tide-surge",
+      "edition": "2026-12-14.1",
+      "owner": "wind",
+      "format": "csv",
+      "path": "products/wind/data/tide-surge-sample.csv",
+      "bytes": 5725,
+      "sha256": "67013533eb6efc7437e85059ae5270857b92f4c17e228408dc4c6d7ef2eee652",
+      "synthetic": true
+    },
+    {
+      "id": "demo.wind-field",
+      "edition": "2026-12-14.1",
+      "owner": "wind",
+      "format": "csv",
+      "path": "products/wind/data/wind-field-sample.csv",
+      "bytes": 4205,
+      "sha256": "6429e3b9551535fa2ee246054150ac959a9bcbed90570eacb7eac60d29fb0663",
+      "synthetic": true
+    },
+    {
+      "id": "demo.workshop",
+      "edition": "2026-12-14.1",
+      "owner": "design",
+      "format": "json",
+      "path": "products/design/data/workshop-examples.json",
+      "bytes": 7416,
+      "sha256": "7ed027de579fd71e281c6f2e7d20b1a4ead5b88a6bde27bf1fc361ae20544916",
+      "synthetic": true
+    },
+    {
+      "id": "flood.exposure",
+      "edition": "2026-12-14.1",
+      "owner": "flood",
+      "format": "csv",
+      "path": "products/flood/data/exposure_benchmarks.csv",
+      "bytes": 4078,
+      "sha256": "ceb12609c9c760971c6e93a2f8c1cebe3c2893a1408d087a6f30442b7439dcc8",
+      "synthetic": false
+    },
+    {
+      "id": "flood.reach",
+      "edition": "2026-12-14.1",
+      "owner": "flood",
+      "format": "json",
+      "path": "products/flood/data/flood_grid_specs.json",
+      "bytes": 3061,
+      "sha256": "dc0765a3b1d08ba82f593562f5b4ab7f13d5fb3b636790465198e33c35ad5677",
+      "synthetic": false
+    },
+    {
+      "id": "flood.scenarios",
+      "edition": "2026-12-14.1",
+      "owner": "flood",
+      "format": "json",
+      "path": "products/flood/data/flood_scenarios.json",
+      "bytes": 2010,
+      "sha256": "dcb9b0e28515be51b3017b3b0b7d13036fa09c3bfbea19be94593812c2ac1ce7",
+      "synthetic": true
+    },
+    {
+      "id": "harbor.asset-types",
+      "edition": "2026-12-14.1",
+      "owner": "inventory",
+      "format": "json",
+      "path": "products/inventory/data/asset-types-vocabulary.json",
+      "bytes": 5064,
+      "sha256": "6d2fd9af9c791294156499487fd95c33d68df75b2b4f6ea0af1f8c81c8884ce9",
+      "synthetic": true
+    },
+    {
+      "id": "harbor.field-design",
+      "edition": "2026-12-14.1",
+      "owner": "mooring",
+      "format": "geojson",
+      "path": "products/mooring/data/field_design_sample.geojson",
+      "bytes": 1971,
+      "sha256": "e00aa8bd41d999e5467e9cb1d36345a2b106e82f772de577b73f0c046e3cd945",
+      "synthetic": true
+    },
+    {
+      "id": "harbor.float-layout",
+      "edition": "2026-12-14.1",
+      "owner": "marina",
+      "format": "geojson",
+      "path": "products/marina/data/float_layout_sample.geojson",
+      "bytes": 15753,
+      "sha256": "17904960784c8156efd08d6d4d78167ab4e57b30d0952099b634b568fda3fc7e",
+      "synthetic": false
+    },
+    {
+      "id": "harbor.mooring-evidence",
+      "edition": "2026-12-14.1",
+      "owner": "mooring",
+      "format": "json",
+      "path": "products/mooring/data/mooring_evidence_sources.json",
+      "bytes": 2438,
+      "sha256": "9cb4e9b4f6b3a8fb2acadc572f7a3f45f575b16d10f39478a528308288aa7b72",
+      "synthetic": true
+    },
+    {
+      "id": "harbor.permit-reference",
+      "edition": "2026-12-14.1",
+      "owner": "permits",
+      "format": "json",
+      "path": "products/permits/data/permit-reference-vocabulary.json",
+      "bytes": 4559,
+      "sha256": "6cd7299784822aea24387daad9e02d0181c96863fc416ae0dcc5fe252b68fbe4",
+      "synthetic": false
+    },
+    {
+      "id": "harbor.places",
+      "edition": "2026-12-14.1",
+      "owner": "inventory",
+      "format": "geojson",
+      "path": "products/inventory/data/synthetic-places-hierarchy.geojson",
+      "bytes": 2557,
+      "sha256": "0083e65dc62362d58411fcad98c2f6fec30b754cd5b203ccbbf3492ff1513bd9",
+      "synthetic": true
+    },
+    {
+      "id": "harbor.reconstruction",
+      "edition": "2026-12-14.1",
+      "owner": "marina",
+      "format": "geojson",
+      "path": "products/marina/data/reconstructions_sample.geojson",
+      "bytes": 8304,
+      "sha256": "5e97b46954ad7e440513f08e581532f64a3c0780c321d8967785026d0c8e4214",
+      "synthetic": false
+    },
+    {
+      "id": "harbor.replay",
+      "edition": "2026-12-14.1",
+      "owner": "replay",
+      "format": "csv",
+      "path": "products/replay/data/harbor_replay_days.csv",
+      "bytes": 37068,
+      "sha256": "8722d80f9e9180fef7778ae2e658586285bb2cc0f4606519af3c60ec143aa429",
+      "synthetic": false
+    },
+    {
+      "id": "harbor.vessel-types",
+      "edition": "2026-12-14.1",
+      "owner": "permits",
+      "format": "json",
+      "path": "products/permits/data/vessel-types-vocabulary.json",
+      "bytes": 5098,
+      "sha256": "0cc9292722a1e50390b0cc601ba5a7d1e3ad65059f694aa0e0212c09eb4be6c3",
+      "synthetic": false
+    },
+    {
+      "id": "infrastructure.pier",
+      "edition": "2026-12-14.1",
+      "owner": "pier",
+      "format": "geojson",
+      "path": "products/pier/data/pier_reference.geojson",
+      "bytes": 53415,
+      "sha256": "60c9e7bc34a091afc76e08cf31d1572932c4ff6dc59fd98b2ca98cfd3c2fd89e",
+      "synthetic": false
+    },
+    {
+      "id": "law.reader-structure",
+      "edition": "2026-12-14.1",
+      "owner": "lex",
+      "format": "json",
+      "path": "products/lex/data/reader-structure.json",
+      "bytes": 7085,
+      "sha256": "91d68f26584e5112a2240f6c3b050e9f37ecfb79ab60e1bfa6002b191ef76137",
+      "synthetic": false
+    },
+    {
+      "id": "law.source-editions",
+      "edition": "2026-12-14.1",
+      "owner": "lean",
+      "format": "json",
+      "path": "products/lean/data/source-editions.json",
+      "bytes": 7024,
+      "sha256": "7cd4647d149e3e92e797510316e7729172078431758732b0cf5912c196f6d5b9",
+      "synthetic": false
+    },
+    {
+      "id": "marine.navigation",
+      "edition": "2026-12-14.1",
+      "owner": "marine",
+      "format": "geojson",
+      "path": "products/marine/data/nav_aids.geojson",
+      "bytes": 6023,
+      "sha256": "082b59da57f2de1db4b64808403a2a467733fe9c2cdc502666841608c3a81480",
+      "synthetic": false
+    },
+    {
+      "id": "municipality.public-facts",
+      "edition": "2026-12-14.1",
+      "owner": "towns",
+      "format": "json",
+      "path": "products/towns/data/public-facts-sample.json",
+      "bytes": 2030,
+      "sha256": "4f537026855f9dee205a2266561a0ce295b7e62743255f0276f7cdb6d1dd6e85",
+      "synthetic": true
+    },
+    {
+      "id": "procurement.reference",
+      "edition": "2026-12-14.1",
+      "owner": "bid",
+      "format": "csv",
+      "path": "products/bid/data/procurement-reference.csv",
+      "bytes": 2038,
+      "sha256": "5439395dbd2ce3adb74a76ff846071e58bfd1dc11c76dca9461f36236f83e206",
+      "synthetic": false
+    },
+    {
+      "id": "projects.harbor",
+      "edition": "2026-12-14.1",
+      "owner": "qgis",
+      "format": "csv",
+      "path": "products/qgis/data/qgis_layer_dependencies.csv",
+      "bytes": 13030,
+      "sha256": "06a338b4b65a06d0d91320ae39ca760b3d2d4745751f7e716b70aa4595959c44",
+      "synthetic": false
+    },
+    {
+      "id": "property.addresses",
+      "edition": "2026-12-14.1",
+      "owner": "parcels",
+      "format": "csv",
+      "path": "products/parcels/data/addresses_sample.csv",
+      "bytes": 591,
+      "sha256": "3c61cdd379a7f0175ea39675ce6fa339f6b50ab2eee9c6e8daaaebc1a9c28949",
+      "synthetic": false
+    },
+    {
+      "id": "property.assessments",
+      "edition": "2026-12-14.1",
+      "owner": "parcels",
+      "format": "csv",
+      "path": "products/parcels/data/assessments_join_sample.csv",
+      "bytes": 577,
+      "sha256": "7d3ce22bac5ffcf595ee7ffa2292aec9a0cc143b192104b0038f9537a343af34",
+      "synthetic": false
+    },
+    {
+      "id": "property.buildings",
+      "edition": "2026-12-14.1",
+      "owner": "built",
+      "format": "geojson",
+      "path": "products/built/data/buildings_sample.geojson",
+      "bytes": 9052,
+      "sha256": "53a46f5f87cbecb4c274237d9576d34cf73fdc42139105f5f6aa25404d165281",
+      "synthetic": false
+    },
+    {
+      "id": "property.landmarks",
+      "edition": "2026-12-14.1",
+      "owner": "built",
+      "format": "geojson",
+      "path": "products/built/data/landmarks.geojson",
+      "bytes": 6801,
+      "sha256": "d213aeb663f31dc6ca7c6944dd0f553f5ae2f64458bca2835229750ed30ff584",
+      "synthetic": false
+    },
+    {
+      "id": "property.parcels",
+      "edition": "2026-12-14.1",
+      "owner": "parcels",
+      "format": "geojson",
+      "path": "products/parcels/data/parcel_join_sample.geojson",
+      "bytes": 14612,
+      "sha256": "1e4c9d87032e417a0dc64eb8850718518469b8272f9a2ec0aa3a6bccbc98cc98",
+      "synthetic": false
+    },
+    {
+      "id": "survey.depth-tile",
+      "edition": "2026-12-14.1",
+      "owner": "surveys",
+      "format": "geojson",
+      "path": "products/surveys/data/synthetic-depth-probe.geojson",
+      "bytes": 1602,
+      "sha256": "a2368861ed4c5344ca0b52824984809223e155b92030bfb87c3d009cea9feede",
+      "synthetic": true
+    },
+    {
+      "id": "survey.layer-contract",
+      "edition": "2026-12-14.1",
+      "owner": "surveys",
+      "format": "json",
+      "path": "products/surveys/data/survey-layer-contract.json",
+      "bytes": 3514,
+      "sha256": "63cc219b5bb4a95dd3dcabbe2bced7a8ed700ddecfdea8bbe6b7fff412cb4ed8",
+      "synthetic": true
+    },
+    {
+      "id": "terrain.topobathy",
+      "edition": "2026-12-14.1",
+      "owner": "terrain",
+      "format": "csv",
+      "path": "products/terrain/data/lod_tiles.csv",
+      "bytes": 3696,
+      "sha256": "8124d4a908a948d65aa4d66e9c1e466ce167da170d3d724d87c4cd8edbfa14a6",
+      "synthetic": false
+    },
+    {
+      "id": "views.harbor",
+      "edition": "2026-12-14.1",
+      "owner": "embeds",
+      "format": "csv",
+      "path": "products/embeds/data/harbor-views.csv",
+      "bytes": 2854,
+      "sha256": "6e5e5bb774e593c6f9126624d16ae6df78e25b969034ee256c2b888732faa311",
+      "synthetic": false
+    },
+    {
+      "id": "views.meeting-pack",
+      "edition": "2026-12-14.1",
+      "owner": "pack",
+      "format": "csv",
+      "path": "products/pack/data/meeting_pack_assets.csv",
+      "bytes": 18131,
+      "sha256": "8584bdbc10b0286c4be1d4d0471780612eed0e9164c77e570745b156547cadbd",
+      "synthetic": false
+    },
+    {
+      "id": "water.station-pvhm3",
+      "edition": "2026-12-14.1",
+      "owner": "water",
+      "format": "json",
+      "path": "products/water/data/station-pvhm3.json",
+      "bytes": 972,
+      "sha256": "c97ef83574669a3895479dacd537199f0918ad90e51d61ec125afc7d74e5a863",
+      "synthetic": false
+    }
+  ],
+  "verified_provider_endpoints": [
+    {
+      "id": "basemap.street",
+      "edition": "2026-12-14.1",
+      "owner": "chart",
+      "status": "approved",
+      "provider": "OpenStreetMap Foundation and Esri",
+      "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "access": "reference-only",
+      "cadence": "continuous upstream",
+      "checked_at": "2026-12-14T18:05:00Z"
+    },
+    {
+      "id": "coast.eelgrass-state",
+      "edition": "2026-12-14.1",
+      "owner": "marine",
+      "status": "approved",
+      "provider": "Massachusetts Department of Environmental Protection (MassDEP) & MassGIS",
+      "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Eelgrass_Pub3/FeatureServer/0",
+      "access": "public",
+      "cadence": "yearly",
+      "checked_at": "2026-12-14T18:50:00Z"
+    },
+    {
+      "id": "imagery.satellite",
+      "edition": "2026-12-14.1",
+      "owner": "world",
+      "status": "approved",
+      "provider": "NASA Earthdata GIBS & EOX IT Services GmbH",
+      "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8",
+      "access": "public",
+      "cadence": "yearly",
+      "checked_at": "2026-12-14T18:50:00Z"
+    },
+    {
+      "id": "water.astronomical",
+      "edition": "2026-12-14.1",
+      "owner": "water",
+      "status": "approved",
+      "provider": "NOAA Center for Operational Oceanographic Products and Services (CO-OPS)",
+      "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+      "access": "public",
+      "cadence": "10 minutes client poll for rolling 10-day window; static harmonic constituents",
+      "checked_at": "2026-12-14T18:41:35Z"
+    },
+    {
+      "id": "water.forecast",
+      "edition": "2026-12-14.1",
+      "owner": "water",
+      "status": "approved",
+      "provider": "NOAA National Water Prediction Service (NWPS)",
+      "url": "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow",
+      "access": "public",
+      "cadence": "6 hours upstream guidance, 10 minutes client poll",
+      "checked_at": "2026-12-14T18:41:35Z"
+    },
+    {
+      "id": "water.observed",
+      "edition": "2026-12-14.1",
+      "owner": "water",
+      "status": "approved",
+      "provider": "NOAA National Water Prediction Service (NWPS)",
+      "url": "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow",
+      "access": "public",
+      "cadence": "6 minutes upstream, 10 minutes client poll",
+      "checked_at": "2026-12-14T18:41:35Z"
+    },
+    {
+      "id": "water.waves",
+      "edition": "2026-12-14.1",
+      "owner": "weather",
+      "status": "approved",
+      "provider": "Open-Meteo Marine",
+      "url": "https://marine-api.open-meteo.com/v1/marine",
+      "access": "reference-only",
+      "cadence": "15-minute current step, 5-minute client poll",
+      "checked_at": "2026-12-14T18:55:00Z"
+    },
+    {
+      "id": "wind.model",
+      "edition": "2026-12-14.1",
+      "owner": "weather",
+      "status": "approved",
+      "provider": "Open-Meteo",
+      "url": "https://api.open-meteo.com/v1/forecast",
+      "access": "reference-only",
+      "cadence": "15-minute current step, 5-minute client poll",
+      "checked_at": "2026-12-14T18:55:00Z"
+    },
+    {
+      "id": "wind.observed",
+      "edition": "2026-12-14.1",
+      "owner": "weather",
+      "status": "approved",
+      "provider": "NOAA National Weather Service (api.weather.gov)",
+      "url": "https://api.weather.gov/stations/KPVC/observations/latest",
+      "access": "public",
+      "cadence": "hourly METAR plus specials, 5-minute client poll",
+      "checked_at": "2026-12-14T18:55:00Z"
+    }
+  ],
+  "quarantined_and_excluded": {
+    "candidate_records": [
+      "chart.archive@2026-12-14.1",
+      "coast.eelgrass-survey@2026-12-14.1",
+      "infrastructure.asset-registry@2026-12-14.1",
+      "operations.asset-status@2026-12-14.1",
+      "property.parcel-exports@2026-12-14.1",
+      "survey.harbor-delivery@2026-12-14.1",
+      "survey.sidescan@2026-12-14.1",
+      "survey.targets@2026-12-14.1",
+      "terrain.bathymetry-edited@2026-12-14.1",
+      "terrain.bathymetry-survey@2026-12-14.1",
+      "weather.current@2026-12-14.1"
+    ],
+    "excluded_records": [
+      "harbor.mooring-evidence@2026-12-14.0",
+      "property.structures-2025@2026-12-14.1"
+    ],
+    "excluded_gis_register_rows": [
+      "gis-reg-13",
+      "gis-reg-16",
+      "gis-reg-17",
+      "gis-reg-22",
+      "gis-reg-24",
+      "gis-reg-27",
+      "gis-reg-31",
+      "gis-reg-32",
+      "gis-reg-33"
+    ],
+    "needs_owner_input": [
+      {
+        "id": "oi-bathy-edited-provenance",
+        "issue": "#14",
+        "owner": "bathy",
+        "records": [
+          "terrain.bathymetry-survey",
+          "terrain.bathymetry-edited"
+        ]
+      },
+      {
+        "id": "oi-mooring-unreviewed-and-broken",
+        "issue": "#17",
+        "owner": "mooring",
+        "records": [
+          "harbor.mooring-evidence",
+          "harbor.field-design"
+        ]
+      },
+      {
+        "id": "oi-access-ch91-redaction",
+        "issue": "#19",
+        "owner": "access",
+        "records": [
+          "coast.access-reference"
+        ]
+      },
+      {
+        "id": "oi-qgis-retired-qfield-and-ephemeral",
+        "issue": "#20",
+        "owner": "qgis",
+        "records": [
+          "projects.harbor"
+        ]
+      },
+      {
+        "id": "oi-pier-relay-security-clearance",
+        "issue": "#28 / #29",
+        "owner": "pier / relay",
+        "records": [
+          "infrastructure.asset-registry",
+          "operations.asset-status"
+        ]
+      },
+      {
+        "id": "oi-towns-staging-authorityfacts",
+        "issue": "#32",
+        "owner": "towns",
+        "records": [
+          "municipality.public-facts"
+        ]
+      },
+      {
+        "id": "oi-lean-mgl-id-naming",
+        "issue": "#9 / #36",
+        "owner": "lean",
+        "records": [
+          "law.state-mgl-c90b"
+        ]
+      }
+    ]
+  },
+  "live_verification_checks": {
+    "verified_at_utc": "2026-12-14T18:59:41Z",
+    "isolation_mode": "clean temp directory outside repository checkout with zero consumer checkouts",
+    "provider_endpoints": [
+      {
+        "record_id": "water.station-pvhm3",
+        "url": "https://api.water.noaa.gov/nwps/v1/gauges/PVHM3",
+        "http_status": 200,
+        "verified_fields": {
+          "lid": "PVHM3",
+          "name": "Atlantic Coast at Provincetown Harbor (IN MLLW)",
+          "latitude": 42.0497,
+          "longitude": -70.1822,
+          "vertical_datum": "MLLW",
+          "navd88_offset_ft": 5.462
+        }
+      },
+      {
+        "record_id": "water.observed",
+        "url": "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow",
+        "http_status": 200,
+        "verified_fields": {
+          "pedts": "HMIRG",
+          "observed_count": 7191,
+          "observed_issued_time": "2026-12-14T18:24:00Z",
+          "latest_valid_time": "2026-12-14T18:24:00Z",
+          "latest_primary_ft_mllw": 8.59,
+          "forecast_count": 72
+        }
+      }
+    ],
+    "offline_static_and_package_reads": [
+      {
+        "record_id": "property.parcels",
+        "artifact": "products/parcels/data/parcel_join_sample.geojson",
+        "verified": "SHA-256 matched index.json; 4 Polygon features; 13 allowlisted properties; zero PII fields"
+      },
+      {
+        "record_id": "coast.shoreline",
+        "artifact": "products/replay/data/long_point_shoreline.geojson",
+        "verified": "SHA-256 matched index.json; 11 LineString features across 1933, 1994, 2018 surveys"
+      },
+      {
+        "record_id": "views.meeting-pack",
+        "artifact": "products/pack/data/meeting_pack_assets.csv",
+        "verified": "SHA-256 matched index.json; 125 offline pack files totaling 10,521,849 bytes"
+      },
+      {
+        "record_id": "demo.wind-field",
+        "artifact": "products/wind/data/wind-field-sample.csv",
+        "verified": "SHA-256 matched index.json; 72 synthetic rows across ECMWF, GFS, HRRR, ICON"
+      },
+      {
+        "record_id": "demo.workshop",
+        "artifact": "products/design/data/workshop-examples.json",
+        "verified": "SHA-256 matched index.json; 15 synthetic items across Water, Land, Services"
+      }
+    ]
+  },
+  "refresh_cadence_and_instructions": {
+    "deterministic_build_command": "TMPDIR=/private/tmp /tmp/catalog-venv/bin/python -B -m scripts.catalog build --out /private/tmp/v1-build",
+    "full_validation_command": "TMPDIR=/private/tmp /tmp/catalog-venv/bin/python -B -m scripts.catalog",
+    "static_editions_policy": "Immutable YYYY-MM-DD.N editions; new bytes or schema changes create a new edition linked via supersedes rather than mutating v1.0.0 records.",
+    "live_service_cadence": "Client/consumer applications fetch upstream provider HTTPS endpoints directly per each service record update.cadence (6-10 min NOAA NWPS PVHM3, 60 min NWS KPVC METAR, hourly/15-min Open-Meteo)."
+  },
+  "compatibility_notes": {
+    "schema_version": 1,
+    "horizontal_crs": "Town local standard EPSG:2249 (US survey foot); MassGIS state layers EPSG:26986 (metre); WGS84 interchange EPSG:4326 (degree, [west, south, east, north]).",
+    "foot_definition_warning": "MacMillan terrain.topobathy and flood.* use M_TO_FT=3.280839895 (international foot) vertically (~2.0 ppm), while horizontal reprojection uses EPSG:2249 US survey foot (3937/1200). Never apply 3.280839895 to horizontal Town coordinates.",
+    "vertical_datum_warning": "NOAA NWPS PVHM3 reports 5.462 ft NAVD88 above MLLW. Legacy MacMillan/Wind-and-Tide constants (4.95 ft MLW, 5.28 ft MLLW) are documented and quarantined local assumptions.",
+    "time_convention": "All catalog timestamps store UTC (Z). User displays convert to America/New_York with explicit EST/EDT DST handling.",
+    "statutory_id_note": "law.state-mgl-c90b retains the V1 SPEC logical ID while recording MGL c. 130 s. 52 (Section52.txt) provenance; V2 rename evaluation tracked under oi-lean-mgl-id-naming."
+  },
+  "rollback_instructions": {
+    "catalog_edition_rollback": "Re-pin consumer dependencies.json or V2 pins to the prior immutable edition in products/<owner>/records/<id>/<edition>.json; existing 2026-12-14.1 records and artifacts remain intact.",
+    "release_rollback": "Retain v1.0.0 tag and GitHub Release as immutable historical record; revert PR or publish a superseding v1.0.1 patch release/tag on production and re-point V2 (#38) consumer pins."
+  },
+  "consumer_non_modification": {
+    "verified_at_utc": "2026-12-14T19:15:00Z",
+    "repositories": [
+      {
+        "repo": "Town-of-Provincetown/tools",
+        "local_path_present": true,
+        "local_git_status": "clean (0 V1 modifications)",
+        "local_head": "7ed3dbe8056d2a52ae5dad95b54d761ba926c3a5",
+        "inspected_target": "origin/prod = origin/main = bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+      },
+      {
+        "repo": "Town-of-Provincetown/macmillan",
+        "local_path_present": true,
+        "local_git_status": "clean (0 V1 modifications)",
+        "local_head": "501ac42a85657de0b0e541d6511b099fa470f9f4",
+        "inspected_target": "origin/prod = ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0; origin/main = 501ac42a85657de0b0e541d6511b099fa470f9f4"
+      },
+      {
+        "repo": "Town-of-Provincetown/pierkeeper",
+        "local_path_present": true,
+        "local_git_status": "clean (0 V1 modifications)",
+        "local_head": "8a530a0bde19439286a730fe1a0b033f9d43813e",
+        "inspected_target": "origin/prod = 92738430878bd96e5052392cf13cedeaf1cc8cb3; origin/staging = 2a7569be21b5dec5fd4504f2341f9935dd10979c"
+      },
+      {
+        "repo": "Town-of-Provincetown/lex",
+        "local_path_present": true,
+        "local_git_status": "pre-existing M package.json on branch design/structure-mode (0 V1 modifications)",
+        "local_head": "69488780dab437812f545b6cc1c3c3aab128cae0",
+        "inspected_target": "origin/main = ad64a35cf85c191b7bbd2e48d2b08c62689c69c5; origin/design/structure-mode = 6dcd97d141f1a13306c310ec3d6cdc3915e24518; origin/gh-pages = 4ec9e3e"
+      },
+      {
+        "repo": "Town-of-Provincetown/design-system",
+        "local_path_present": false,
+        "local_git_status": "not cloned in workspace (0 V1 modifications)",
+        "inspected_target": "origin/main = a4dd5acb827db218912da8bbe1a15337b9a5d136"
+      }
+    ]
+  }
+}

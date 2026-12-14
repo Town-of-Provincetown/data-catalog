@@ -1,0 +1,50 @@
+{
+  "missing": [],
+  "unapproved": [
+    [
+      "chart.archive",
+      "2026-12-14.1"
+    ],
+    [
+      "coast.eelgrass-survey",
+      "2026-12-14.1"
+    ],
+    [
+      "infrastructure.asset-registry",
+      "2026-12-14.1"
+    ],
+    [
+      "operations.asset-status",
+      "2026-12-14.1"
+    ],
+    [
+      "property.parcel-exports",
+      "2026-12-14.1"
+    ],
+    [
+      "survey.harbor-delivery",
+      "2026-12-14.1"
+    ],
+    [
+      "survey.sidescan",
+      "2026-12-14.1"
+    ],
+    [
+      "survey.targets",
+      "2026-12-14.1"
+    ],
+    [
+      "terrain.bathymetry-edited",
+      "2026-12-14.1"
+    ],
+    [
+      "terrain.bathymetry-survey",
+      "2026-12-14.1"
+    ],
+    [
+      "weather.current",
+      "2026-12-14.1"
+    ]
+  ],
+  "unexpected": []
+}

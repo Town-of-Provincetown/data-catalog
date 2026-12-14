@@ -1,0 +1,33 @@
+{
+  "project": "projects.harbor",
+  "edition": "2026-12-14.1",
+  "manifest_sha256": "06a338b4b65a06d0d91320ae39ca760b3d2d4745751f7e716b70aa4595959c44",
+  "excluded_layer_indices": {
+    "retired_qfield": [
+      3,
+      6,
+      26
+    ],
+    "temporary_session": [
+      54
+    ],
+    "deferred_moorings": [
+      9,
+      16,
+      18,
+      27,
+      32,
+      48,
+      49,
+      50,
+      51,
+      53
+    ]
+  },
+  "applies_to": [
+    "V1",
+    "V2"
+  ],
+  "disposition": "preserve_only",
+  "owner_input_required": false
+}

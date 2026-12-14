@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "demo.extra-water",
+  "edition": "2026-12-14.1",
+  "title": "Wind & Tide embedded MacMillan grid verification and extra-water overlap scenario sample",
+  "owner": "wind",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town-of-Provincetown/tools (embedded snapshot derived from MacMillan 2026-12-06 assets)",
+  "source_key": "wind-and-tide-extra-water",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3, wind-and-tide/index.html embedded gzip+base64 payload and reach(x,z)/perimeter(b) scenario logic.",
+  "vintage": "2026-12-06 embedded MacMillan snapshot",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["wind"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Decoded embedded gzip+base64 payload from wind-and-tide/index.html (3,282 building footprints, 785 road segments, 512x384 Int16 LE core 31.25 ft and town 62.5 ft grids at 0.02 ft scale from MacMillan flood.reach NAVD88 grids); evaluated reach(x,z) with assumed +5.28 ft NAVD88->MLLW local offset and perimeter(b) <= 5 ft edge sampling under +0, +2, +4 ft uniform extra-water scenarios.",
+  "quality": "Verified payload counts (3282 homes, 785 roads, 196608 core cells, 196608 town cells). Flags unverified local offset assumption (+5.28 ft vs MacMillan 4.95 ft MLW offset vs NOAA PVHM3 5.462 ft); perimeter overlap ignores walls, floor elevations, and wave transformation. Visual comparison only.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Public MassGIS/MacMillan-derived demonstration geometry and sanitized scenario evaluation sample without private street attributes.",
+    "attribution": "Town of Provincetown Harbor Tools / MacMillan Digital Twin (MassGIS footprints, roads, connected-water grids)",
+    "redistribution": "permitted",
+    "cache": "Static scenario verification sample JSON; full embedded bundle unpack recipe documented in inventory/wind/README.md.",
+    "fields": [
+      "footprint_id",
+      "grid_used",
+      "cell_ft",
+      "local_offset_assumed_ft",
+      "center_reach_ft_mllw",
+      "perimeter_min_reach_ft_mllw",
+      "extra_water_ft",
+      "peak_scenario_ft_mllw",
+      "peak_gap_ft",
+      "footprints_total",
+      "roads_total",
+      "core_cells",
+      "town_cells",
+      "synthetic"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "Easting, Northing (Canonical Town World Frame E0=1013485.78, N0=2846356.57, +X East, -Z North; core [-8000,8000)x[-6000,6000), town [-20000,12000)x[-14000,10000))",
+    "horizontal_units": "US survey foot",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.258479, 42.023022, -70.139311, 42.090214],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "31.25 ft (core 512x384) and 62.5 ft (town 512x384), Int16 scale 0.02 ft",
+    "nodata": "NaN outside [-20000,12000)x[-14000,10000) grid bounds; -32768 Int16 sentinel in upstream MacMillan bins",
+    "uncertainty": "Assumes uniform +5.28 ft NAVD88->MLLW offset and uniform +0..+4 ft wave/extra-water height; not a surveyed flood elevation"
+  },
+  "time": {
+    "meaning": "scenario",
+    "basis": "Uniform +0 to +4 ft extra-water scenarios evaluated against 2026-12-14/16 synthetic 48-hour storm peak",
+    "valid_from": "2026-12-14T05:00:00Z",
+    "valid_to": "2026-12-16T05:00:00Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/extra-water-sample.json",
+    "format": "json",
+    "sha256": "a32eb6d5f35b42e7ea230d98b987ae573bf59965e73d82186591fe9074b74f8c"
+  },
+  "update": {
+    "cadence": "static demonstration edition; rebuild from MacMillan release in V2",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain pinned synthetic scenario sample edition."
+  }
+}

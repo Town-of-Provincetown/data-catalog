@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "demo.wind-field",
+  "edition": "2026-12-14.1",
+  "title": "Wind & Tide synthetic 4-model 48-hour wind field sample",
+  "owner": "wind",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town-of-Provincetown/tools (Wind & Tide analytical simulation)",
+  "source_key": "wind-and-tide-synthetic-models",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3, wind-and-tide/index.html wind(t, m, p) generator.",
+  "vintage": "2026-12-06 embedded snapshot / 2026-12-14 simulation window",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["wind"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Evaluated analytical wind(t, m, p) formula from wind-and-tide/index.html across four synthetic model labels (ECMWF, GFS, HRRR, ICON) over t=0..48h at representative footprint 308981_867807; records meteorological wind-from bearing (deg clockwise from true North), particle-travel direction (+180 deg), sustained speed (kt), and gust (round(speed * 1.32 + 2) kt).",
+  "quality": "100% synthetic analytical curves for UI and visual demonstration only; model names do not represent live NWP model feeds and must never be used for navigation or storm response.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Analytical synthetic demonstration formula authored in Town-of-Provincetown/tools.",
+    "attribution": "Town of Provincetown Harbor Tools (synthetic demonstration)",
+    "redistribution": "permitted",
+    "cache": "Static synthetic sample CSV; may be cached offline.",
+    "fields": [
+      "hour_offset",
+      "utc_time",
+      "model",
+      "footprint_id",
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg",
+      "particle_toward_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:2249",
+    "working_crs": "EPSG:2249",
+    "axes": "Easting, Northing (Canonical Town World Frame offset +X East, -Z North from E0=1013485.78, N0=2846356.57)",
+    "horizontal_units": "US survey foot",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.258479, 42.023022, -70.139311, 42.090214],
+    "vertical": "none",
+    "resolution": "continuous analytical spatial field over town extent",
+    "nodata": "none",
+    "uncertainty": "Fictional analytical storm field; not meteorological forecast data"
+  },
+  "time": {
+    "meaning": "simulation",
+    "basis": "48-hour fictional storm window starting 2026-12-14T05:00:00Z (2026-12-14 00:00 EST in America/New_York) through 2026-12-16T05:00:00Z",
+    "valid_from": "2026-12-14T05:00:00Z",
+    "valid_to": "2026-12-16T05:00:00Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/wind-field-sample.csv",
+    "format": "csv",
+    "sha256": "6429e3b9551535fa2ee246054150ac959a9bcbed90570eacb7eac60d29fb0663"
+  },
+  "update": {
+    "cadence": "static demonstration edition",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain pinned synthetic sample edition."
+  }
+}

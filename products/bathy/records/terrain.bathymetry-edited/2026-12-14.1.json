@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "terrain.bathymetry-edited",
+  "edition": "2026-12-14.1",
+  "title": "Harbormaster working 50 cm bathymetric GeoTIFF (2026-04-13 internal-overview rewrite)",
+  "owner": "bathy",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Harbormaster staff (rewritten from CCS 2025 bathymetry)",
+  "source_key": "2025_PtownH_bathy_50cm_rev0_working",
+  "citation": "Staff working copy of 2025_PtownH_bathy_50cm_rev0.tif rewritten 2026-04-13T16:00:53Z and referenced by active harbor QGIS projects.",
+  "vintage": "2026-04-13 rewrite of 2025-10 survey",
+  "retrieved_at": "2026-04-13T16:00:53Z",
+  "role": "working",
+  "synthetic": false,
+  "consumers": ["bathy", "terrain", "qgis"],
+  "parents": [
+    {"id": "terrain.bathymetry-survey", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Rewrites 2025_PtownH_bathy_50cm_rev0.tif on 2026-04-13T16:00:53Z with 7 embedded internal TIFF pyramid IFDs (2304x2432 down to 36x38) increasing file size from 89,712,367 to 120,650,393 bytes while leaving all 22,413,312 full-resolution Band 1 float32 pixels unchanged.",
+  "quality": "NEEDS-OWNER-INPUT: Read-only pixel-by-pixel comparison across all 22,413,312 cells confirms 0 pixel deltas, 0 mask differences, identical Band 1 checksum (16770), and identical min/max (-19.0796/-0.1886 m) vs terrain.bathymetry-survey (SHA-256 8cd939c5... vs e04963d7...). Edit reason is undocumented while active QGIS projects bind here; awaits Harbormaster GIS steward decision to either retire duplicate or adopt as canonical working pyramid GeoTIFF.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown Internal Working Copy (derived from CCS 2025 delivery)",
+    "evidence": "Working copy in controlled Town GIS storage; edit provenance and canonical project binding await steward confirmation (needs-owner-input).",
+    "attribution": "Town of Provincetown · Center for Coastal Studies (CCS)",
+    "redistribution": "unknown",
+    "cache": "120.7 MB working GeoTIFF remains in controlled Town GIS storage.",
+    "fields": ["Band_1_elevation_m"],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:6348",
+    "working_crs": "EPSG:6348",
+    "axes": "easting, northing",
+    "horizontal_units": "metre",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.191860, 42.034848, -70.163621, 42.057033],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "NAVD88",
+      "units": "m",
+      "positive": "up"
+    },
+    "resolution": "0.5 m (4608 x 4864 Float32 GeoTIFF with 8 internal TIFF IFDs: full-res + 7 overviews)",
+    "nodata": "-99999.0",
+    "uncertainty": "Full-resolution cell values bit-for-bit identical to terrain.bathymetry-survey; edit provenance undocumented (needs-owner-input)"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "UTC (file rewritten 2026-04-13T16:00:53Z from 2025-11-19 source)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Working 120.7 MB GeoTIFF retained as candidate metadata with needs-owner-input flag pending Harbormaster GIS steward confirmation of 2026-04-13 rewrite provenance and active QGIS binding."
+  },
+  "update": {
+    "cadence": "on steward decision",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Keep terrain.bathymetry-survey as authoritative source and preserve working copy read-only until steward sign-off."
+  }
+}

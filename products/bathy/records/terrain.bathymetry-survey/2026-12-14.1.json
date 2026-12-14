@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "terrain.bathymetry-survey",
+  "edition": "2026-12-14.1",
+  "title": "CCS 2025 Provincetown Harbor 50 cm bathymetric surface (source GeoTIFF)",
+  "owner": "bathy",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Center for Coastal Studies (CCS)",
+  "source_key": "2025_PtownH_bathy_50cm_rev0",
+  "citation": "Center for Coastal Studies 2025 Provincetown Harbor 50 cm bathymetric GeoTIFF (2025_PtownH_bathy_50cm_rev0.tif, 2025-11-19 delivery).",
+  "vintage": "2025-10",
+  "retrieved_at": "2025-11-19T18:09:46Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["bathy", "terrain", "marine", "qgis", "surveys"],
+  "parents": [
+    {"id": "survey.harbor-delivery", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Immutable 50 cm Float32 GeoTIFF delivered by CCS (4608 x 4864 pixels, EPSG:6348, single TIFF IFD with external 30,938,677-byte .tif.ovr pyramid sidecar). Downstream MacMillan terrain/marine pipelines warp to EPSG:2249 or blend the pier crop fixture with explicit NAVD88/MLW offset warnings.",
+  "quality": "Verified 89,712,367 bytes (SHA-256 8cd939c52e82bfda7247d161701b70eb65bf7253b1ba4e9998aed4c7aea1daf4), 9,794,977 valid cells and 12,618,335 nodata (-99999.0) cells, GDAL Band 1 checksum 16770, min -19.0796 m, max -0.1886 m, mean -6.1760 m NAVD88. Cross-checked against MacMillan ccsBathy pier fixture confirming NAVD88 m (positive up).",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown Municipal Ownership (2025-10-01 Letter of Agreement with CCS)",
+    "evidence": "Town owns survey deliverables under 2025-10-01 Letter of Agreement; bulk GeoTIFF awaits steward sign-off on public raster download packaging.",
+    "attribution": "Town of Provincetown · Center for Coastal Studies (CCS)",
+    "redistribution": "unknown",
+    "cache": "Source 89.7 MB GeoTIFF and .ovr sidecar remain in controlled Town GIS storage; MacMillan bundles only a downsampled pier crop fixture.",
+    "fields": ["Band_1_elevation_m"],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:6348",
+    "working_crs": "EPSG:6348",
+    "axes": "easting, northing",
+    "horizontal_units": "metre",
+    "geometry": "Raster",
+    "bbox_wgs84": [-70.191860, 42.034848, -70.163621, 42.057033],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "NAVD88",
+      "units": "m",
+      "positive": "up"
+    },
+    "resolution": "0.5 m (4608 x 4864 Float32 GeoTIFF, 1 internal IFD + external .ovr)",
+    "nodata": "-99999.0",
+    "uncertainty": "EdgeTech 6205 MPES IHO S-44 Special Order compliant; vertical datum verified as NAVD88 m (positive up) against MacMillan ccsBathy fixture within 0.02 m"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (October 2025 bathymetric survey; delivered 2025-11-19)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "89.7 MB GeoTIFF raster held in controlled Town GIS storage pending steward confirmation of public distribution and reconciliation with terrain.bathymetry-edited."
+  },
+  "update": {
+    "cadence": "per contracted harbor survey",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain immutable source GeoTIFF and SHA-256 baseline."
+  }
+}

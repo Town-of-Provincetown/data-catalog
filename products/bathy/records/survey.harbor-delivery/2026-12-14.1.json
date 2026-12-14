@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "survey.harbor-delivery",
+  "edition": "2026-12-14.1",
+  "title": "CCS 2025 Provincetown Harbor seafloor and eelgrass survey delivery package",
+  "owner": "bathy",
+  "steward": "Harbormaster GIS Steward",
+  "provider": "Center for Coastal Studies (CCS) Shoreline and Seafloor Mapping Program",
+  "source_key": "CCS_2025_Harbor_Survey",
+  "citation": "Center for Coastal Studies 2025 Provincetown Harbor seafloor mapping delivery (2025-10-07 and 2025-10-10 EdgeTech 6205 survey; 6,877 files delivered 2025-11-19 plus 2026-06 target supplements) under 2025-10-01 Town-CCS Letter of Agreement.",
+  "vintage": "2025-10 / 2025-11 (plus 2026-06 supplements)",
+  "retrieved_at": "2025-11-19T18:10:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["bathy", "sonar", "qgis"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Immutable upstream survey delivery package containing 50 cm bathymetric grid, 550 kHz & 850 kHz sidescan sonar mosaics and 302 trackline rasters, eelgrass boundary lines, mooring-field target shapefiles and snippet catalog, historical NOAA 13249 KAP background chart, QGIS project, ArcGIS Pro map package, and survey summary numbers (232 lines, 78.9 linear km, 2.6 km2).",
+  "quality": "Verified 6,877 files (~5.60 GiB) in immutable Town GIS source holdings alongside 18 supplementary project/contract administration files. Individual component products are cataloged separately under terrain.bathymetry-survey, survey.sidescan, survey.targets, coast.eelgrass-survey, and chart.archive.",
+  "rights": {
+    "access": "restricted",
+    "license": "Town of Provincetown Municipal Ownership (2025-10-01 Letter of Agreement with CCS)",
+    "evidence": "2025-10-01 Harbormaster-CCS Letter of Agreement states all survey data, imagery, and mapping products are property of the Town of Provincetown while CCS retains research, publication, and educational rights with acknowledgment.",
+    "attribution": "Town of Provincetown · Center for Coastal Studies (CCS)",
+    "redistribution": "unknown",
+    "cache": "Full 5.60 GiB delivery package resides in controlled Town GIS storage; not committed to Git.",
+    "fields": ["Name", "Desc", "Desc_", "CSFFile", "SonarFile", "Latitude", "Longitude"],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:6348",
+    "working_crs": "EPSG:6348",
+    "axes": "easting, northing",
+    "horizontal_units": "metre",
+    "geometry": "Mixed",
+    "bbox_wgs84": [-70.191882, 42.034240, -70.163621, 42.058202],
+    "vertical": "none",
+    "resolution": "Mixed multi-layer package (0.5 m bathymetry, 0.1 m sidescan mosaics, vector lines/points)",
+    "nodata": "layer-specific (-99999.0 for bathymetry Float32; 0/alpha for sidescan)",
+    "uncertainty": "EdgeTech 6205 MPES 550/850 kHz survey collected 2025-10-07 and 2025-10-10; see component records for layer-specific vertical and positional uncertainty"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (surveyed 2025-10-07..2025-10-10; delivered 2025-11-19; target supplement 2026-06)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Multi-gigabyte mixed GIS delivery archive (6,877 files, ~5.60 GiB) held in controlled Town GIS storage pending per-layer public publication clearance."
+  },
+  "update": {
+    "cadence": "per contracted harbor survey",
+    "checked_at": "2026-12-14T18:45:00Z",
+    "on_failure": "Retain immutable 2025-11-19 source delivery and 2026-06 target supplements."
+  }
+}

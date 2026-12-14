@@ -1,0 +1,64 @@
+{
+  "comparison_date": "2026-12-14",
+  "method": "read_only_gdal_envi_full_band_and_tiff_ifd_inspection",
+  "crs_epsg": 6348,
+  "horizontal_units": "metre",
+  "pixel_size_m": [0.5, -0.5],
+  "dimensions_px": [4608, 4864],
+  "total_pixels": 22413312,
+  "valid_pixels": 9794977,
+  "nodata_pixels": 12618335,
+  "nodata_value": -99999.0,
+  "geotransform": [401380.0, 0.5, 0.0, 4656764.0, 0.0, -0.5],
+  "bbox_wgs84": [-70.191860, 42.034848, -70.163621, 42.057033],
+  "vertical_datum_verified": {
+    "datum": "NAVD88",
+    "epoch": "NAVD88",
+    "units": "m",
+    "positive": "up",
+    "evidence": "Cross-checked 5 valid points near MacMillan Pier against MacMillan ccsBathy fixture (MLW ft) using NAVD88_IN_MLW = 4.95 ft; residuals match within 0.02 m."
+  },
+  "source_geotiff": {
+    "register_row": "gis-reg-02",
+    "filename": "2025_PtownH_bathy_50cm_rev0.tif",
+    "bytes": 89712367,
+    "sha256": "8cd939c52e82bfda7247d161701b70eb65bf7253b1ba4e9998aed4c7aea1daf4",
+    "mtime_utc": "2025-11-19T18:09:46Z",
+    "gdal_band1_checksum": 16770,
+    "internal_ifd_count": 1,
+    "external_ovr_sidecar_bytes": 30938677
+  },
+  "working_geotiff": {
+    "register_row": "gis-reg-15",
+    "filename": "2025_PtownH_bathy_50cm_rev0.tif",
+    "bytes": 120650393,
+    "sha256": "e04963d74a41ad6348005c16a24b0c514b304a4aace6166f22c8000761a7c13e",
+    "mtime_utc": "2026-04-13T16:00:53Z",
+    "gdal_band1_checksum": 16770,
+    "internal_ifd_count": 8,
+    "internal_overview_dimensions": [
+      [2304, 2432],
+      [1152, 1216],
+      [576, 608],
+      [288, 304],
+      [144, 152],
+      [72, 76],
+      [36, 38]
+    ],
+    "external_ovr_sidecar_bytes": 30938677
+  },
+  "pixel_delta_summary": {
+    "bitwise_band1_equal": true,
+    "mask_diff_pixels": 0,
+    "nonzero_diff_pixels": 0,
+    "min_m": -19.079622268676758,
+    "max_m": -0.188619464635849,
+    "mean_m": -6.176039695739746,
+    "std_m": 3.582867383956909
+  },
+  "steward_decision": {
+    "needs_owner_input": true,
+    "status": "pending_steward_confirmation",
+    "summary": "Full-resolution Band 1 float32 values are bit-for-bit identical across all 22,413,312 cells; the 2026-04-13 working copy embeds 7 internal TIFF pyramid IFDs (matching the external .ovr byte size) without documented edit notes while active QGIS projects bind to the working copy."
+  }
+}

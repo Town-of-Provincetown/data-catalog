@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "consumer": "surveys",
+  "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+  "reads": [
+    {"id": "terrain.bathymetry-survey", "edition": "2026-12-14.1"},
+    {"id": "survey.sidescan", "edition": "2026-12-14.1"},
+    {"id": "basemap.street", "edition": "2026-12-14.1"},
+    {"id": "basemap.nautical", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "POST /api/v1/admin/depth-survey and GET /api/v1/map/depth-tiles/{z}/{x}/{y}.png (256x256 hillshaded PNG)",
+    "GET /api/v1/map/depth-at (depth below MLLW in meters)",
+    "POST /api/v1/admin/sonar-survey and GET /api/v1/map/sonar-tiles/{z}/{x}/{y}.png (async windowed GDAL ingest)",
+    "POST/GET/DELETE /api/v1/admin/survey-layers/{kind} (eelgrass, mooring_block display-only GeoJSON)"
+  ],
+  "exclusions": [
+    "No tenant-uploaded GeoTIFF bytes, staging object keys, or unredacted sonar/bathymetry files are published in data-catalog",
+    "All survey rasters, tiles, and vector layers are isolated per tenant via Postgres RLS (WithTenantTx) and admin-gated for mutation",
+    "Survey display layers (eelgrass, mooring_block) are strictly visual overlays and never act as mooring placement gates"
+  ]
+}

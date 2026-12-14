@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "coast.access-reference",
+  "edition": "2026-12-14.1",
+  "title": "Chapter 91 Working Group waterfront access reference and Town Landings",
+  "owner": "access",
+  "steward": "Town of Provincetown Chapter 91 / Harbor Access Steward",
+  "provider": "Town of Provincetown Chapter 91 Working Group",
+  "source_key": "chapter-91-waterfront-access",
+  "citation": "Reconciled staff GIS register row gis-reg-30 and supplementary Shared Shoreline / Harbor Line holdings (2026-12-14).",
+  "vintage": "1939 historical line to 2025-05 parcels; TownLandings updated 2019-10-01",
+  "retrieved_at": "2026-12-14T18:45:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["access"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Reprojects the 14 public TownLandings LineString features from NAD83(2011) / Massachusetts Mainland ftUS (EPSG:6492) to WGS84 EPSG:4326 GeoJSON with non-sensitive integer identifiers only. Inventories Chapter 91.qgz (5 layers), HHW Schofield (399 features, EPSG:26986), 1939 harbor line (51 features, EPSG:26986), and historical harbor line research; links duplicate parcels25/parcels20.shp (identical SHA-256 across all 8 sidecar files) to property.parcels; and strictly excludes Chapter_91.shp (missing .prj + licensee/note fields), three working-group spreadsheets (case notes/owner/mailing PII), and 1127_geocoded_final.gpkg (licensee fields pending redaction).",
+  "quality": "Reference geometry only. No geometric intersection, parcel overlay, or shoreline comparison constitutes a legal determination of Chapter 91 jurisdiction, tideland boundaries, or license compliance. Chapter_91.shp lacks a .prj file and spans (0,0) to (1023658.69, 2857804.73); unapproved case spreadsheets and licensee columns are excluded.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public waterfront access reference",
+    "evidence": "Public municipal TownLandings street-end centerlines (gis-reg-30) verified with integer landing IDs only; all licensee names, mailing addresses, and unapproved case notes omitted.",
+    "attribution": "Town of Provincetown Chapter 91 Working Group",
+    "redistribution": "permitted",
+    "cache": "Cleared 14-feature TownLandings WGS84 GeoJSON committed under products/access/data/town_landings_sample.geojson; spreadsheets, Chapter_91.shp, and 1127_geocoded_final.gpkg remain restricted.",
+    "fields": [
+      "feature_id",
+      "tl_number",
+      "source_id",
+      "source_layer",
+      "native_crs",
+      "legal_notice"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:6492",
+    "working_crs": "EPSG:4326",
+    "axes": "longitude, latitude (2D WGS84 GeoJSON transformed from NAD83(2011) MA Mainland ftUS)",
+    "horizontal_units": "US survey foot",
+    "geometry": "LineString",
+    "bbox_wgs84": [-70.194, 42.041, -70.157, 42.063],
+    "vertical": "none",
+    "resolution": "Town Landings street-end linework (2019-10-01 DBF update); historical 1939 and Schofield lines tracked in metadata",
+    "nodata": "null",
+    "uncertainty": "Reference cartographic lines only; no geometric intersection constitutes a legal determination of Chapter 91 jurisdiction or public access rights."
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC (TownLandings DBF 2019-10-01; supplementary holdings 1939 to 2025)"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/town_landings_sample.geojson",
+    "format": "geojson",
+    "sha256": "47215aaebcf7f3fd67e1f3239f8ec518ee57ed6dbdb88b4887cd79b17b049cad"
+  },
+  "update": {
+    "cadence": "on Chapter 91 Working Group formal publication clearance",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain cleared TownLandings reference and exclude unapproved case notes and missing-CRS exports."
+  }
+}

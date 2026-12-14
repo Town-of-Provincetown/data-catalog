@@ -29,8 +29,7 @@ All 22 active consumers are pinned to `v1.0.0` (`2026-12-14.1`):
 | `Town-of-Provincetown/macmillan` | [#54](https://github.com/Town-of-Provincetown/macmillan/pull/54) | `9497a1dd36e6b7a2ec1f591231b15d2ff383cb7a` | `#46`, `#48`, `#50`, `#52`, `#53`, `#55`, `#58`, `#62`, `#64`, `#66`, `#68` | `world`, `terrain`, `built`, `flood`, `marine`, `weather`, `replay`, `pier`, `relay`, `pack` |
 | `Town-of-Provincetown/data-catalog` | [#115](https://github.com/Town-of-Provincetown/data-catalog/pull/115) | `74b0475349ef1602fbb7f2b1b59bd44479efe619` | `#45`, `#47`, `#49`, `#51`, `#57`, `#60` | `parcels`, `bathy`, `sonar`, `habitat`, `marina`, `qgis` |
 | `Town-of-Provincetown/data-catalog` | [#114](https://github.com/Town-of-Provincetown/data-catalog/pull/114) | `91d9f1c5e43b5aa48a9560b28400b0f9de171f29` | `#38` | V2 baseline & verification harness |
-
-> **Pending PR:** `Town-of-Provincetown/data-catalog` [PR #116](https://github.com/Town-of-Provincetown/data-catalog/pull/116) (`#113`, searchable read-only Data Catalog Browser and scheduled source health checks) is green with auto-merge enabled, awaiting `@provincetown-harbormaster` approval.
+| `Town-of-Provincetown/data-catalog` | [#116](https://github.com/Town-of-Provincetown/data-catalog/pull/116) | `2544a3589df719cc1ba71ef6093fded4eab7d494` | `#113` | Searchable Data Catalog Browser & health checks |
 
 ## Owner-Approved Exceptions (8 Consumers + Shared Integration + 14 QGIS Layers)
 
@@ -63,7 +62,7 @@ All 22 active consumers are pinned to `v1.0.0` (`2026-12-14.1`):
 | Wind & Tide Simulation | https://town-of-provincetown.github.io/tools/wind-and-tide/ | `200 OK` |
 | Lex Lean Harbor Edition | https://town-of-provincetown.github.io/tools/lex-lean/ | `200 OK` |
 | MacMillan Digital Twin | https://town-of-provincetown.github.io/macmillan/ | `200 OK` |
-| Data Catalog Browser | https://town-of-provincetown.github.io/data-catalog/ | Pending PR [#116](https://github.com/Town-of-Provincetown/data-catalog/pull/116) merge |
+| Data Catalog Browser | https://town-of-provincetown.github.io/data-catalog/ | `200 OK` |
 
 ## Rollback Procedures
 

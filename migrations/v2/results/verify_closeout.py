@@ -46,6 +46,7 @@ LIVE_URLS = (
     "https://town-of-provincetown.github.io/tools/wind-and-tide/",
     "https://town-of-provincetown.github.io/tools/lex-lean/",
     "https://town-of-provincetown.github.io/macmillan/",
+    "https://town-of-provincetown.github.io/data-catalog/",
 )
 
 

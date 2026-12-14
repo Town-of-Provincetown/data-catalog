@@ -139,19 +139,20 @@
       ],
       "consumers": [],
       "merged_at": "2026-12-14T22:49:13Z"
-    }
-  ],
-  "pending_prs": [
+    },
     {
       "repo": "Town-of-Provincetown/data-catalog",
       "pr_number": 116,
       "pr_url": "https://github.com/Town-of-Provincetown/data-catalog/pull/116",
+      "commit_sha": "2544a3589df719cc1ba71ef6093fded4eab7d494",
       "issues": [
         "#113"
       ],
-      "status": "OPEN (auto-merge enabled awaiting @provincetown-harbormaster approval)"
+      "consumers": [],
+      "merged_at": "2026-12-14T22:58:24Z"
     }
   ],
+  "pending_prs": [],
   "owner_approved_exceptions": {
     "consumers": [
       {
@@ -342,11 +343,20 @@
       "expected_http": 200,
       "observed_http": 200,
       "tested_date": "2026-12-14"
+    },
+    {
+      "url": "https://town-of-provincetown.github.io/data-catalog/",
+      "expected_http": 200,
+      "observed_http": 200,
+      "tested_date": "2026-12-14"
     }
   ],
   "catalog_browser_url": {
     "url": "https://town-of-provincetown.github.io/data-catalog/",
-    "status_as_of_closeout_prep": "pending PR #116 merge (currently HTTP 404 until #116 merges)"
+    "expected_http": 200,
+    "observed_http": 200,
+    "tested_date": "2026-12-14",
+    "pages_run_id": "49414537745"
   },
   "consumers": [
     {

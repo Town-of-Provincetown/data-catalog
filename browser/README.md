@@ -1,0 +1,49 @@
+# Town of Provincetown Data Catalog Browser
+
+Live URL: https://town-of-provincetown.github.io/data-catalog/
+
+A standalone, read-only static browser for the Town of Provincetown data catalog (`v1.0.0`, edition `2026-12-14.1`), built from immutable release artifacts (`releases/v1/index.json`, `releases/v1/manifest.json`) and V2 baseline/migration evidence (`migrations/v2/baseline/matrix.json`, optional `migrations/v2/results/ledger.json`).
+
+## Features
+
+- **Release & Derived Counts**: Displays release version (`v1.0.0`), canonical edition (`2026-12-14.1`), and distinguishes **79 logical datasets** from **80 editions**, alongside **30 surveyed tools** (`28 active`, `2 deferred`).
+- **Search & Multi-Faceted Filtering**: Filter by data domain, provider, consumer tool, review status (`approved`, `candidate`, `excluded`), and source health (`fresh`, `stale`, `failed`, `overdue`, `unknown`, `reachable`, `unreachable`).
+- **Plain-Language Coverage & Quality**: Displays geographic bounds, CRS, resolution, time coverage, known gaps, quality limits, and update cadence, marking absent fields explicitly as `Unknown`.
+- **Bidirectional Navigation**: Navigate Dataset → Tools and Tool → Inputs, distinguishing `Surveyed` dependencies from `Verified adoption` (when `migrations/v2/results/ledger.json` is present) and preserving deferred/excluded work from `#38` (`mooring`, `access`, and 14 excluded QGIS rows).
+- **Independent Source Health**: Evaluates each approved public dataset separately (e.g., `water.observed` 20-minute limit vs `water.forecast` 6-hour limit on NOAA PVHM3) while excluding private/restricted/candidate-restricted endpoints and credentials.
+
+## Build & Refresh
+
+Rebuild the static `browser/data/` bundle locally without modifying `releases/v1/**`:
+
+```bash
+python -m browser.build
+```
+
+Run scheduled/on-demand source health checks for all approved public endpoints:
+
+```bash
+python -m scripts.health.check_sources
+```
+
+Run a single dataset check manually:
+
+```bash
+python -m scripts.health.check_sources --dataset water.observed
+```
+
+## Scheduled Checks & Manual Rerun
+
+- **GitHub Pages Deploy**: `.github/workflows/catalog-pages.yml` builds `browser/` and deploys to GitHub Pages on push to `production` or via `workflow_dispatch`.
+- **Health Checks**: `.github/workflows/catalog-health.yml` runs on a 6-hour cron (`17 */6 * * *`) and supports `workflow_dispatch` (with an optional `dataset` input) to refresh `browser/data/health.json` and redeploy Pages.
+
+## Who Investigates Failures
+
+- **Primary**: `@provincetown-harbormaster` (Harbor Tools & Data Catalog maintainer) and `@petergene`.
+- **Upstream Provider Outages**: Check the `failure_reason` and `affected_tools` in `browser/data/health.json` (or the Catalog Health Checks workflow artifact) and verify the upstream provider status (NOAA NWPS/CO-OPS, NWS KPVC, Open-Meteo, MassGIS, Town of Provincetown).
+
+## Rollback Procedure
+
+1. The browser and health outputs are strictly isolated from immutable `releases/v1/**` and `migrations/v2/baseline/**`.
+2. To roll back a browser UI or health-checker change, revert the PR commit on `production` (`git revert <sha>`) and let `.github/workflows/catalog-pages.yml` redeploy.
+3. If `browser/data/health.json` is corrupted or unavailable, the browser degrades gracefully and continues serving all catalog and dependency metadata.

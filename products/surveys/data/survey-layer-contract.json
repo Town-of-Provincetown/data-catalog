@@ -1,0 +1,58 @@
+[
+  {
+    "layer_kind": "depth_raster",
+    "endpoint": "/api/v1/admin/depth-survey",
+    "tile_endpoint": "/api/v1/map/depth-tiles/{z}/{x}/{y}.png",
+    "probe_endpoint": "/api/v1/map/depth-at",
+    "max_upload_bytes": 268435456,
+    "crs_rule": "Projected metric SRID required (PostGIS sridIsMetric); geographic SRID rejected with 400",
+    "normalization": "Resampled to EPSG:3857 264x264 buffered tile grid in DB; compositeDepthTile crops 256x256 PNG",
+    "vertical_formula": "depth_m = lowWaterOffsetM - elev_m (relative to MLLW; depth <= 0 renders as drying intertidal crosshatch)",
+    "nodata_rule": "elev_m <= -100000.0 (sentinel -999999.0) treated as nodata/transparent; empty tile returns 204 No Content",
+    "display_unit_rule": "Stored/probed in meters; display unit ft (x 3.28084) or m configured per municipality",
+    "cache_policy": "In-memory per-tenant LRU tile cache + Cache-Control: public, max-age=3600; cleared on upload/delete/restore",
+    "role_visibility": "Admin required for upload/delete/archive/restore; public read scoped by active tenant RLS"
+  },
+  {
+    "layer_kind": "sonar_raster",
+    "endpoint": "/api/v1/admin/sonar-survey",
+    "tile_endpoint": "/api/v1/map/sonar-tiles/{z}/{x}/{y}.png",
+    "probe_endpoint": "none",
+    "max_upload_bytes": 536870912,
+    "crs_rule": "Projected metric SRID required via GDAL gdalinfo; geographic or missing SRID fails ingest job",
+    "normalization": "Async windowed GDAL gdal_translate -srcwin ingest + overview pyramid Downsample; resampled to EPSG:3857 PNG",
+    "vertical_formula": "none (RGB backscatter mosaic, display-only)",
+    "nodata_rule": "Alpha/nodata cells transparent; off-coverage tile returns 204 No Content",
+    "display_unit_rule": "none (imagery overlay only)",
+    "cache_policy": "In-memory per-tenant tile cache cleared on survey replace/delete/restore",
+    "role_visibility": "Admin required for upload/delete/archive/restore; public map tile read scoped by active tenant RLS"
+  },
+  {
+    "layer_kind": "survey_eelgrass",
+    "endpoint": "/api/v1/admin/survey-layers/eelgrass",
+    "tile_endpoint": "none",
+    "probe_endpoint": "none",
+    "max_upload_bytes": 5242880,
+    "crs_rule": "CRS-safe GeoJSON FeatureCollection reprojected to EPSG:4326 on insert",
+    "normalization": "Normalized to EPSG:4326 Geometry in survey_features; display-only (not a mooring placement gate)",
+    "vertical_formula": "none (2D vector overlay)",
+    "nodata_rule": "Empty FeatureCollection clears active features for kind",
+    "display_unit_rule": "none",
+    "cache_policy": "Served inline via GET /api/v1/map under tenant RLS",
+    "role_visibility": "Admin required for import/read/delete/restore; public map overlay scoped by active tenant RLS"
+  },
+  {
+    "layer_kind": "survey_mooring_block",
+    "endpoint": "/api/v1/admin/survey-layers/mooring_block",
+    "tile_endpoint": "none",
+    "probe_endpoint": "none",
+    "max_upload_bytes": 5242880,
+    "crs_rule": "CRS-safe GeoJSON FeatureCollection reprojected to EPSG:4326 on insert",
+    "normalization": "Normalized to EPSG:4326 Geometry in survey_features; display-only (not an assigned mooring)",
+    "vertical_formula": "none (2D vector overlay)",
+    "nodata_rule": "Empty FeatureCollection clears active features for kind",
+    "display_unit_rule": "none",
+    "cache_policy": "Served inline via GET /api/v1/map under tenant RLS",
+    "role_visibility": "Admin required for import/read/delete/restore; public map overlay scoped by active tenant RLS"
+  }
+]

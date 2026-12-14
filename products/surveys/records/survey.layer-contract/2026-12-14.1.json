@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "survey.layer-contract",
+  "edition": "2026-12-14.1",
+  "title": "PierKeeper tenant survey ingest, CRS normalization, and tile visibility contract",
+  "owner": "surveys",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Platform",
+  "source_key": "pierkeeper-survey-ingest-contract",
+  "citation": "Contract specification derived from PierKeeper backend/internal/ingest, raster, spatial, and api handlers (prod 92738430878bd96e5052392cf13cedeaf1cc8cb3 and staging 2a7569be21b5dec5fd4504f2341f9935dd10979c).",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "source",
+  "synthetic": true,
+  "consumers": ["surveys", "inventory"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Documents tenant-scoped bathymetry GeoTIFF ingest, async windowed GDAL sonar ingest, and CRS-safe GeoJSON survey display layer normalization.",
+  "quality": "Contract table validated against PierKeeper Go source; contains zero uploaded tenant bytes or storage keys.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Interface contract extracted from PierKeeper Go source at 92738430878bd96e5052392cf13cedeaf1cc8cb3 and 2a7569be21b5dec5fd4504f2341f9935dd10979c; no tenant survey files included",
+    "attribution": "Town of Provincetown / PierKeeper",
+    "redistribution": "permitted",
+    "cache": "Contract metadata static; runtime tiles cached per tenant and cleared on upload/delete/restore",
+    "fields": [
+      "layer_kind",
+      "endpoint",
+      "tile_endpoint",
+      "probe_endpoint",
+      "max_upload_bytes",
+      "crs_rule",
+      "normalization",
+      "vertical_formula",
+      "nodata_rule",
+      "display_unit_rule",
+      "cache_policy",
+      "role_visibility"
+    ],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "example",
+    "basis": "UTC"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/survey-layer-contract.json",
+    "format": "json",
+    "sha256": "63cc219b5bb4a95dd3dcabbe2bced7a8ed700ddecfdea8bbe6b7fff412cb4ed8"
+  },
+  "update": {
+    "cadence": "on backend ingest schema change",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Reject invalid or non-metric uploads with 400 and isolate failures per tenant."
+  }
+}

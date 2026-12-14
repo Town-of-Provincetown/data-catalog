@@ -1,0 +1,62 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.184, 42.046]},
+      "properties": {
+        "cell_id": "syn-submerged-01",
+        "tenant_key": "tenant-alpha",
+        "source_srid": 26986,
+        "vertical_datum": "MLLW",
+        "elev_m": -4.2,
+        "low_water_offset_m": 0.0,
+        "depth_m": 4.2,
+        "depth_ft": 13.78,
+        "is_drying": false,
+        "is_nodata": false,
+        "tile_z": 16,
+        "tile_x": 19991,
+        "tile_y": 24316
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.181, 42.049]},
+      "properties": {
+        "cell_id": "syn-drying-02",
+        "tenant_key": "tenant-alpha",
+        "source_srid": 26986,
+        "vertical_datum": "MLLW",
+        "elev_m": 0.6,
+        "low_water_offset_m": 0.0,
+        "depth_m": -0.6,
+        "depth_ft": -1.97,
+        "is_drying": true,
+        "is_nodata": false,
+        "tile_z": 16,
+        "tile_x": 19991,
+        "tile_y": 24316
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-70.178, 42.052]},
+      "properties": {
+        "cell_id": "syn-nodata-03",
+        "tenant_key": "tenant-alpha",
+        "source_srid": 26986,
+        "vertical_datum": "MLLW",
+        "elev_m": -999999.0,
+        "low_water_offset_m": 0.0,
+        "depth_m": null,
+        "depth_ft": null,
+        "is_drying": false,
+        "is_nodata": true,
+        "tile_z": 16,
+        "tile_x": 19992,
+        "tile_y": 24315
+      }
+    }
+  ]
+}

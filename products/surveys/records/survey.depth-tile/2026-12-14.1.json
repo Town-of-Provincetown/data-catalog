@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "id": "survey.depth-tile",
+  "edition": "2026-12-14.1",
+  "title": "Synthetic PierKeeper bathymetry probe and depth tile sample (MLLW)",
+  "owner": "surveys",
+  "steward": "PierKeeper platform engineering",
+  "provider": "Town-of-Provincetown PierKeeper Platform (synthetic)",
+  "source_key": "pierkeeper-synthetic-depth-probe",
+  "citation": "Synthetic depth cell, drying intertidal, and nodata sentinel fixture matching PierKeeper RenderDepthTile and DepthAtPoint semantics.",
+  "vintage": "2026-12",
+  "retrieved_at": "2026-12-14T18:00:00Z",
+  "role": "derived",
+  "synthetic": true,
+  "consumers": ["surveys", "inventory"],
+  "parents": [
+    {"id": "survey.layer-contract", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Resamples metric projected raster (e.g. EPSG:26986) onto buffered 264x264 EPSG:3857 tile grid, computes depth_m = lowWaterOffsetM - elev_m, converts display ft via x3.28084, and treats <= -100000.0 as nodata.",
+  "quality": "Synthetic test fixture covering submerged, drying/intertidal, and nodata cells; no tenant survey bytes.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Synthetic fixture matching PierKeeper spatial/service.go and spatial/depthrender.go at 92738430878bd96e5052392cf13cedeaf1cc8cb3",
+    "attribution": "Town of Provincetown / PierKeeper (synthetic)",
+    "redistribution": "permitted",
+    "cache": "Runtime tiles cached per tenant with Cache-Control: public, max-age=3600; synthetic fixture is static",
+    "fields": [
+      "cell_id",
+      "tenant_key",
+      "source_srid",
+      "vertical_datum",
+      "elev_m",
+      "low_water_offset_m",
+      "depth_m",
+      "depth_ft",
+      "is_drying",
+      "is_nodata",
+      "tile_z",
+      "tile_x",
+      "tile_y"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:3857",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.20, 42.03, -70.16, 42.06],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "m",
+      "positive": "down"
+    },
+    "resolution": "256x256 Web Mercator PNG tiles (264x264 buffered hillshade grid)",
+    "nodata": "-999999.0 (threshold <= -100000.0 -> transparent / 204)",
+    "uncertainty": "Synthetic test sample; production uncertainty depends on uploaded tenant survey"
+  },
+  "time": {
+    "meaning": "simulation",
+    "basis": "UTC",
+    "valid_from": "2026-12-14T00:00:00Z",
+    "valid_to": "2026-12-14T23:59:59Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/synthetic-depth-probe.geojson",
+    "format": "geojson",
+    "sha256": "a2368861ed4c5344ca0b52824984809223e155b92030bfb87c3d009cea9feede"
+  },
+  "update": {
+    "cadence": "static synthetic contract fixture",
+    "checked_at": "2026-12-14T18:05:00Z",
+    "on_failure": "Return 204 No Content for empty/off-coverage tiles and null for off-coverage DepthAtPoint."
+  }
+}

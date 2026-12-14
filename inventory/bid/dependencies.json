@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "consumer": "bid",
+  "revision": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3",
+  "reads": [
+    {"id": "procurement.reference", "edition": "2026-12-14.1"},
+    {"id": "demo.bids", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "Bid Manager solicitation, requirement, Q&A, and addendum workspace (bid-manager/)",
+    "Reusable procurement status and category vocabulary (procurement.reference)",
+    "Sanitized synthetic solicitation sample fixture (demo.bids)"
+  ],
+  "exclusions": [
+    "Browser localStorage state (ptown_bid_manager_prod_v1) and active user session state stay client-local",
+    "User contact addresses, vendor team rosters, auth challenge codes, and simulated inbox logs from mockData.ts are excluded",
+    "Optional HttpBidManagerApi endpoint (VITE_API_BASE_URL) is unconfigured in static Pages builds; sealed pricing uploads are out of scope in Phase 1"
+  ]
+}

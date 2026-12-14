@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "procurement.reference",
+  "edition": "2026-12-14.1",
+  "title": "Bid Manager solicitation statuses, requirement categories, and domain vocabulary",
+  "owner": "bid",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town-of-Provincetown/tools (bid-manager domain model)",
+  "source_key": "bid-manager-domain-types",
+  "citation": "Town-of-Provincetown/tools@bc2b4399f5ee4a7139dc5f29bbe0094745b412d3, bid-manager/src/types/domain.ts, src/utils/format.ts, and ARCHITECTURE.md.",
+  "vintage": "2026-12-14",
+  "retrieved_at": "2026-12-14T18:50:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["bid"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracted controlled enumerations (BidStatus, ParticipationStatus, RequirementCategory, RecipientScope, PersonaRole, EmailKind) and status-label tone mappings from bid-manager TypeScript definitions, excluding user contact details, vendor notes, auth challenges, and browser localStorage session state.",
+  "quality": "Verified against bid-manager/src/types/domain.ts and src/utils/format.ts at bc2b4399f5ee4a7139dc5f29bbe0094745b412d3.",
+  "rights": {
+    "access": "public",
+    "license": "CC0-1.0",
+    "evidence": "Town-of-Provincetown/tools public repository domain schema vocabulary.",
+    "attribution": "Town of Provincetown Harbor Tools (Bid Manager)",
+    "redistribution": "permitted",
+    "cache": "Static reference vocabulary CSV; may be cached offline.",
+    "fields": ["vocabulary_group", "code", "label", "ui_tone", "scope_note"],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "Static schema vocabulary pinned to inspected tools revision bc2b4399f5ee4a7139dc5f29bbe0094745b412d3"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/procurement-reference.csv",
+    "format": "csv",
+    "sha256": "5439395dbd2ce3adb74a76ff846071e58bfd1dc11c76dca9461f36236f83e206"
+  },
+  "update": {
+    "cadence": "on domain schema revision",
+    "checked_at": "2026-12-14T18:50:00Z",
+    "on_failure": "Retain pinned vocabulary edition."
+  }
+}

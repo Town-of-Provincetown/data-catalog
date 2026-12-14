@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "consumer": "weather",
+  "revision": "macmillan@origin/prod:ce8cd11f2c808cd21b86dc03d2a6b828a6fbebf0 (compared origin/main:501ac42a85657de0b0e541d6511b099fa470f9f4)",
+  "reads": [
+    {"id": "water.observed", "edition": "2026-12-14.1"},
+    {"id": "water.forecast", "edition": "2026-12-14.1"},
+    {"id": "water.astronomical", "edition": "2026-12-14.1"},
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "MacMillan live harbor conditions HUD (tide stage, KPVC METAR, Open-Meteo atmospheric & marine)",
+    "Solar ephemeris position and daylight sky/water/wind rendering state"
+  ],
+  "exclusions": [
+    "DEFAULT_WIND_BY_WEATHER illustrative fallback presets (non-observational UI defaults)",
+    "Live provider fetch responses and client-side cached timestamps (runtime only)"
+  ]
+}

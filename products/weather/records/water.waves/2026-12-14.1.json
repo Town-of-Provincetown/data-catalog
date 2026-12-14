@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "water.waves",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Harbor Open-Meteo marine wave and swell model interface",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Open-Meteo Marine",
+  "source_key": "open-meteo-marine-pier",
+  "citation": "Open-Meteo Marine API (https://marine-api.open-meteo.com/v1/marine) queried at pier coordinates (42.0497, -70.1822) with timeformat=unixtime, verified 2026-12-14T18:55:00Z.",
+  "vintage": "rolling 15-minute marine wave model nowcast (checked 2026-12-14)",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "replay", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Requests wave_height, wave_direction, wave_period, swell_wave_height, swell_wave_direction, swell_wave_period with timeformat=unixtime (UTC); converts wave heights from metres to feet (* 3.28084) and enforces observationTime(current.time, 60) freshness.",
+  "quality": "Verified against live Open-Meteo Marine API response at 2026-12-14T18:55:00Z (interval=900s). Modeled offshore/grid estimate only; must be labeled 'modeled' and never treated as a pier wave buoy measurement.",
+  "rights": {
+    "access": "reference-only",
+    "license": "CC BY 4.0 (Open-Meteo free tier for non-commercial open applications)",
+    "evidence": "Open-Meteo terms of use (open-meteo.com/en/terms) and verified HTTPS GET response on 2026-12-14T18:55:00Z.",
+    "attribution": "Marine wave data by Open-Meteo.com (CC BY 4.0)",
+    "redistribution": "prohibited",
+    "cache": "Transient live display only; expire readout after 3600s from current.time.",
+    "fields": [
+      "time",
+      "wave_height",
+      "wave_direction",
+      "wave_period",
+      "swell_wave_height",
+      "swell_wave_direction",
+      "swell_wave_period"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.215, 42.035, -70.18, 42.055],
+    "vertical": "none",
+    "resolution": "regional marine wave model cell near (42.0497, -70.1822)",
+    "nodata": "null or non-finite numeric fields",
+    "uncertainty": "Coarse regional wave model; harbor sheltering and pier diffraction are not resolved"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC Unix seconds (timeformat=unixtime) converted to ISO-8601 UTC Z; displayed as modeled time in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://marine-api.open-meteo.com/v1/marine",
+    "request": "latitude=42.0497&longitude=-70.1822&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period&timeformat=unixtime",
+    "response_mapping": "current.time (unixtime) -> valid_at (UTC); current.wave_height (m * 3.28084) -> sea_wave_ft; current.wave_direction -> wave_from_deg; current.swell_wave_height (m * 3.28084) -> swell_ft",
+    "max_age_seconds": 3600
+  },
+  "update": {
+    "cadence": "15-minute current step, 5-minute client poll",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Display 'Offshore swell unavailable' or 'Expired · refresh observations'."
+  }
+}

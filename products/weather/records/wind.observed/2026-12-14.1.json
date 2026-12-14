@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "wind.observed",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Municipal Airport KPVC METAR weather and wind interface",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Weather Service (api.weather.gov)",
+  "source_key": "KPVC-METAR-latest",
+  "citation": "NWS API station KPVC latest observation endpoint (https://api.weather.gov/stations/KPVC/observations/latest), verified 2026-12-14T18:55:00Z.",
+  "vintage": "rolling hourly/special METAR observations (checked 2026-12-14)",
+  "retrieved_at": "2026-12-14T18:55:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "replay", "pack"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Converts NWS KPVC windSpeed (wmoUnit:km_h-1 * 0.539957 or wmoUnit:m_s-1 * 1.94384) to knots, preserves windDirection as meteorological wind-from degrees clockwise from true North, converts degC to degF and Pa to mb, and enforces observationTime(timestamp, 90) freshness.",
+  "quality": "Verified against live NWS KPVC response at 2026-12-14T18:55:00Z. Rejects missing, unparseable, >90 minute stale, or >5 minute future-dated timestamps. Airport observations may differ from conditions at MacMillan Pier.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA NWS public API terms and verified HTTPS GET response on 2026-12-14T18:55:00Z.",
+    "attribution": "NOAA National Weather Service",
+    "redistribution": "permitted",
+    "cache": "Client poll every 300s when live mode is pinned; expire display after 5400s from observation timestamp.",
+    "fields": [
+      "stationId",
+      "timestamp",
+      "textDescription",
+      "temperature",
+      "windDirection",
+      "windSpeed",
+      "windGust",
+      "barometricPressure",
+      "visibility"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude (GeoJSON Point)",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.225, 42.065, -70.215, 42.075],
+    "vertical": "none",
+    "resolution": "single ASOS/METAR station (KPVC)",
+    "nodata": "null property values (e.g., calm or variable windDirection, absent windGust)",
+    "uncertainty": "Standard NWS ASOS METAR tolerances; 2.6 miles NW of MacMillan Pier"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "ISO-8601 UTC timestamp with offset in properties.timestamp; normalized to UTC Z and displayed in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://api.weather.gov/stations/KPVC/observations/latest",
+    "request": "GET /stations/KPVC/observations/latest with descriptive User-Agent header",
+    "response_mapping": "properties.timestamp -> observed_at (UTC); properties.windSpeed -> wind_speed_kt; properties.windDirection -> wind_from_deg_true; properties.temperature -> temp_f; properties.barometricPressure -> pressure_mb",
+    "max_age_seconds": 5400
+  },
+  "update": {
+    "cadence": "hourly METAR plus specials, 5-minute client poll",
+    "checked_at": "2026-12-14T18:55:00Z",
+    "on_failure": "Display 'KPVC METAR unavailable' or 'Expired · refresh observations'; do not fabricate station readings."
+  }
+}

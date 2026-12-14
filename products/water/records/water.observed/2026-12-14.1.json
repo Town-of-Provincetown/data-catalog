@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "water.observed",
+  "edition": "2026-12-14.1",
+  "title": "Provincetown Harbor NWPS gauge PVHM3 observed water level service",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Water Prediction Service (NWPS)",
+  "source_key": "PVHM3-stageflow-observed",
+  "citation": "NOAA NWPS stageflow endpoint for gauge PVHM3 (https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow), observed series (pedts HMIRG), checked 2026-12-14T18:41:35Z.",
+  "vintage": "rolling 6-minute observations (checked 2026-12-14)",
+  "retrieved_at": "2026-12-14T18:41:35Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water", "weather", "marine"],
+  "parents": [
+    {"id": "water.station-pvhm3", "edition": "2026-12-14.1"}
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Filters observed.data entries where primary > -900 (excluding missing-value sentinels) and maps UTC validTime and primary stage (ft MLLW) for America/New_York display.",
+  "quality": "Verified against live NOAA NWPS stageflow response at 2026-12-14T18:41:35Z (7192 observed points; secondary = -999 sentinel excluded). Stale or missing readings must never be interpolated as measured values.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA NWPS public API documentation and verified HTTPS GET response on 2026-12-14T18:41:35Z.",
+    "attribution": "NOAA National Water Prediction Service (NWPS)",
+    "redistribution": "permitted",
+    "cache": "Client-side refresh every 600s; enforce max_age_seconds 1200 before marking stale.",
+    "fields": ["validTime", "generatedTime", "primary", "secondary"],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic latitude, geodetic longitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1822, 42.04959, -70.18216, 42.0497],
+    "vertical": {
+      "datum": "MLLW",
+      "epoch": "1983-2001",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "single gauge (PVHM3), 6-minute interval",
+    "nodata": "primary <= -900 and secondary == -999 sentinels",
+    "uncertainty": "Provider sensor and telemetry tolerances; check validTime age at display time"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 timestamps (Z) in observed.data[].validTime; displayed in America/New_York including EST/EDT DST transitions"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow",
+    "request": "GET /nwps/v1/gauges/pvhm3/stageflow (read observed.data[] where primary > -900)",
+    "response_mapping": "observed.data[].validTime -> observed_at (UTC Z); observed.data[].primary -> water_level_ft_mllw; observed.data[].generatedTime -> generated_at (UTC Z); observed.issuedTime -> issued_at (UTC Z)",
+    "max_age_seconds": 1200
+  },
+  "update": {
+    "cadence": "6 minutes upstream, 10 minutes client poll",
+    "checked_at": "2026-12-14T18:41:35Z",
+    "on_failure": "Display last error notice and retry in 10 minutes; never fabricate readings or coerce missing to 0."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "consumer": "towns",
+  "revision": "pierkeeper@prod:92738430878bd96e5052392cf13cedeaf1cc8cb3;staging:2a7569be21b5dec5fd4504f2341f9935dd10979c",
+  "reads": [
+    {"id": "boundaries.reference", "edition": "2026-12-14.1"},
+    {"id": "basemap.street", "edition": "2026-12-14.1"},
+    {"id": "basemap.nautical", "edition": "2026-12-14.1"}
+  ],
+  "outputs": [
+    "new-england.geojson.gz (10 m simplified Census TIGER/Line 2024 county subdivisions, 1,603 features)",
+    "new-england-display.geojson.gz (25 m display simplified GeoJSON served via GET /towns)",
+    "GET /towns/{geoid}/facts (staging TownSheet public approved authority facts)"
+  ],
+  "exclusions": [
+    "Draft, proposed, rejected, and superseded authority_facts rows are never exposed publicly",
+    "Internal review fields (quote, confidence, linked_from_url, reviewer notes, and authority_fields where is_public = false) stay private",
+    "Hidden unlinked towns return 404 from public TownSheet lookups; /admin/towns/geojson requires super-admin auth"
+  ]
+}

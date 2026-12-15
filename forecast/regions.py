@@ -96,10 +96,16 @@ CANONICAL_STATIONS: dict[str, dict[str, Any]] = {
         "notes": "Offshore deep-water verification point east of Cape Cod",
     },
     "inland_cape_cod": {
-        "name": "Inland Cape Cod (Land Mask Check)",
+        "name": "Inland Cape Cod (0.16 deg Land Check)",
         "lon": -70.3000,
         "lat": 41.7000,
-        "notes": "Land point used to confirm marine wave grids mask land as null",
+        "notes": "Mid-Cape point masked as land in 0.16 deg GFS-Wave; highlights 0.25 deg coastal resolution limit",
+    },
+    "inland_new_england": {
+        "name": "Inland New England (Land Mask Check)",
+        "lon": -71.5000,
+        "lat": 42.5000,
+        "notes": "Inland Massachusetts point used to verify all marine wave models mask land as null",
     },
     "east_north_atlantic": {
         "name": "Eastern North Atlantic",

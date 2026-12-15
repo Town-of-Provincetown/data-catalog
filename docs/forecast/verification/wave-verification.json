@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-15T01:25:26Z",
+  "models": {
+    "forecast.waves.gfswave": {
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T23:00:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "total_subset_bytes": 623413,
+      "checks": [
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "expected_status": "available",
+          "raw_wave_height_ft": 2.3,
+          "published_wave_height_ft": 2.3,
+          "published_period_s": 3.31,
+          "published_from_deg": 178.7,
+          "wind_waves": {
+            "height_ft": 2.3,
+            "period_s": 3.31,
+            "from_deg": 178.6,
+            "toward_deg": 358.6
+          },
+          "swell": null
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "expected_status": "available",
+          "raw_wave_height_ft": 3.35,
+          "published_wave_height_ft": 3.35,
+          "published_period_s": 4.46,
+          "published_from_deg": 175.2,
+          "wind_waves": {
+            "height_ft": 3.35,
+            "period_s": 4.46,
+            "from_deg": 166.2,
+            "toward_deg": 346.2
+          },
+          "swell": null
+        },
+        {
+          "region": "new-england",
+          "station": "inland_new_england",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": false,
+          "expected_status": "masked_land",
+          "raw_wave_height_ft": null,
+          "published_wave_height_ft": null,
+          "note": "Masked as land or unresolved coastal cell in regional wave grid"
+        }
+      ]
+    },
+    "forecast.waves.ecmwf-wam": {
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:30:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "total_subset_bytes": 584535,
+      "checks": [
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "expected_status": "available",
+          "raw_wave_height_ft": 2.78,
+          "published_wave_height_ft": 2.78,
+          "published_period_s": 3.23,
+          "published_from_deg": 154.5,
+          "wind_waves": null,
+          "swell": null
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "expected_status": "available",
+          "raw_wave_height_ft": 4.17,
+          "published_wave_height_ft": 4.17,
+          "published_period_s": 4.29,
+          "published_from_deg": 162.0,
+          "wind_waves": null,
+          "swell": null
+        },
+        {
+          "region": "new-england",
+          "station": "inland_new_england",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": false,
+          "expected_status": "masked_land",
+          "raw_wave_height_ft": null,
+          "published_wave_height_ft": null,
+          "note": "Masked as land or unresolved coastal cell in regional wave grid"
+        }
+      ]
+    },
+    "forecast.waves.dwd-gwam": {
+      "run_id": "20261214T1200Z",
+      "run_time": "2026-12-14T12:00:00Z",
+      "issued_at": "2026-12-14T17:00:00Z",
+      "expires_at": "2026-12-15T06:00:00Z",
+      "total_subset_bytes": 660100,
+      "checks": [
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": true,
+          "expected_status": "available",
+          "raw_wave_height_ft": 1.84,
+          "published_wave_height_ft": 1.84,
+          "published_period_s": 4.03,
+          "published_from_deg": 157.9,
+          "wind_waves": {
+            "height_ft": 1.28,
+            "period_s": 2.47,
+            "from_deg": 159.2,
+            "toward_deg": 339.2
+          },
+          "swell": {
+            "height_ft": 1.28,
+            "period_s": 4.74,
+            "from_deg": 156.8,
+            "toward_deg": 336.8
+          }
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": true,
+          "expected_status": "available",
+          "raw_wave_height_ft": 2.4,
+          "published_wave_height_ft": 2.4,
+          "published_period_s": 4.15,
+          "published_from_deg": 164.3,
+          "wind_waves": {
+            "height_ft": 2.26,
+            "period_s": 3.21,
+            "from_deg": 161.1,
+            "toward_deg": 341.1
+          },
+          "swell": {
+            "height_ft": 0.75,
+            "period_s": 5.45,
+            "from_deg": 169.8,
+            "toward_deg": 349.8
+          }
+        },
+        {
+          "region": "new-england",
+          "station": "inland_new_england",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": false,
+          "expected_status": "masked_land",
+          "raw_wave_height_ft": null,
+          "published_wave_height_ft": null,
+          "note": "Masked as land or unresolved coastal cell in regional wave grid"
+        }
+      ]
+    }
+  }
+}

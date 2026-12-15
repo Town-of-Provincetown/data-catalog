@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "forecast.waves.dwd-gwam",
+  "edition": "2026-12-15.1",
+  "title": "DWD GWAM 0.25-degree regional total-sea, wind-wave, and swell subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Deutscher Wetterdienst (DWD Open Data)",
+  "source_key": "dwd-gwam-0p25",
+  "citation": "DWD Open Data GWAM 0.25-degree maritime wave GRIB2 archive (https://opendata.dwd.de/weather/maritime/wave_models/gwam/grib/), verified 2026-12-15T01:02:00Z.",
+  "vintage": "rolling 12-hourly runs (00/12Z, 0..48h subset)",
+  "retrieved_at": "2026-12-15T01:02:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Decompresses bzip2 GRIB2 fields for total sea (swh, tm10, mwd), wind waves (shww, mpww, mdww), and swell (shts, mpts, mdts), converts m to ft, derives wave_toward_deg, and masks land cells strictly as null.",
+  "quality": "Verified against live DWD GWAM 2026-12-14T12:00:00Z GRIB2 messages via eccodes. 12-hourly cycle and 0.25-degree grid cannot resolve Provincetown breakwater shelter or individual property wave exposure.",
+  "rights": {
+    "access": "public",
+    "license": "CC BY 4.0 / GeoNutzV (DWD Open Data)",
+    "evidence": "DWD Open Data CC BY 4.0 / GeoNutzV terms and verified HTTPS GET responses on 2026-12-15T01:02:00Z.",
+    "attribution": "Deutscher Wetterdienst (DWD) GWAM Global Wave Model (CC BY 4.0)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.waves.dwd-gwam/; expire run after 18 hours from run_time.",
+    "fields": [
+      "wave_height_m",
+      "wave_height_ft",
+      "wave_period_s",
+      "wave_from_deg",
+      "wave_toward_deg",
+      "wind_wave_height_ft",
+      "wind_wave_period_s",
+      "wind_wave_from_deg",
+      "swell_height_ft",
+      "swell_period_s",
+      "swell_from_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -85.25, 180.0, 89.25],
+    "vertical": "none",
+    "resolution": "0.25 deg global ocean regular lat-lon (~28 km)",
+    "nodata": "null for land and sea-ice masked cells",
+    "uncertainty": "Coarse 0.25-degree global ocean wave grid; breakwater shelter and nearshore shoaling are unresolved"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://opendata.dwd.de/weather/maritime/wave_models/gwam/grib/",
+    "request": "GET <HH>/<var>/GWAM_<VAR>_<YYYYMMDDHH>_<SSS>.grib2.bz2",
+    "response_mapping": "swh/tm10/mwd -> total sea; shww/mpww/mdww -> wind waves; shts/mpts/mdts -> swell",
+    "max_age_seconds": 64800
+  },
+  "update": {
+    "cadence": "12-hourly upstream runs (00Z/12Z), ~5h publication delay",
+    "checked_at": "2026-12-15T01:02:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another wave model."
+  }
+}

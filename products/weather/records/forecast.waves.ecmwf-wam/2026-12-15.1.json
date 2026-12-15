@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "forecast.waves.ecmwf-wam",
+  "edition": "2026-12-15.1",
+  "title": "ECMWF WAM 0.25-degree Open Data regional wave forecast subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "European Centre for Medium-Range Weather Forecasts (ECMWF Open Data)",
+  "source_key": "ecmwf-wam-0p25",
+  "citation": "ECMWF Open Data WAM 0.25-degree wave stream (https://data.ecmwf.int/forecasts/), verified 2026-12-15T01:02:00Z.",
+  "vintage": "rolling 6-hourly runs (00/06/12/18Z, 0..48h subset)",
+  "retrieved_at": "2026-12-15T01:02:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts total-sea significant wave height (swh), mean wave period (mwp), and mean wave direction (mwd) via .index byte ranges, converts m to ft, masks land cells strictly as null, and marks wind-wave and swell partitions explicitly null where omitted from ECMWF Open Data.",
+  "quality": "Verified against live ECMWF WAM 2026-12-14T18:00:00Z GRIB2 messages via eccodes. Wind-wave and swell partitions are not published in this Open Data stream; 0.25-degree grid cannot resolve breakwater shelter.",
+  "rights": {
+    "access": "public",
+    "license": "CC BY 4.0 (ECMWF Open Data)",
+    "evidence": "ECMWF Open Data CC BY 4.0 license terms and verified HTTPS GET responses on 2026-12-15T01:02:00Z.",
+    "attribution": "Copyright ECMWF (CC BY 4.0 Open Data)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.waves.ecmwf-wam/; expire run after 14 hours from run_time.",
+    "fields": [
+      "wave_height_m",
+      "wave_height_ft",
+      "wave_period_s",
+      "wave_from_deg",
+      "wave_toward_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.25 deg global regular lat-lon (~28 km)",
+    "nodata": "null for land cells and unavailable wind-wave/swell partitions",
+    "uncertainty": "Coarse global wave model; breakwater shelter and nearshore shoaling inside Cape Cod Bay are unresolved"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://data.ecmwf.int/forecasts/",
+    "request": "GET <YYYYMMDD>/<HH>z/ifs/0p25/wave/<YYYYMMDDHH>0000-<step>h-wave-fc.grib2 (.index byte ranges for swh, mwp, mwd)",
+    "response_mapping": "swh -> wave_height_m/ft; mwp -> wave_period_s; mwd -> wave_from_deg/toward_deg; wind_waves/swell -> null",
+    "max_age_seconds": 50400
+  },
+  "update": {
+    "cadence": "6-hourly upstream runs (00/06/12/18Z), ~6h30m publication delay",
+    "checked_at": "2026-12-15T01:02:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute partitions from another model."
+  }
+}

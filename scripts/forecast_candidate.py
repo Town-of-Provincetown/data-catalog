@@ -53,6 +53,8 @@ def prepare(pin, browser):
         unpack(api(f"artifacts/{int(pin['id'])}/zip"),pin['digest'],incoming)
         health=json.loads((incoming/'operational-health.json').read_bytes())
         validate_health_report(health)
+        if health['summary']['fresh'] != health['summary']['total_feeds']:
+            raise ValueError('Stale or missing feeds in proposed snapshot')
         if health['simulated_outage']:
             raise ValueError('Cannot publish outage fixtures')
         verified=tmp/'validated'

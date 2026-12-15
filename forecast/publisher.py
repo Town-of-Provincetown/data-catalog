@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -163,9 +162,21 @@ def publish_run(
 
         verify_run_checksums(stage_dir)
 
+        if pointer_path.is_file():
+            current = json.loads(pointer_path.read_bytes())["current_run"]
+            if current > run_id:
+                raise ValueError("Older forecast refused. Use verified rollback for recovery.")
+            if current == run_id:
+                # Retrieval metadata may differ. Never rewrite a published cycle in place.
+                verify_run_checksums(target_run_dir)
+                kept = json.loads((target_run_dir / "manifest.json").read_bytes())
+                validate_manifest(kept)
+                if kept["run_id"] != current or kept["dataset"] != dataset:
+                    raise ValueError("Live forecast identity mismatch")
+                return kept
         if target_run_dir.exists():
-            shutil.rmtree(target_run_dir)
-        os.replace(stage_dir, target_run_dir)
+            raise ValueError("Prior cycle retained. Use verified rollback for recovery.")
+        os.rename(stage_dir, target_run_dir)
 
     previous_runs: list[dict[str, Any]] = []
     if pointer_path.is_file():

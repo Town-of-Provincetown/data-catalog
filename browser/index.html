@@ -70,15 +70,25 @@
       >
         Tools &amp; Consumers
       </button>
+      <button
+        type="button"
+        id="tab-stations"
+        class="tab-btn"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-catalog"
+      >
+        Observation Stations
+      </button>
     </nav>
 
     <section class="controls-bar" aria-label="Search and filters">
       <div class="search-wrap">
-        <label for="search-input" class="sr-only">Search datasets or tools</label>
+        <label for="search-input" class="sr-only">Search datasets, stations, or tools</label>
         <input
           id="search-input"
           type="search"
-          placeholder="Search by dataset ID, title, provider, coverage, or tool…"
+          placeholder="Search by dataset ID, title, provider, coverage, kind, station, or tool…"
           autocomplete="off"
         >
       </div>
@@ -100,6 +110,18 @@
           <span>Tool</span>
           <select id="filter-tool" aria-label="Filter by consumer tool">
             <option value="">All tools</option>
+          </select>
+        </label>
+        <label class="filter-field">
+          <span>Data Kind</span>
+          <select id="filter-kind" aria-label="Filter by data kind">
+            <option value="">All kinds</option>
+            <option value="observed">observed</option>
+            <option value="derived">derived</option>
+            <option value="predicted">predicted (astronomical)</option>
+            <option value="forecast">forecast</option>
+            <option value="simulated">simulated</option>
+            <option value="static">static/reference</option>
           </select>
         </label>
         <label class="filter-field">
@@ -148,8 +170,8 @@
         tabindex="-1"
       >
         <div class="detail-empty" id="detail-empty">
-          <h2>Select a dataset or tool</h2>
-          <p>Choose any entry from the list to inspect plain-language coverage, quality limits, update cadence, dependencies, and live source health.</p>
+          <h2>Select a dataset, station, or tool</h2>
+          <p>Choose any entry from the list to inspect plain-language coverage, datum separation, quality limits, update cadence, dependencies, and live source health.</p>
         </div>
         <div id="detail-content" hidden></div>
       </aside>
@@ -164,6 +186,7 @@
     </p>
   </footer>
 
+  <script src="observations.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

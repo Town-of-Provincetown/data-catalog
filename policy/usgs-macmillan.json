@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "policy_id": "usgs-macmillan-publication-and-reuse",
+  "revision": "2026-12-15.1",
+  "issue": 142,
+  "status": "approved",
+  "decided_at": "2026-12-15T05:33:27Z",
+  "reviewer_role": "Town of Provincetown Harbormaster",
+  "reviewer_account": "provincetown-harbormaster",
+  "source": {
+    "monitoring_location_id": "USGS-420259070105600",
+    "monitoring_location_name": "PROVINCETOWN TIDE GAGE, PROVINCETOWN, MA",
+    "time_series_id": "5a8911f1ef0b473dbbb3e5f0ea5618b5",
+    "parameter_code": "00065",
+    "statistic_id": "00011",
+    "unit": "ft",
+    "vertical_datum": "NAVD88",
+    "gage_zero_altitude_ft_navd88": 0.0,
+    "datum_citation": "https://pubs.usgs.gov/sir/2020/5048/sir20205048.pdf#page=27",
+    "rights_guidance": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+    "provisional_guidance": "https://waterdata.usgs.gov/provisional-data-statement/"
+  },
+  "attribution": "U.S. Geological Survey (USGS) National Water Information System, station USGS-420259070105600, via Town of Provincetown",
+  "license": "U.S. Government public domain (17 U.S.C. 105)",
+  "retention": {
+    "observations": "indefinite",
+    "provider_revisions": "indefinite",
+    "derived_summaries": "indefinite",
+    "backup_expectations": "Retain immutable original observations and revision history in Town-controlled PostgreSQL with daily automated backups and periodic restore verification."
+  },
+  "data_handling": {
+    "native_units": "ft",
+    "native_vertical_datum": "NAVD88",
+    "provisional_data": "Retain and publish with explicit approval_status ('Provisional' or 'Approved') and USGS provisional disclaimer; never present Provisional readings as final Approved values.",
+    "corrections": "Preserve full immutable revision lineage keyed by timestamp and provider revision time; promote the latest accepted provider revision for default reads and mark affected America/New_York summary days for rebuild.",
+    "withdrawals": "Mark withdrawn or suppressed upstream samples explicitly in the revision log as withdrawn so they are excluded from default accepted reads and summary extrema without fabricating replacements.",
+    "missing_intervals": "Preserve all telemetry and sensor gaps explicitly as missing intervals; never interpolate, coerce missing values to zero, or substitute NOAA PVHM3 or astronomical predictions."
+  },
+  "exclusions": [
+    "Conversion from native feet NAVD88 to NOAA MLLW (1983-2001 NTDE) is excluded from this decision and requires a separate datum-conversion review.",
+    "Application of NWS/NOAA flood thresholds (action 11.5 ft, minor 13.0 ft, moderate 14.0 ft, major 15.0 ft MLLW on PVHM3) to USGS NAVD88 readings is excluded.",
+    "Internal infrastructure identifiers, database credentials, and non-public collector operational logs."
+  ],
+  "products": {
+    "water.station-usgs-macmillan": {
+      "access": "public",
+      "redistribution": "permitted",
+      "permitted_distribution_kinds": ["service", "file"],
+      "approved_fields": [
+        "station",
+        "monitoring_location_id",
+        "monitoring_location_name",
+        "time_series_id",
+        "parameter_code",
+        "statistic_id",
+        "unit",
+        "vertical_datum",
+        "gage_zero_altitude_ft_navd88",
+        "latitude",
+        "longitude",
+        "begin_utc",
+        "links",
+        "attribution"
+      ]
+    },
+    "water.observed-usgs-macmillan": {
+      "access": "public",
+      "redistribution": "permitted",
+      "permitted_distribution_kinds": ["service"],
+      "max_age_seconds": 1200,
+      "approved_fields": [
+        "station",
+        "dataset",
+        "edition",
+        "source",
+        "kind",
+        "observed_at",
+        "retrieved_at",
+        "provider_revised_at",
+        "expires_at",
+        "interval_s",
+        "gage_height_ft_navd88",
+        "unit",
+        "vertical_datum",
+        "approval_status",
+        "qualifier",
+        "quality",
+        "stale",
+        "attribution"
+      ]
+    },
+    "water.history-usgs-macmillan": {
+      "access": "public",
+      "redistribution": "permitted",
+      "permitted_distribution_kinds": ["service", "file", "download"],
+      "approved_fields": [
+        "station",
+        "dataset",
+        "edition",
+        "source",
+        "kind",
+        "observed_at",
+        "retrieved_at",
+        "provider_revised_at",
+        "interval_s",
+        "gage_height_ft_navd88",
+        "unit",
+        "vertical_datum",
+        "approval_status",
+        "qualifier",
+        "quality",
+        "revision_id",
+        "withdrawn",
+        "attribution"
+      ]
+    },
+    "water.summary-usgs-macmillan": {
+      "access": "public",
+      "redistribution": "permitted",
+      "permitted_distribution_kinds": ["service", "file"],
+      "approved_fields": [
+        "station",
+        "dataset",
+        "edition",
+        "calculation_version",
+        "history_edition",
+        "date_eastern",
+        "window_start_utc",
+        "window_end_utc",
+        "max_ft_navd88",
+        "max_observed_at_utc",
+        "max_ties_utc",
+        "min_ft_navd88",
+        "min_observed_at_utc",
+        "min_ties_utc",
+        "observed_range_ft",
+        "unit",
+        "vertical_datum",
+        "observed_count",
+        "expected_count",
+        "cadence_seconds",
+        "coverage_ratio",
+        "has_gaps",
+        "includes_provisional",
+        "withheld",
+        "withheld_reason",
+        "attribution"
+      ]
+    }
+  },
+  "review_triggers": [
+    "Physical gauge relocation, datum adjustment, or change in USGS SIR 2020-5048 gage zero elevation.",
+    "Change in USGS copyright, credit, or provisional-data distribution terms.",
+    "Any proposal to convert USGS NAVD88 readings to NOAA MLLW or display NWS flood categories against USGS observations.",
+    "Addition of new parameters beyond primary gage height (00065 / 00011) or change in retention duration."
+  ]
+}

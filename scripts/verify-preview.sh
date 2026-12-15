@@ -6,11 +6,12 @@ mkdir -p "$PROJ_USER_WRITABLE_DIRECTORY"
 grid="$PROJ_USER_WRITABLE_DIRECTORY/us_noaa_nehpgn.tif"
 curl --retry 3 --max-time 30 -fsS https://cdn.proj.org/us_noaa_nehpgn.tif -o "$grid"
 echo "e243921d524576f4fd2826eb25da4cda278acb62702ff5e8115620661961af6d  $grid" | sha256sum -c -
-for suite in tests/consumer tests/reference tests/browser tests/forecast products/water; do
+for suite in tests/consumer tests/reference tests/browser tests/observations/policy tests/forecast products/water; do
   python -B -m unittest discover -s "$suite"
 done
 node --test tests/forecast/*.mjs
 python -B -m browser.build
+python -B -m scripts.forecast_candidate apply
 printf '%s\n' "$GITHUB_SHA" > browser/revision.txt
 python -B - <<'PY'
 from functools import partial

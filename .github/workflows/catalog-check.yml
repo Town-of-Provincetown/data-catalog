@@ -30,6 +30,9 @@ jobs:
       - run: python -m scripts.catalog ${{ matrix.check }}
 
   preview:
+    permissions:
+      actions: read
+      contents: read
     if: github.event_name == 'push' && (github.ref_name == 'development' || github.ref_name == 'staging')
     needs: catalog
     runs-on: ubuntu-24.04
@@ -45,6 +48,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
       - run: bash scripts/verify-preview.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: bundle
         uses: actions/upload-artifact@v4
         with:

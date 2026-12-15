@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "deploy/railway/observations/Dockerfile.usgs-worker"
+  },
+  "deploy": {
+    "cronSchedule": "*/10 * * * *",
+    "startCommand": "python -B deploy/railway/observations/job_runner.py --job usgs-current",
+    "restartPolicyType": "NEVER"
+  }
+}

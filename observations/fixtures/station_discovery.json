@@ -1,0 +1,126 @@
+{
+  "usgs_macmillan": {
+    "version": 1,
+    "station": "usgs-macmillan",
+    "title": "USGS MacMillan Pier Tide Gauge (Synthetic Contract Fixture)",
+    "provider": "U.S. Geological Survey (USGS)",
+    "steward": "Town of Provincetown Harbormaster",
+    "dataset": "water.station-usgs-macmillan",
+    "edition": "2026-12-15.1",
+    "access": "public",
+    "status": "candidate",
+    "synthetic": true,
+    "location": {
+      "crs": "EPSG:4326",
+      "latitude": 42.04972222222222,
+      "longitude": -70.18222222222222,
+      "place": "MacMillan Pier, Provincetown Harbor, MA"
+    },
+    "vertical_datum": {
+      "datum": "NAVD88",
+      "epoch": null,
+      "units": "ft",
+      "positive": "up",
+      "gage_zero_altitude": 0.0
+    },
+    "sensors": [
+      {
+        "sensor": "gage_height",
+        "measures": ["gage_height_ft_navd88"],
+        "units": { "gage_height_ft_navd88": "ft" },
+        "cadence_seconds": 360,
+        "max_age_seconds": 1200,
+        "permitted_fields": ["gage_height_ft_navd88", "approval_status", "qualifier"]
+      }
+    ],
+    "links": {
+      "self": "/v1/environment/stations/usgs-macmillan",
+      "latest": "/v1/environment/stations/usgs-macmillan/latest",
+      "history": "/v1/environment/stations/usgs-macmillan/history",
+      "summaries": "/v1/environment/stations/usgs-macmillan/summaries",
+      "exports": "/v1/environment/stations/usgs-macmillan/exports",
+      "catalog_record": "products/water/records/water.station-usgs-macmillan/2026-12-15.1.json"
+    },
+    "attribution": "U.S. Geological Survey (USGS) National Water Information System, via Town of Provincetown",
+    "limitations": [
+      "Synthetic contract fixture only; never present as live station data.",
+      "Native feet NAVD88 only; never convert silently to NOAA MLLW."
+    ]
+  },
+  "harbor_weather": {
+    "version": 1,
+    "station": "harbor-weather",
+    "title": "Provincetown Harbor Weather Station (Synthetic Contract Fixture)",
+    "provider": "Davis WeatherLink",
+    "steward": "Town of Provincetown Harbormaster",
+    "dataset": "weather.station-harbor",
+    "edition": "2026-12-15.1",
+    "access": "public",
+    "status": "candidate",
+    "synthetic": true,
+    "location": {
+      "crs": "EPSG:4326",
+      "latitude": 42.0497,
+      "longitude": -70.1822,
+      "place": "MacMillan Pier, Provincetown Harbor, MA"
+    },
+    "vertical_datum": null,
+    "sensors": [
+      {
+        "sensor": "outdoor",
+        "measures": [
+          "wind_speed_kt",
+          "wind_gust_kt",
+          "wind_from_deg_true",
+          "temp_f",
+          "rh_pct",
+          "dew_point_f",
+          "rain_rate_in_hr",
+          "rain_in"
+        ],
+        "units": {
+          "wind_speed_kt": "kn",
+          "wind_gust_kt": "kn",
+          "wind_from_deg_true": "deg_true",
+          "temp_f": "degF",
+          "rh_pct": "percent",
+          "dew_point_f": "degF",
+          "rain_rate_in_hr": "in/h",
+          "rain_in": "in"
+        },
+        "cadence_seconds": 300,
+        "max_age_seconds": 900,
+        "permitted_fields": [
+          "wind_speed_kt",
+          "wind_gust_kt",
+          "wind_from_deg_true",
+          "temp_f",
+          "rh_pct",
+          "dew_point_f",
+          "rain_rate_in_hr",
+          "rain_in"
+        ]
+      },
+      {
+        "sensor": "barometer",
+        "measures": ["bar_sea_level_inhg", "bar_sea_level_hpa"],
+        "units": { "bar_sea_level_inhg": "inHg", "bar_sea_level_hpa": "hPa" },
+        "cadence_seconds": 300,
+        "max_age_seconds": 900,
+        "permitted_fields": ["bar_sea_level_inhg", "bar_sea_level_hpa"]
+      }
+    ],
+    "links": {
+      "self": "/v1/environment/stations/harbor-weather",
+      "latest": "/v1/environment/stations/harbor-weather/latest",
+      "history": "/v1/environment/stations/harbor-weather/history",
+      "summaries": "/v1/environment/stations/harbor-weather/summaries",
+      "exports": "/v1/environment/stations/harbor-weather/exports",
+      "catalog_record": "products/weather/records/weather.station-harbor/2026-12-15.1.json"
+    },
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "limitations": [
+      "Synthetic contract fixture only; vendor device identifiers and account credentials omitted."
+    ]
+  }
+}

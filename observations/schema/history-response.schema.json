@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/observations/schema/history-response.schema.json",
+  "title": "V4 Environmental Observation History API Response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "station",
+    "dataset",
+    "edition",
+    "window",
+    "rows",
+    "next_cursor",
+    "coverage",
+    "freshness",
+    "access",
+    "attribution"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "station": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "dataset": { "type": "string", "minLength": 1 },
+    "edition": { "type": "string", "minLength": 1 },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "semantics", "timezone_display"],
+      "properties": {
+        "start": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "end": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "semantics": { "const": "(start, end]" },
+        "timezone_display": { "const": "America/New_York" }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": { "$ref": "observation.schema.json" }
+    },
+    "next_cursor": { "type": ["string", "null"] },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expected_count", "observed_count", "completeness_ratio", "gaps"],
+      "properties": {
+        "expected_count": { "type": ["integer", "null"], "minimum": 0 },
+        "observed_count": { "type": "integer", "minimum": 0 },
+        "completeness_ratio": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "earliest_at": { "type": ["string", "null"] },
+        "latest_at": { "type": ["string", "null"] },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end", "missing_intervals"],
+            "properties": {
+              "start": { "type": "string", "format": "date-time", "pattern": "Z$" },
+              "end": { "type": "string", "format": "date-time", "pattern": "Z$" },
+              "missing_intervals": { "type": ["integer", "null"], "minimum": 1 },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evaluated_at", "status"],
+      "properties": {
+        "evaluated_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "status": { "enum": ["fresh", "stale", "partial", "missing", "unavailable", "archived"] },
+        "age_seconds": { "type": ["integer", "null"] },
+        "expires_at": { "type": ["string", "null"] },
+        "upstream_offline": { "type": "boolean" }
+      }
+    },
+    "access": { "enum": ["public", "reference-only", "restricted"] },
+    "attribution": { "type": "string", "minLength": 1 }
+  }
+}

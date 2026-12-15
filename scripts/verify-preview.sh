@@ -11,6 +11,7 @@ for suite in tests/consumer tests/reference tests/browser tests/forecast product
 done
 node --test tests/forecast/*.mjs
 python -B -m browser.build
+python -B -m scripts.forecast_candidate apply
 printf '%s\n' "$GITHUB_SHA" > browser/revision.txt
 python -B - <<'PY'
 from functools import partial

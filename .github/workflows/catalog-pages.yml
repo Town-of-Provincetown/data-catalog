@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     outputs:
@@ -28,7 +29,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: |
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           pip install -r scripts/catalog/requirements.txt
           python -B -m scripts.catalog
           bash scripts/verify-preview.sh
@@ -37,6 +40,8 @@ jobs:
           export STAGING=$(git rev-parse origin/staging)
           export DEVELOPMENT=$(git rev-parse origin/development)
           bash scripts/catalog-pages.sh preview
+          echo "Package digest $(python -m scripts.pages_snapshot digest candidate)" >> "$GITHUB_STEP_SUMMARY"
+          if test -f forecast/release-candidate.json; then cat forecast/release-candidate.json >> "$GITHUB_STEP_SUMMARY"; fi
           echo staging=$STAGING >> "$GITHUB_OUTPUT"
           echo development=$DEVELOPMENT >> "$GITHUB_OUTPUT"
           echo "digest=$(python -m scripts.pages_snapshot digest candidate)" >> "$GITHUB_OUTPUT"

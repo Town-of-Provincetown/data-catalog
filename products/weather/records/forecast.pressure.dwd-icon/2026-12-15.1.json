@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "forecast.pressure.dwd-icon",
+  "edition": "2026-12-15.1",
+  "title": "DWD ICON Global regional mean sea level pressure and 3-hour change subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Deutscher Wetterdienst (DWD Open Data)",
+  "source_key": "dwd-icon-global-mslp",
+  "citation": "DWD Open Data ICON Global GRIB2 (https://opendata.dwd.de/weather/nwp/v1/m/icon/p/PMSL/), verified 2026-12-15T01:30:00Z.",
+  "vintage": "rolling 6-hourly synoptic runs aligned with forecast.wind.dwd-icon (0..48h horizon)",
+  "retrieved_at": "2026-12-15T01:30:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "water"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Decodes PMSL on DWD ICON Global R3B7 icosahedral cells from the same approved cycle as forecast.wind.dwd-icon, converts Pascals to hPa and inHg, and computes same-run 3-hour changes.",
+  "quality": "Verified against live DWD ICON 2026-12-14T18:00:00Z GRIB2 PMSL messages via eccodes. Distinct from surface pressure (PS).",
+  "rights": {
+    "access": "public",
+    "license": "CC BY 4.0 / GeoNutzV (DWD Open Data)",
+    "evidence": "DWD Open Data GeoNutzV terms and verified HTTPS GET responses on 2026-12-15T01:30:00Z.",
+    "attribution": "Deutscher Wetterdienst (DWD) ICON Global Model (CC BY 4.0)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.pressure.dwd-icon/; expire run after 13 hours from run_time.",
+    "fields": [
+      "mslp_hpa",
+      "mslp_inhg",
+      "delta_3h_hpa",
+      "delta_3h_inhg",
+      "trend"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.125 deg equivalent global unstructured icosahedral (~13 km)",
+    "nodata": "null for missing or unresolvable values",
+    "uncertainty": "Global NWP MSLP; never add inverse barometer adjustments onto NOAA PVHM3 storm surge."
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time matching forecast.wind.dwd-icon with 3-hourly valid_times in ISO-8601 UTC Z"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/",
+    "request": "GET PMSL/r/<YYYY-MM-DDTHH:00>/s/PT<HHH>H00M.grib2 (plus CLAT/CLON)",
+    "response_mapping": "PMSL -> mslp_hpa, mslp_inhg, delta_3h_hpa, delta_3h_inhg, trend",
+    "max_age_seconds": 46800
+  },
+  "update": {
+    "cadence": "6-hourly cycles (00/06/12/18Z), ~4h30m publication delay",
+    "checked_at": "2026-12-15T01:30:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another model."
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "forecast.pressure.gfs",
+  "edition": "2026-12-15.1",
+  "title": "NOAA GFS 0.25-degree regional mean sea level pressure and 3-hour change subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "source_key": "noaa-gfs-0p25-mslp",
+  "citation": "NOAA GFS 0.25-degree GRIB2 Open Data on AWS S3 (https://noaa-gfs-bdp-pds.s3.amazonaws.com/), verified 2026-12-15T01:30:00Z.",
+  "vintage": "rolling 6-hourly synoptic runs aligned with forecast.wind.gfs (0..48h horizon)",
+  "retrieved_at": "2026-12-15T01:30:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "water"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts PRMSL:mean sea level via .idx byte ranges from the same approved GFS cycle as forecast.wind.gfs, converts Pascals to hPa (0.01) and inHg (1 inHg = 33.86388640341 hPa), computes same-run 3-hour changes (missing_history at +0h; incompatible_run on mismatch), and leaves NOAA PVHM3 tide and surge untouched.",
+  "quality": "Verified against live GFS 2026-12-14T18:00:00Z GRIB2 PRMSL messages via eccodes across multiple forecast hours. Distinct from PRES:surface.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA Open Data Dissemination program and verified HTTPS GET responses on 2026-12-15T01:30:00Z.",
+    "attribution": "NOAA NCEP Global Forecast System (GFS 0.25 deg)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.pressure.gfs/; expire run after 13 hours from run_time.",
+    "fields": [
+      "mslp_hpa",
+      "mslp_inhg",
+      "delta_3h_hpa",
+      "delta_3h_inhg",
+      "trend"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.25 deg global regular lat-lon (~25 km)",
+    "nodata": "null for missing or unresolvable values",
+    "uncertainty": "Synoptic-scale MSLP; never add inverse barometer adjustments onto NOAA PVHM3 storm surge."
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time matching forecast.wind.gfs with 3-hourly valid_times in ISO-8601 UTC Z"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/",
+    "request": "GET gfs.<YYYYMMDD>/<CC>/atmos/gfs.t<CC>z.pgrb2.0p25.f<HHH> (.idx byte range for PRMSL:mean sea level)",
+    "response_mapping": "PRMSL:mean sea level -> mslp_hpa, mslp_inhg, delta_3h_hpa, delta_3h_inhg, trend",
+    "max_age_seconds": 46800
+  },
+  "update": {
+    "cadence": "6-hourly upstream synoptic cycles (00/06/12/18Z), ~4h15m publication delay",
+    "checked_at": "2026-12-15T01:30:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another model."
+  }
+}

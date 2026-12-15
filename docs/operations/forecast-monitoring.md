@@ -83,3 +83,9 @@ python -B -m forecast.cli rollback --dataset forecast.wind.gfs
 # Then re-run operational health check:
 python -B -m forecast.cli monitor --output browser/data/operational-health.json
 ```
+
+## Keeping forecasts across Pages builds
+
+Every Pages publisher restores the last successful production refresh before it builds or checks feeds. The refresh job validates the pinned reference samples first, then validates the new model files against their manifests and checksums. The `forecast-snapshot` artifact contains the current runs, the rollback runs listed in each pointer, and operational health. The monitor publishes a separate `published-forecast-health` artifact. Simulated outages never replace it.
+
+The first deployment without a snapshot uses the checked-in bundles. Check the run log for the restored run ID. If a snapshot expires after three days, run a full refresh and verify its new timestamps before resuming publication. A corrupt snapshot stops publication. Inspect the failing checksum and recover from a verified artifact before retrying. The monitor checks every 15 minutes and the refresh job is scheduled at 35 minutes past the hour. Confirm actual executions under Actions by filtering for the schedule event.

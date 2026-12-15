@@ -44,6 +44,7 @@ def _healthy_api_fixtures(now_dt: datetime) -> dict[str, dict]:
     kpvc_iso = (now_dt - timedelta(minutes=25)).strftime("%Y-%m-%dT%H:%M:%SZ")
     day_hm = now_dt.strftime("%Y-%m-%d %H:%M")
     return {
+        **{key: {"status_code": 200} for key in EXPECTED_FEEDS if key.startswith("forecast.")},
         "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow": {
             "status_code": 200,
             "body": {

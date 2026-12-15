@@ -15,6 +15,7 @@ on:
         default: ''
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -41,6 +42,10 @@ jobs:
         run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
       - name: Build catalog browser bundle
         run: python -m browser.build
+      - name: Restore verified forecast data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m forecast.snapshot
       - name: Run 15-minute operational monitor
         env:
           FEED_FILTER: ${{ inputs.feed }}
@@ -57,7 +62,7 @@ jobs:
       - name: Upload operational health artifact
         uses: actions/upload-artifact@v4
         with:
-          name: operational-health-json
+          name: ${{ inputs.simulate_outage == '' && 'published-forecast-health' || 'operational-health-json' }}
           path: browser/data/operational-health.json
           retention-days: 30
       - name: Setup Pages

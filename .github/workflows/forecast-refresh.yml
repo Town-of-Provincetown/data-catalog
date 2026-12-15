@@ -29,6 +29,7 @@ on:
         default: ''
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -56,6 +57,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libeccodes-dev libeccodes-tools
           python -m pip install -r scripts/catalog/requirements.txt eccodes scipy
+      - name: Check pinned reference runs before loading newer cycles
+        run: python -B -m unittest discover -s tests/forecast -v
+      - name: Restore verified forecast data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m forecast.snapshot
       - name: Refresh forecast subsets or perform rollback
         env:
           MODEL_ARG: ${{ inputs.model }}
@@ -75,9 +82,17 @@ jobs:
         run: |
           python -B -m forecast.cli monitor --output browser/data/operational-health.json
           python -B -m scripts.catalog
-          python -B -m unittest discover -s tests/forecast -v
       - name: Build catalog browser bundle
         run: python -m browser.build
+      - name: Validate updated cycles
+        run: python -B -m forecast.snapshot "$RUNNER_TEMP/forecast-snapshot"
+      - name: Save cycles and rollback history for subsequent Pages builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: forecast-snapshot
+          path: ${{ runner.temp }}/forecast-snapshot/
+          retention-days: 3
+          if-no-files-found: error
       - name: Upload refresh artifacts
         uses: actions/upload-artifact@v4
         with:

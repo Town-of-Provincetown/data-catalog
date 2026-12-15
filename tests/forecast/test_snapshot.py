@@ -1,0 +1,35 @@
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+from forecast.snapshot import restore, stage, verify
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class ForecastSnapshotTests(unittest.TestCase):
+    def test_restore_and_reject_corruption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = ROOT / "browser/data"
+            bundle = Path(tmp) / "bundle"
+            target = Path(tmp) / "data"
+            stage(data, bundle)
+            shutil.copytree(data / "forecasts", target / "forecasts")
+            (target / "forecasts/index.json").write_text(json.dumps({
+                "datasets": dict.fromkeys(verify(data / "forecasts"))
+            }))
+            restore(bundle, target)
+            self.assertEqual((target / "forecasts/index.json").read_bytes(),
+                             (data / "forecasts/index.json").read_bytes())
+            next((bundle / "forecasts/runs").glob("*/*/manifest.json")).write_text("{}")
+            with self.assertRaises(ValueError):
+                restore(bundle, target)
+            self.assertEqual(len(verify(target / "forecasts")), 11)
+
+    def test_every_publisher_restores_before_upload(self):
+        for name in ("catalog-pages", "catalog-health", "forecast-refresh", "forecast-monitor"):
+            workflow = (ROOT / ".github/workflows" / (name + ".yml")).read_text()
+            self.assertLess(workflow.index("python -B -m forecast.snapshot"),
+                            workflow.index("actions/upload-pages-artifact"))

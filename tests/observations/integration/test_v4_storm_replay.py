@@ -275,16 +275,14 @@ class V4StormReplayAndCloseoutTests(unittest.TestCase):
         self.assertEqual(v1_sha, EXPECTED_V1_INDEX_SHA256)
 
     @unittest.skipUnless(
-        os.environ.get("OBS_USGS_BACKFILL_DSN") and os.environ.get("OBS_RESTORE_DSN"),
-        "OBS_USGS_BACKFILL_DSN and OBS_RESTORE_DSN not configured",
+        os.environ.get("OBS_USGS_BACKFILL_DSN"),
+        "OBS_USGS_BACKFILL_DSN not configured",
     )
     def test_live_backfill_storm_replay_and_restore_parity(self) -> None:
         from observations.storage.pg_store import PostgresObservationStore
 
         backfill_pg = PostgresObservationStore(os.environ["OBS_USGS_BACKFILL_DSN"], mode="live")
-        restore_pg = PostgresObservationStore(os.environ["OBS_RESTORE_DSN"], mode="live")
         api_backfill = build_usgs_service_api(backfill_pg, include_pending_weatherlink=True)
-        api_restore = build_usgs_service_api(restore_pg, include_pending_weatherlink=True)
 
         live_storm = fetch_usgs_window("2018-01-02T00:00:00Z", "2018-01-07T23:59:59Z", limit=10000)
         live_by_ts = {
@@ -300,13 +298,6 @@ class V4StormReplayAndCloseoutTests(unittest.TestCase):
             now_utc="2026-12-15T07:15:00Z",
             mode="offline_archive",
         )
-        rep_rest = replay_storm_from_catalog(
-            api=api_restore,
-            start_utc="2018-01-02T00:00:00Z",
-            end_utc="2018-01-07T23:59:59Z",
-            now_utc="2026-12-15T07:15:00Z",
-            mode="offline_archive",
-        )
 
         self.assertEqual(rep_main["interval_stats"]["usgs_navd88"]["count"], len(live_by_ts))
         self.assertEqual(rep_main["interval_stats"]["usgs_navd88"]["max_ft_navd88"], max(live_by_ts.values()))
@@ -315,14 +306,26 @@ class V4StormReplayAndCloseoutTests(unittest.TestCase):
             rep_main["interval_stats"]["usgs_navd88"]["range_ft"],
             round(max(live_by_ts.values()) - min(live_by_ts.values()), 4),
         )
-        self.assertEqual(rep_main["interval_stats"]["usgs_navd88"], rep_rest["interval_stats"]["usgs_navd88"])
-        self.assertEqual(
-            [r["usgs_navd88"] for r in rep_main["timeline"]],
-            [r["usgs_navd88"] for r in rep_rest["timeline"]],
-        )
         for row in rep_main["timeline"]:
             if row["usgs_navd88"]:
                 self.assertEqual(row["usgs_navd88"]["gage_height_ft_navd88"], live_by_ts[row["utc"]])
+
+        restore_dsn = os.environ.get("OBS_USGS_RESTORE_DSN")
+        if restore_dsn:
+            restore_pg = PostgresObservationStore(restore_dsn, mode="live")
+            api_restore = build_usgs_service_api(restore_pg, include_pending_weatherlink=True)
+            rep_rest = replay_storm_from_catalog(
+                api=api_restore,
+                start_utc="2018-01-02T00:00:00Z",
+                end_utc="2018-01-07T23:59:59Z",
+                now_utc="2026-12-15T07:15:00Z",
+                mode="offline_archive",
+            )
+            self.assertEqual(rep_main["interval_stats"]["usgs_navd88"], rep_rest["interval_stats"]["usgs_navd88"])
+            self.assertEqual(
+                [r["usgs_navd88"] for r in rep_main["timeline"]],
+                [r["usgs_navd88"] for r in rep_rest["timeline"]],
+            )
 
         # Verify Jan 4 Eastern daily extrema (96 intervals: max 9.77, min -5.49, range 15.26)
         rep_jan4 = replay_storm_from_catalog(

@@ -6,18 +6,17 @@ Use a pull request against `production`. The [agent instructions](../AGENTS.md) 
 
 | Change | Required review under the production policy |
 | --- | --- |
-| A survey or edition that follows approved policy | Pass all five checks on an up-to-date branch and resolve discussions. No routine approval count. Squash auto-merge is available once enabled. |
-| Agent rules, CI, scripts, schemas, reference cases, shared policy, canonical registry, release files or V2 baseline | Obtain approval from an eligible [code owner](../.github/CODEOWNERS) other than the author. New commits dismiss stale approvals. |
+| Every pull request | Update from `production`, pass all five catalog checks, resolve discussions and satisfy any reviews GitHub requires. A reviewer request alone does not block a merge. |
 | A change of source authority, rights, access, distribution terms or vertical reference policy | Get the responsible steward's decision. Record the safe outcome in `policy/` or `registry/` in a reviewed PR before depending on it in a survey. |
-| Publication | The release owner verifies coverage, permissions, sample reads, exceptions and rollback before tagging. The review rule covers release files. It does not authorize creating a tag or releasing a dataset. |
+| Publication | The release owner verifies coverage, permissions, sample reads, exceptions and rollback before tagging. Merging a PR does not authorize creating a tag or releasing a dataset. |
 
-GitHub enforces file patterns. A change in meaning inside a routine record still requires judgment. Agents must escalate such changes even when CI passes. Avoid a second copy of a private decision in the public repository.
+Escalate changes in meaning even when CI passes. Keep private decisions out of the public repository.
 
-## Install or verify
+## Verify repository settings
 
-The [ruleset definition](../.github/rulesets/protect-production.json) is the desired configuration. GitHub applies it only after an administrator installs it. Check the live [repository rules](https://github.com/Town-of-Provincetown/data-catalog/rules) or run the verifier. A checked-in JSON file alone has no enforcement effect.
+Check the live [repository rules](https://github.com/Town-of-Provincetown/data-catalog/rules) for enforced protections. The [previous ruleset](../.github/rulesets/protect-production.json) includes additional review requirements. The verifier compares GitHub with that configuration, so a mismatch alone does not block a PR.
 
-Use a trusted checkout of `production` with Python 3 and GitHub CLI authenticated for this repository. The default command is read-only. The second command requires repository administration write access.
+Use a trusted checkout of `production` with Python 3 and GitHub CLI authenticated for this repository. The default command is read-only. The second command reinstates the previous ruleset and requires explicit administrator authorization.
 
 ```sh
 python3 scripts/github/configure.py

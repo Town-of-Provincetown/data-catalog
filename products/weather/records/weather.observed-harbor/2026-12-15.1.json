@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "weather.observed-harbor",
+  "edition": "2026-12-15.1",
+  "title": "Provincetown Harbor WeatherLink snapshot observation interface",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown via Davis WeatherLink",
+  "source_key": "weatherlink-harbor-observed",
+  "citation": "Town steward decision in issue #131 (policy/weatherlink-harbor.json, 2026-12-15.1) and Davis WeatherLink v2 current endpoint specification.",
+  "vintage": "2026-12-15 (candidate service interface pending credentials and live verification)",
+  "retrieved_at": "2026-12-15T05:36:16Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather"],
+  "parents": [
+    {"id": "weather.station-harbor", "edition": "2026-12-15.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Polls Davis WeatherLink v2 current conditions once per 5 minutes server-side, converts mph to knots and inHg to hPa, strips staff-only diagnostics and restricted device identifiers, persists batches before updating latest state, and enforces 900-second age expiry at read time.",
+  "quality": "Verified offline against synthetic fixtures for duplicate polls, out-of-order arrivals, failed writes, clock skew, stale HTTP 200, 429 retries, and upstream outage recovery. Live Davis parity remains pending credentials and provider-terms verification.",
+  "rights": {
+    "access": "public",
+    "license": "Town steward authorization pending Davis provider terms verification",
+    "evidence": "Steward approval in issue #131; public read-only API access approved subject to rate limits and pending live verification.",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "redistribution": "unknown",
+    "cache": "Server-side collection every 300s; mark stale 900s after observed_at without renewing expiry on repeated reads.",
+    "fields": [
+      "wind_speed_kt",
+      "wind_speed_avg_2m_kt",
+      "wind_speed_avg_10m_kt",
+      "wind_gust_kt",
+      "wind_gust_2m_kt",
+      "wind_from_deg_true",
+      "wind_gust_from_deg_true",
+      "temp_f",
+      "rh_pct",
+      "dew_point_f",
+      "bar_sea_level_inhg",
+      "bar_sea_level_hpa",
+      "bar_absolute_inhg",
+      "bar_trend_inhg_3h",
+      "rain_rate_in_hr",
+      "rain_day_cumulative_in",
+      "solar_wm2",
+      "uv_index"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.184, 42.048, -70.180, 42.051],
+    "vertical": "none",
+    "resolution": "single harbor station, 5-minute snapshot target",
+    "nodata": "null for missing sensors or stale/unavailable windows",
+    "uncertainty": "Subject to live installation verification; never substitute KPVC METAR or modeled forecasts"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 timestamps (Z) derived from Davis ts epoch seconds; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Metadata-only candidate service record pending Davis credentials, live station verification, and #135 promotion."
+  },
+  "update": {
+    "cadence": "5 minutes server-side poll; 900s max age",
+    "checked_at": "2026-12-15T05:36:16Z",
+    "on_failure": "Retain last good timestamp and mark stale/unavailable after 900s."
+  }
+}

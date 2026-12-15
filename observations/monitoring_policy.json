@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-15T06:00:00Z",
+  "scheduler_interval_seconds": 300,
+  "escalation": {
+    "primary_owner": "Town of Provincetown Harbormaster Office (@provincetown-harbormaster)",
+    "secondary_owner": "Town Infrastructure & Catalog Maintainer (@petergene)",
+    "escalation_consecutive_failures": 2,
+    "runbook_path": "docs/operations/observations-monitoring.md"
+  },
+  "restricted_telemetry_fields": [
+    "station_id",
+    "did",
+    "lsid",
+    "tx_id",
+    "device_id",
+    "battery_status",
+    "rx_state",
+    "api_key",
+    "api_secret",
+    "password",
+    "token",
+    "dsn"
+  ],
+  "feeds": [
+    {
+      "feed_id": "water.observed-usgs-macmillan",
+      "dataset": "water.observed-usgs-macmillan",
+      "station": "usgs-macmillan",
+      "source": "usgs",
+      "provider": "U.S. Geological Survey (USGS) National Water Information System",
+      "data_kind": "observation",
+      "enabled": true,
+      "poll_interval_seconds": 600,
+      "publication_lag_seconds": 180,
+      "max_age_seconds": 1200,
+      "max_future_skew_seconds": 300,
+      "allow_partial_sensors": false,
+      "sensors": ["gage_height"],
+      "affected_datasets": [
+        "water.station-usgs-macmillan",
+        "water.observed-usgs-macmillan",
+        "water.history-usgs-macmillan",
+        "water.summary-usgs-macmillan"
+      ],
+      "affected_consumers": ["water"],
+      "notes": "Evaluates persisted collector events without issuing a second upstream USGS request. Targets 10-minute polling and 20-minute expiry after observed_at."
+    },
+    {
+      "feed_id": "weather.observed-harbor",
+      "dataset": "weather.observed-harbor",
+      "station": "harbor-weather",
+      "source": "weatherlink",
+      "provider": "Town of Provincetown via Davis WeatherLink",
+      "data_kind": "observation",
+      "enabled": false,
+      "poll_interval_seconds": 300,
+      "publication_lag_seconds": 120,
+      "max_age_seconds": 900,
+      "max_future_skew_seconds": 300,
+      "allow_partial_sensors": true,
+      "sensors": ["outdoor", "barometer"],
+      "affected_datasets": [
+        "weather.station-harbor",
+        "weather.observed-harbor",
+        "weather.history-harbor",
+        "weather.summary-harbor"
+      ],
+      "affected_consumers": ["weather"],
+      "notes": "Evaluates persisted Davis WeatherLink collector events without issuing a second upstream call. Enabled once credentials and #135 release are activated; permits partial sensor degradation while flagging affected sensors."
+    }
+  ]
+}

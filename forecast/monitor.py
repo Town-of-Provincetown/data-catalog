@@ -850,3 +850,492 @@ def run_operational_monitor(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
+
+
+DEFAULT_OBS_POLICY_PATH = Path(__file__).resolve().parents[1] / "observations" / "monitoring_policy.json"
+OBS_HEALTH_SCHEMA_PATH = Path(__file__).resolve().parents[1] / "observations" / "schema" / "observation-health.schema.json"
+
+import re as _re
+
+_OBS_CRED_RE = _re.compile(
+    r"(?i)(?:postgres(?:ql)?://[^\s\"']+|(https?://)[^:@\s]+:[^@\s]+@|(api[-_]?key|api[-_]?secret|authorization|password|token)\s*[:=]\s*[^\s,;\"'&]+)"
+)
+
+
+def _scrub_restricted_telemetry(value: Any, restricted_fields: set[str]) -> Any:
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            if str(k) in restricted_fields or any(
+                tok in str(k).lower() for tok in ("secret", "password", "token", "api_key", "dsn")
+            ):
+                continue
+            out[k] = _scrub_restricted_telemetry(v, restricted_fields)
+        return out
+    if isinstance(value, list):
+        return [_scrub_restricted_telemetry(x, restricted_fields) for x in value]
+    if isinstance(value, str):
+        return _OBS_CRED_RE.sub("[REDACTED]", value)
+    return value
+
+
+def validate_observation_health_report(report: dict[str, Any]) -> None:
+    """Validate V4 observation health output against observations/schema/observation-health.schema.json."""
+    from jsonschema import Draft202012Validator, FormatChecker
+
+    schema = json.loads(OBS_HEALTH_SCHEMA_PATH.read_text(encoding="utf-8"))
+    val = Draft202012Validator(schema, format_checker=FormatChecker())
+    errors = sorted(val.iter_errors(report), key=lambda e: list(e.path))
+    if errors:
+        err = errors[0]
+        p = ".".join(str(x) for x in err.path) or "<root>"
+        raise ValueError(f"observation health report failed schema validation at {p}: {err.message}")
+
+
+def _retaining_entry_for_event(
+    policy_feed: dict[str, Any],
+    *,
+    prior: dict[str, Any] | None,
+    status: str,
+    now_dt: datetime,
+    reason: str,
+    http_status: int | None = None,
+    checks: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    poll_s = int(policy_feed["poll_interval_seconds"])
+    max_age = int(policy_feed["max_age_seconds"])
+    last_obs = (prior or {}).get("last_observation")
+    prev_rev = (prior or {}).get("provider_revision")
+    prev_ok = (prior or {}).get("successful_collection")
+    prev_exp = (prior or {}).get("expires_at")
+    age_s = int((now_dt - _parse_any_ts(last_obs)).total_seconds()) if last_obs and _parse_any_ts(last_obs) else None
+    return {
+        "feed_id": policy_feed["feed_id"],
+        "station": policy_feed["station"],
+        "dataset": policy_feed["dataset"],
+        "affected_datasets": list(policy_feed["affected_datasets"]),
+        "data_kind": "observation",
+        "synthetic": False,
+        "status": status,
+        "warning": True,
+        "last_observation": last_obs,
+        "provider_revision": prev_rev,
+        "attempted_collection": format_utc(now_dt),
+        "successful_collection": prev_ok,
+        "next_scheduled_run": format_utc(now_dt + timedelta(seconds=poll_s)),
+        "expires_at": prev_exp,
+        "age_seconds": max(0, age_s) if age_s is not None else None,
+        "max_age_seconds": max_age,
+        "http_status": http_status,
+        "retained_data": bool(prev_ok or last_obs),
+        "failure_reason": reason,
+        "affected_consumers": list(policy_feed["affected_consumers"]),
+        "checks": checks or {},
+    }
+
+
+def evaluate_observation_feed(
+    policy_feed: dict[str, Any],
+    persisted_event: dict[str, Any] | None,
+    now_dt: datetime,
+    *,
+    prior: dict[str, Any] | None = None,
+    restricted_fields: set[str] | None = None,
+) -> dict[str, Any]:
+    """Evaluate one observation feed purely from persisted collector health events (0 upstream calls)."""
+    cur_dt = now_dt.astimezone(timezone.utc)
+    restricted = restricted_fields or {
+        "station_id", "did", "lsid", "tx_id", "device_id", "battery_status", "rx_state",
+        "api_key", "api_secret", "password", "token", "dsn",
+    }
+    poll_s = int(policy_feed["poll_interval_seconds"])
+    max_age = int(policy_feed["max_age_seconds"])
+    max_skew = int(policy_feed["max_future_skew_seconds"])
+
+    if persisted_event is None:
+        if prior and prior.get("attempted_collection"):
+            att_dt = _parse_any_ts(prior["attempted_collection"])
+            if att_dt and (cur_dt - att_dt).total_seconds() > poll_s * 2:
+                return _retaining_entry_for_event(
+                    policy_feed,
+                    prior=prior,
+                    status="overdue",
+                    now_dt=cur_dt,
+                    reason=f"Missed scheduled collector run (> {poll_s * 2}s since {prior['attempted_collection']})",
+                    checks={"schedule_ok": False, "upstream_called": False},
+                )
+        return _retaining_entry_for_event(
+            policy_feed,
+            prior=prior,
+            status="missing_data",
+            now_dt=cur_dt,
+            reason="No persisted collector health event available",
+            checks={"event_present": False, "upstream_called": False},
+        )
+
+    ev = _scrub_restricted_telemetry(persisted_event, restricted)
+    if ev.get("synthetic") is True or ev.get("data_kind") == "simulation":
+        return _retaining_entry_for_event(
+            policy_feed,
+            prior=prior,
+            status="missing_data",
+            now_dt=cur_dt,
+            reason="Simulation or synthetic health event rejected from operational status",
+            checks={"rejected_simulation": True, "upstream_called": False},
+        )
+
+    last_obs = ev.get("source_time")
+    last_attempt = ev.get("last_attempt") or format_utc(cur_dt)
+    last_success = ev.get("last_success")
+    next_sched = ev.get("next_expected_update") or format_utc(
+        (_parse_any_ts(last_attempt) or cur_dt) + timedelta(seconds=poll_s)
+    )
+    expires_at = ev.get("expires_at")
+    if not expires_at and last_obs and _parse_any_ts(last_obs):
+        expires_at = format_utc(_parse_any_ts(last_obs) + timedelta(seconds=max_age))
+
+    http_status = ev.get("http_status")
+    ev_checks = dict(ev.get("checks") or {})
+    ev_checks["upstream_called"] = False  # Monitor never issues a second upstream request
+    ev_status = ev.get("status")
+
+    obs_dt = _parse_any_ts(last_obs) if last_obs else None
+    att_dt = _parse_any_ts(last_attempt) if last_attempt else None
+    exp_dt = _parse_any_ts(expires_at) if expires_at else None
+
+    age_s = int((cur_dt - obs_dt).total_seconds()) if obs_dt else None
+
+    # 1. Clock skew check
+    if age_s is not None and age_s < -max_skew:
+        return _retaining_entry_for_event(
+            policy_feed,
+            prior=prior,
+            status="missing_data",
+            now_dt=cur_dt,
+            http_status=http_status,
+            reason=f"Clock skew rejected: observation {last_obs} leads UTC now by {-age_s}s (limit {max_skew}s)",
+            checks={**ev_checks, "clock_skew_ok": False},
+        )
+
+    # 2. Check collector failure (outage / 429 rate limit)
+    if ev_status == "provider_failure":
+        reason = ev.get("failure_reason") or "Collector reported provider failure"
+        if http_status == 429:
+            reason = f"Provider rate limited (HTTP 429): {reason}"
+        return {
+            "feed_id": policy_feed["feed_id"],
+            "station": policy_feed["station"],
+            "dataset": policy_feed["dataset"],
+            "affected_datasets": list(policy_feed["affected_datasets"]),
+            "data_kind": "observation",
+            "synthetic": False,
+            "status": "provider_failure",
+            "warning": True,
+            "last_observation": last_obs,
+            "provider_revision": ev.get("provider_revised_at") or last_obs,
+            "attempted_collection": last_attempt,
+            "successful_collection": last_success,
+            "next_scheduled_run": next_sched,
+            "expires_at": expires_at,
+            "age_seconds": max(0, age_s) if age_s is not None else None,
+            "max_age_seconds": max_age,
+            "http_status": http_status,
+            "retained_data": bool(last_success or ev.get("retained_last_good")),
+            "sensor_health": ev.get("sensor_health") or {},
+            "failure_reason": reason,
+            "affected_consumers": list(policy_feed["affected_consumers"]),
+            "checks": {**ev_checks, "rate_limited": http_status == 429},
+        }
+
+    # 3. Check malformed / empty collector result
+    if ev_status == "missing_data" or ev_checks.get("payload_valid") is False:
+        return {
+            "feed_id": policy_feed["feed_id"],
+            "station": policy_feed["station"],
+            "dataset": policy_feed["dataset"],
+            "affected_datasets": list(policy_feed["affected_datasets"]),
+            "data_kind": "observation",
+            "synthetic": False,
+            "status": "missing_data",
+            "warning": True,
+            "last_observation": last_obs,
+            "provider_revision": ev.get("provider_revised_at") or last_obs,
+            "attempted_collection": last_attempt,
+            "successful_collection": last_success,
+            "next_scheduled_run": next_sched,
+            "expires_at": expires_at,
+            "age_seconds": max(0, age_s) if age_s is not None else None,
+            "max_age_seconds": max_age,
+            "http_status": http_status,
+            "retained_data": bool(last_success or ev.get("retained_last_good")),
+            "sensor_health": ev.get("sensor_health") or {},
+            "failure_reason": ev.get("failure_reason") or "Empty or malformed provider response",
+            "affected_consumers": list(policy_feed["affected_consumers"]),
+            "checks": {**ev_checks, "payload_valid": False},
+        }
+
+    # 4. Missed cron run / overdue attempt
+    if att_dt and (cur_dt - att_dt).total_seconds() > poll_s * 2:
+        return {
+            "feed_id": policy_feed["feed_id"],
+            "station": policy_feed["station"],
+            "dataset": policy_feed["dataset"],
+            "affected_datasets": list(policy_feed["affected_datasets"]),
+            "data_kind": "observation",
+            "synthetic": False,
+            "status": "overdue",
+            "warning": True,
+            "last_observation": last_obs,
+            "provider_revision": ev.get("provider_revised_at") or last_obs,
+            "attempted_collection": last_attempt,
+            "successful_collection": last_success,
+            "next_scheduled_run": next_sched,
+            "expires_at": expires_at,
+            "age_seconds": max(0, age_s) if age_s is not None else None,
+            "max_age_seconds": max_age,
+            "http_status": http_status,
+            "retained_data": bool(last_success or last_obs),
+            "sensor_health": ev.get("sensor_health") or {},
+            "failure_reason": f"Missed scheduled collector sweep (last attempt {last_attempt} exceeds 2x {poll_s}s cadence)",
+            "affected_consumers": list(policy_feed["affected_consumers"]),
+            "checks": {**ev_checks, "schedule_ok": False},
+        }
+
+    # 5. Evaluate per-sensor freshness & expiry at cur_dt without renewing
+    raw_sensors = ev.get("sensor_health") or {}
+    eval_sensors: dict[str, Any] = {}
+    any_sensor_fresh = False
+    any_sensor_degraded = False
+    for s_name, s_info in sorted(raw_sensors.items()):
+        s_obs = _parse_any_ts(s_info.get("observed_at")) if isinstance(s_info, dict) else None
+        s_exp = _parse_any_ts(s_info.get("expires_at")) if isinstance(s_info, dict) else None
+        s_age = int((cur_dt - s_obs).total_seconds()) if s_obs else None
+        s_status = s_info.get("status", "missing") if isinstance(s_info, dict) else "missing"
+        if s_status in ("fresh", "ok") and ((s_exp and cur_dt > s_exp) or (s_age is not None and s_age > max_age)):
+            s_status = "stale"
+        if s_status in ("fresh", "ok"):
+            any_sensor_fresh = True
+        else:
+            any_sensor_degraded = True
+        eval_sensors[s_name] = {
+            "status": s_status,
+            "observed_at": s_info.get("observed_at") if isinstance(s_info, dict) else None,
+            "expires_at": s_info.get("expires_at") if isinstance(s_info, dict) else None,
+            "age_seconds": max(0, s_age) if s_age is not None else s_info.get("age_seconds"),
+        }
+
+    # 6. Check stale HTTP 200 or expired cache between sweeps
+    is_expired = bool((exp_dt is not None and cur_dt > exp_dt) or (age_s is not None and age_s > max_age))
+    correction_blocked = bool(ev_checks.get("correction_blocked"))
+
+    if is_expired:
+        reason = ev.get("failure_reason") or (
+            f"Stale despite HTTP {http_status}: observation {last_obs} expired at {expires_at} (age {age_s}s > {max_age}s)"
+            if http_status == 200
+            else f"Cached observation {last_obs} expired at {expires_at}"
+        )
+        return {
+            "feed_id": policy_feed["feed_id"],
+            "station": policy_feed["station"],
+            "dataset": policy_feed["dataset"],
+            "affected_datasets": list(policy_feed["affected_datasets"]),
+            "data_kind": "observation",
+            "synthetic": False,
+            "status": "stale",
+            "warning": True,
+            "last_observation": last_obs,
+            "provider_revision": ev.get("provider_revised_at") or last_obs,
+            "attempted_collection": last_attempt,
+            "successful_collection": last_success,
+            "next_scheduled_run": next_sched,
+            "expires_at": expires_at,
+            "age_seconds": max(0, age_s) if age_s is not None else None,
+            "max_age_seconds": max_age,
+            "http_status": http_status,
+            "retained_data": True,
+            "sensor_health": eval_sensors,
+            "failure_reason": reason,
+            "affected_consumers": list(policy_feed["affected_consumers"]),
+            "checks": {**ev_checks, "freshness_ok": False, "blocked_corrections": correction_blocked},
+        }
+
+    if ev_status == "partial" or (any_sensor_fresh and any_sensor_degraded and policy_feed.get("allow_partial_sensors")):
+        return {
+            "feed_id": policy_feed["feed_id"],
+            "station": policy_feed["station"],
+            "dataset": policy_feed["dataset"],
+            "affected_datasets": list(policy_feed["affected_datasets"]),
+            "data_kind": "observation",
+            "synthetic": False,
+            "status": "partial",
+            "warning": True,
+            "last_observation": last_obs,
+            "provider_revision": ev.get("provider_revised_at") or last_obs,
+            "attempted_collection": last_attempt,
+            "successful_collection": last_success,
+            "next_scheduled_run": next_sched,
+            "expires_at": expires_at,
+            "age_seconds": max(0, age_s) if age_s is not None else None,
+            "max_age_seconds": max_age,
+            "http_status": http_status,
+            "retained_data": False,
+            "sensor_health": eval_sensors,
+            "failure_reason": ev.get("failure_reason") or "Partial sensor coverage or degraded sensor fields",
+            "affected_consumers": list(policy_feed["affected_consumers"]),
+            "checks": {**ev_checks, "partial_sensors": True, "blocked_corrections": correction_blocked},
+        }
+
+    if correction_blocked:
+        return {
+            "feed_id": policy_feed["feed_id"],
+            "station": policy_feed["station"],
+            "dataset": policy_feed["dataset"],
+            "affected_datasets": list(policy_feed["affected_datasets"]),
+            "data_kind": "observation",
+            "synthetic": False,
+            "status": "partial" if policy_feed.get("allow_partial_sensors") else "fresh",
+            "warning": True,
+            "last_observation": last_obs,
+            "provider_revision": ev.get("provider_revised_at") or last_obs,
+            "attempted_collection": last_attempt,
+            "successful_collection": last_success,
+            "next_scheduled_run": next_sched,
+            "expires_at": expires_at,
+            "age_seconds": max(0, age_s) if age_s is not None else None,
+            "max_age_seconds": max_age,
+            "http_status": http_status,
+            "retained_data": False,
+            "sensor_health": eval_sensors,
+            "failure_reason": ev.get("failure_reason") or "Incoming provider corrections blocked or deferred",
+            "affected_consumers": list(policy_feed["affected_consumers"]),
+            "checks": {**ev_checks, "blocked_corrections": True},
+        }
+
+    return {
+        "feed_id": policy_feed["feed_id"],
+        "station": policy_feed["station"],
+        "dataset": policy_feed["dataset"],
+        "affected_datasets": list(policy_feed["affected_datasets"]),
+        "data_kind": "observation",
+        "synthetic": False,
+        "status": "fresh",
+        "warning": False,
+        "last_observation": last_obs,
+        "provider_revision": ev.get("provider_revised_at") or last_obs,
+        "attempted_collection": last_attempt,
+        "successful_collection": last_success,
+        "next_scheduled_run": next_sched,
+        "expires_at": expires_at,
+        "age_seconds": max(0, age_s) if age_s is not None else None,
+        "max_age_seconds": max_age,
+        "http_status": http_status,
+        "retained_data": False,
+        "sensor_health": eval_sensors,
+        "failure_reason": None,
+        "affected_consumers": list(policy_feed["affected_consumers"]),
+        "checks": {**ev_checks, "freshness_ok": True, "clock_skew_ok": True, "blocked_corrections": False},
+    }
+
+
+def evaluate_observation_suite(
+    *,
+    obs_policy_path: Path = DEFAULT_OBS_POLICY_PATH,
+    events_by_feed: dict[str, dict[str, Any]] | None = None,
+    store: Any | None = None,
+    now_dt: datetime | None = None,
+    enabled_overrides: dict[str, bool] | None = None,
+    previous_report: dict[str, Any] | None = None,
+    output_path: Path | None = None,
+    allow_publish: bool = True,
+    is_preview: bool = False,
+    is_simulation: bool = False,
+    synthetic: bool = False,
+) -> dict[str, Any]:
+    """Evaluate enabled observation feeds dynamically with preview/simulation publish blocking."""
+    if output_path is not None and (is_preview or is_simulation or synthetic or not allow_publish):
+        raise PermissionError(
+            "Simulation, synthetic, or preview runs cannot write published observation health reports"
+        )
+
+    cur_dt = (now_dt or datetime.now(timezone.utc)).replace(microsecond=0).astimezone(timezone.utc)
+    policy = json.loads(obs_policy_path.read_text(encoding="utf-8"))
+    restricted = set(policy.get("restricted_telemetry_fields") or [])
+    prior_feeds = (previous_report or {}).get("feeds") or {}
+
+    persisted_events = dict(events_by_feed or {})
+    if store is not None and hasattr(store, "latest_health_events"):
+        for k, v in store.latest_health_events().items():
+            persisted_events.setdefault(k, v)
+
+    results: dict[str, dict[str, Any]] = {}
+    enabled_intervals: list[int] = []
+    for p_feed in policy["feeds"]:
+        fid = p_feed["feed_id"]
+        is_enabled = (
+            enabled_overrides[fid]
+            if enabled_overrides and fid in enabled_overrides
+            else bool(p_feed.get("enabled", False))
+        )
+        if not is_enabled:
+            continue
+        enabled_intervals.append(int(p_feed["poll_interval_seconds"]))
+        results[fid] = evaluate_observation_feed(
+            p_feed,
+            persisted_events.get(fid),
+            cur_dt,
+            prior=prior_feeds.get(fid),
+            restricted_fields=restricted,
+        )
+
+    summary = {
+        "total_feeds": len(results),
+        "fresh": 0,
+        "partial": 0,
+        "stale": 0,
+        "provider_failure": 0,
+        "missing_data": 0,
+        "overdue": 0,
+        "warnings": 0,
+    }
+    for entry in results.values():
+        st = entry["status"]
+        if st in summary:
+            summary[st] += 1
+        if entry.get("warning"):
+            summary["warnings"] += 1
+
+    sched_interval = min(enabled_intervals) if enabled_intervals else int(policy.get("scheduler_interval_seconds") or 300)
+    report = {
+        "schema_version": 1,
+        "generated_at": format_utc(cur_dt),
+        "scheduler_interval_seconds": sched_interval,
+        "synthetic": bool(synthetic),
+        "preview_or_simulation": bool(is_preview or is_simulation),
+        "summary": summary,
+        "feeds": dict(sorted(results.items())),
+    }
+    validate_observation_health_report(report)
+
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def build_combined_health_summary(v3_report: dict[str, Any], obs_report: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Combine V3 operational feeds with enabled V4 observation feeds dynamically."""
+    v3_sum = dict(v3_report.get("summary") or {})
+    obs_sum = dict((obs_report or {}).get("summary") or {})
+    return {
+        "total_feeds": int(v3_sum.get("total_feeds", 0)) + int(obs_sum.get("total_feeds", 0)),
+        "v3_feeds": int(v3_sum.get("total_feeds", 0)),
+        "observation_feeds": int(obs_sum.get("total_feeds", 0)),
+        "fresh": int(v3_sum.get("fresh", 0)) + int(obs_sum.get("fresh", 0)),
+        "partial": int(obs_sum.get("partial", 0)),
+        "stale": int(v3_sum.get("stale", 0)) + int(obs_sum.get("stale", 0)),
+        "provider_failure": int(v3_sum.get("provider_failure", 0)) + int(obs_sum.get("provider_failure", 0)),
+        "missing_data": int(v3_sum.get("missing_data", 0)) + int(obs_sum.get("missing_data", 0)),
+        "overdue": int(v3_sum.get("overdue", 0)) + int(obs_sum.get("overdue", 0)),
+        "warnings": int(v3_sum.get("warnings", 0)) + int(obs_sum.get("warnings", 0)),
+    }
+

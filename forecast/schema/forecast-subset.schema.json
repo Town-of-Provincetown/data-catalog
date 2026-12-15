@@ -116,14 +116,7 @@
         "type": "array",
         "items": {
           "type": "array",
-          "items": {
-            "oneOf": [
-              { "type": "number" },
-              { "type": "string" },
-              { "type": "boolean" },
-              { "type": "null" }
-            ]
-          }
+          "items": { "type": ["number", "string", "boolean", "null"] }
         }
       }
     },

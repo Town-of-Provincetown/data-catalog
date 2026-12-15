@@ -55,6 +55,17 @@ sha256sum -c releases/v1/checksums.sha256
 
 The release tests compare two independent builds with the frozen assets. The closeout run covered 147 tests with no skips and verified 43 checksums. These checks do not establish live provider availability or authorize a consumer migration.
 
+## V3 Operational Forecasts and Monitoring
+
+Milestone 3 adds synchronized operational wind, wave, and mean sea level pressure subsets alongside existing NOAA PVHM3 water levels and CO-OPS 8446121 tide predictions:
+
+- **Reference Client:** https://town-of-provincetown.github.io/data-catalog/forecast/
+- **Shared Format & Operations:** [Forecast format](docs/forecast/format.md) · [Wind evaluation](docs/forecast/wind-evaluation.md) · [Wave evaluation](docs/forecast/wave-evaluation.md) · [Pressure evaluation](docs/forecast/pressure-evaluation.md) · [Freshness and outage runbook](docs/operations/forecast-monitoring.md)
+
+```bash
+python -B -m forecast.cli monitor --output browser/data/operational-health.json
+```
+
 ## Working in parallel
 
 Start with [the V2 baseline](https://github.com/Town-of-Provincetown/data-catalog/issues/38) or the issue map. Claim one issue and work on one branch. Each assignment names its writable paths and prerequisites. Use a separate pull request for shared files. The release owner builds the combined index from individual contributions.

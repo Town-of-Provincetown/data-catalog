@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "water.summary-usgs-macmillan",
+  "edition": "2026-12-15.1",
+  "title": "MacMillan Pier USGS-420259070105600 daily observed water level extrema and range",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown derived from U.S. Geological Survey (USGS) National Water Information System",
+  "source_key": "USGS-420259070105600-00065-00011-daily-summary-v1",
+  "citation": "Derived from water.history-usgs-macmillan (USGS-420259070105600, parameter 00065, statistic 00011) using calculation_version=usgs-daily-v1 across America/New_York calendar days.",
+  "vintage": "2014-12-31 America/New_York to present",
+  "retrieved_at": "2026-12-15T06:55:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water"],
+  "parents": [
+    {"id": "water.station-usgs-macmillan", "edition": "2026-12-15.1"},
+    {"id": "water.history-usgs-macmillan", "edition": "2026-12-15.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Aggregates accepted, non-withdrawn USGS 15-minute (<= 2026-10-27T14:30:00Z) and 6-minute (>= 2026-10-27T19:06:00Z) observations into America/New_York daily max, min, UTC extrema timestamps, explicit ties, and observed range in native ft NAVD88; handles 23h/25h DST transitions and withholds extrema when coverage_ratio < 0.50.",
+  "quality": "Pins calculation_version=usgs-daily-v1 and contributing history edition; flags provisional inputs, coverage gaps, and withheld days without substituting astronomical predictions, forecasts, or MLLW flood thresholds.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105) source data; Town of Provincetown derived aggregation",
+    "evidence": "USGS public API terms and steward policy policy/usgs-macmillan.json (2026-12-15.1).",
+    "attribution": "U.S. Geological Survey (USGS) National Water Information System, station USGS-420259070105600, via Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Stored per (period_label_eastern, parent_edition, calculation_version); rebuilt on obs_summary_invalidation events.",
+    "fields": [
+      "station",
+      "dataset",
+      "edition",
+      "calculation_version",
+      "history_edition",
+      "date_eastern",
+      "window_start_utc",
+      "window_end_utc",
+      "max_ft_navd88",
+      "max_observed_at_utc",
+      "max_ties_utc",
+      "min_ft_navd88",
+      "min_observed_at_utc",
+      "min_ties_utc",
+      "observed_range_ft",
+      "unit",
+      "vertical_datum",
+      "observed_count",
+      "expected_count",
+      "cadence_seconds",
+      "coverage_ratio",
+      "has_gaps",
+      "includes_provisional",
+      "withheld",
+      "withheld_reason",
+      "attribution"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic longitude, geodetic latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1823, 42.0497, -70.1822, 42.0498],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "1988",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "America/New_York calendar day (23h spring-forward, 24h standard, 25h fall-back)",
+    "nodata": "null extrema with withheld=true whenever observed_count == 0 or coverage_ratio < 0.50",
+    "uncertainty": "Sample extrema reflect discrete 15-min or 6-min sensor samples and may sit just below true continuous high/low water."
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "America/New_York calendar days mapped to half-open UTC bounds [00:00 ET, next 00:00 ET)"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Draft descriptor handed off from #151 for approved service registration in #152."
+  },
+  "update": {
+    "cadence": "nightly (05:30 UTC) and upon backfill revision invalidation",
+    "checked_at": "2026-12-15T06:55:00Z",
+    "on_failure": "Retain last valid summary keyed by pinned calculation_version and parent_edition; reprocess pending obs_summary_invalidation entries on next run."
+  }
+}

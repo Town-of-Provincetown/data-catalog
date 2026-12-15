@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "water.history-usgs-macmillan",
+  "edition": "2026-12-15.1",
+  "title": "MacMillan Pier USGS-420259070105600 gage height historical archive",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "U.S. Geological Survey (USGS) National Water Information System",
+  "source_key": "USGS-420259070105600-00065-00011-history",
+  "citation": "USGS OGC continuous API for monitoring_location_id=USGS-420259070105600, parameter_code=00065, statistic_id=00011, backfilled from 2014-12-31T05:00:00Z and checked 2026-12-15T05:56:00Z.",
+  "vintage": "2014-12-31T05:00:00Z to present (15-min through 2026-10-27T14:30:00Z; 6-min from 2026-10-27T19:06:00Z)",
+  "retrieved_at": "2026-12-15T05:56:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water"],
+  "parents": [
+    {"id": "water.station-usgs-macmillan", "edition": "2026-12-15.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Backfills and reconciles USGS-420259070105600 series 5a8911f1ef0b473dbbb3e5f0ea5618b5 (parameter 00065, statistic 00011) in bounded chronological UTC windows from 2014-12-31T05:00:00Z; retains zero/negative NAVD88 feet, full immutable revision lineage, explicit withdrawals, and explicit coverage gaps without interpolation or datum conversion.",
+  "quality": "Verified against independent live USGS OGC continuous API slices (January 2-7, 2018 storm and November 28, 2026 telemetry gap) and the 2026-12-15T05:06:00Z historical audit; preserves upstream Provisional vs. Approved classifications.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "USGS public API terms and steward policy policy/usgs-macmillan.json (2026-12-15.1).",
+    "attribution": "U.S. Geological Survey (USGS) National Water Information System, station USGS-420259070105600, via Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Indefinite PostgreSQL archive in Town-controlled storage; periodic revision reconciliation re-checks intervals older than the 60-minute live overlap.",
+    "fields": [
+      "station",
+      "dataset",
+      "edition",
+      "source",
+      "kind",
+      "observed_at",
+      "retrieved_at",
+      "provider_revised_at",
+      "interval_s",
+      "gage_height_ft_navd88",
+      "unit",
+      "vertical_datum",
+      "approval_status",
+      "qualifier",
+      "quality",
+      "revision_id",
+      "withdrawn",
+      "attribution"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic longitude, geodetic latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1823, 42.0497, -70.1822, 42.0498],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "1988",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "single gauge (USGS-420259070105600), 15-minute samples 2014-12-31T05:00:00Z..2026-10-27T14:30:00Z and 6-minute samples from 2026-10-27T19:06:00Z",
+    "nodata": "null value, withdrawn revision flag, or explicit gap interval; never interpolate or coerce missing readings to zero",
+    "uncertainty": "Historical records preserve Approved/Provisional upstream statuses and revision lineage in native ft NAVD88"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 timestamps (Z) in properties.time stored indefinitely and rendered with America/New_York EDT/EST labels"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Metadata-only candidate edition during #148 backfill verification; approved service edition registered in #152."
+  },
+  "update": {
+    "cadence": "initial backfill from 2014-12-31T05:00:00Z; periodic reconciliation over trailing 30/90/365-day windows",
+    "checked_at": "2026-12-15T05:56:00Z",
+    "on_failure": "Commit per bounded window via checkpoint and resume from last committed window without duplicating rows or disturbing current readings."
+  }
+}

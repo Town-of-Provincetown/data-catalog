@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "forecast.wind.hrrr",
+  "edition": "2026-12-15.1",
+  "title": "NOAA HRRR 3 km CONUS regional 10 m wind forecast subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "source_key": "noaa-hrrr-conus-wind",
+  "citation": "NOAA HRRR CONUS GRIB2 Open Data on AWS S3 (https://noaa-hrrr-bdp-pds.s3.amazonaws.com/), verified 2026-12-15T00:45:00Z.",
+  "vintage": "rolling 6-hourly 48h synoptic cycles (00/06/12/18Z) and hourly 18h cycles",
+  "retrieved_at": "2026-12-15T00:45:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts UGRD:10 m above ground, VGRD:10 m above ground, and GUST:surface via .idx byte ranges, rotates grid-relative Lambert Conformal Conic vectors to Earth-relative true North/East, converts m/s to knots, and masks points outside the CONUS domain explicitly as null.",
+  "quality": "Verified against live HRRR 2026-12-14T18:00:00Z GRIB2 messages via eccodes and Open-Meteo HRRR comparison. Eastern North Atlantic points fall outside CONUS coverage and return explicit outside_coverage gaps.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA Open Data Dissemination program and verified HTTPS GET responses on 2026-12-15T00:45:00Z.",
+    "attribution": "NOAA NCEP High-Resolution Rapid Refresh (HRRR 3 km CONUS)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.wind.hrrr/; expire 48h synoptic run after 10 hours from run_time.",
+    "fields": [
+      "u10_ms",
+      "v10_ms",
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg",
+      "wind_toward_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude (subsetted from HRRR 3 km Lambert Conformal Conic CONUS grid)",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-134.1, 21.14, -60.92, 52.62],
+    "vertical": "none",
+    "resolution": "3 km CONUS native LCC mesh",
+    "nodata": "null for points outside HRRR CONUS domain",
+    "uncertainty": "CONUS high-resolution NWP forecast; returns explicit coverage gaps east of ~60.9W and north of ~52.6N"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC synoptic cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/",
+    "request": "GET hrrr.<YYYYMMDD>/conus/hrrr.t<CC>z.wrfsfcf<HH>.grib2 (.idx byte ranges for UGRD/VGRD 10m and GUST surface)",
+    "response_mapping": "LCC-rotated UGRD/VGRD -> u10_ms, v10_ms, wind_speed_kt, wind_from_deg, wind_toward_deg; GUST -> wind_gust_kt",
+    "max_age_seconds": 36000
+  },
+  "update": {
+    "cadence": "Hourly upstream (48h synoptic horizon at 00/06/12/18Z), ~2h15m synoptic publication delay",
+    "checked_at": "2026-12-15T00:45:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute GFS or ECMWF in gap."
+  }
+}

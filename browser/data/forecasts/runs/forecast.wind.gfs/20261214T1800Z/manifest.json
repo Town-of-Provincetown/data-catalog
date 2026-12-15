@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.wind.gfs",
+  "run_id": "20261214T1800Z",
+  "layer": "wind",
+  "model": "NOAA GFS 0.25deg",
+  "model_id": "gfs",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "data_kind": "forecast",
+  "synthetic": false,
+  "run_time": "2026-12-14T18:00:00Z",
+  "issued_at": "2026-12-14T22:15:00Z",
+  "retrieved_at": "2026-12-15T00:50:26Z",
+  "expires_at": "2026-12-15T07:00:00Z",
+  "valid_from": "2026-12-14T18:00:00Z",
+  "valid_to": "2026-12-16T18:00:00Z",
+  "valid_times": [
+    "2026-12-14T18:00:00Z",
+    "2026-12-14T21:00:00Z",
+    "2026-12-15T00:00:00Z",
+    "2026-12-15T03:00:00Z",
+    "2026-12-15T06:00:00Z",
+    "2026-12-15T09:00:00Z",
+    "2026-12-15T12:00:00Z",
+    "2026-12-15T15:00:00Z",
+    "2026-12-15T18:00:00Z",
+    "2026-12-15T21:00:00Z",
+    "2026-12-16T00:00:00Z",
+    "2026-12-16T03:00:00Z",
+    "2026-12-16T06:00:00Z",
+    "2026-12-16T09:00:00Z",
+    "2026-12-16T12:00:00Z",
+    "2026-12-16T15:00:00Z",
+    "2026-12-16T18:00:00Z"
+  ],
+  "native_step_seconds": 10800,
+  "units": {
+    "u10_ms": "m/s",
+    "v10_ms": "m/s",
+    "wind_speed_kt": "kn",
+    "wind_gust_kt": "kn",
+    "wind_from_deg": "deg_true",
+    "wind_toward_deg": "deg_true"
+  },
+  "conventions": {
+    "direction_convention": "meteorological_from_deg_true",
+    "particle_travel_convention": "(wind_from_deg + 180) % 360",
+    "calm_threshold_ms": 0.05
+  },
+  "grid": {
+    "crs": "EPSG:4326",
+    "native_crs": "EPSG:4326",
+    "resolution": "0.25 deg global regular lat-lon (~25 km)",
+    "axes": [
+      "longitude",
+      "latitude"
+    ],
+    "domain_bbox_wgs84": [
+      -180.0,
+      -90.0,
+      180.0,
+      90.0
+    ],
+    "horizon_hours": 48,
+    "cycle_hours": 6
+  },
+  "coverage": {
+    "harbor": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -70.26,
+        42.01,
+        -70.13,
+        42.09
+      ],
+      "point_count": 35,
+      "valid_point_count": 35,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "cape-cod-bay": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -70.75,
+        41.68,
+        -69.95,
+        42.15
+      ],
+      "point_count": 45,
+      "valid_point_count": 45,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "new-england": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -71.5,
+        40.75,
+        -66.5,
+        44.5
+      ],
+      "point_count": 88,
+      "valid_point_count": 88,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "northeast": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -77.0,
+        36.0,
+        -64.0,
+        45.5
+      ],
+      "point_count": 140,
+      "valid_point_count": 140,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "north-atlantic": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "point_count": 209,
+      "valid_point_count": 209,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    }
+  },
+  "provenance": {
+    "catalog_record_id": "forecast.wind.gfs",
+    "catalog_edition": "2026-12-15.1",
+    "upstream_urls": [
+      "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261214/18/atmos/"
+    ],
+    "source_cycle": "18Z",
+    "recipe": "forecast.providers.noaa_gfs",
+    "notes": "Fetched via byte-range .idx extraction from NOAA Open Data Dissemination (AWS S3)."
+  },
+  "license": "U.S. Government public domain (17 U.S.C. 105)",
+  "attribution": "NOAA NCEP Global Forecast System (GFS 0.25 deg)",
+  "redistribution": "permitted",
+  "limitations": [
+    "0.25 deg (~25 km) global grid cannot resolve local Provincetown Harbor wind sheltering or pier microclimate.",
+    "3-hourly forecast steps published here over 0..48h (upstream GFS runs 1-hourly to 120h); 15-minute cursor steps interpolate vector components."
+  ],
+  "missing_value": null,
+  "completeness": {
+    "expected_steps": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48
+    ],
+    "present_steps": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48
+    ],
+    "missing_steps": [],
+    "complete": true,
+    "mixed_runs": false,
+    "run_times_found": [
+      "2026-12-14T18:00:00Z"
+    ]
+  },
+  "subsets": {
+    "cape-cod-bay": {
+      "region": "cape-cod-bay",
+      "path": "wind/cape-cod-bay.json",
+      "sha256": "c07a322f6a0e5cec92aa1638931e0a35cd8737905cef54be75349e64824d608e",
+      "bytes": 40697,
+      "status": "full"
+    },
+    "harbor": {
+      "region": "harbor",
+      "path": "wind/harbor.json",
+      "sha256": "0b24668f529ba3fcd7d2b3a075e6bdf14b741a5c55da0a65e33363a3fe4bab39",
+      "bytes": 29443,
+      "status": "full"
+    },
+    "new-england": {
+      "region": "new-england",
+      "path": "wind/new-england.json",
+      "sha256": "13ea54243f6229c174a668540634ee8c4223da49ddc5ea0b78bdb1adb4b6c2d0",
+      "bytes": 69437,
+      "status": "full"
+    },
+    "north-atlantic": {
+      "region": "north-atlantic",
+      "path": "wind/north-atlantic.json",
+      "sha256": "308fac8657ac23d4824d7218f6dedc50c7b14f8314d7be13dc305ff5322fc091",
+      "bytes": 146724,
+      "status": "full"
+    },
+    "northeast": {
+      "region": "northeast",
+      "path": "wind/northeast.json",
+      "sha256": "05a519537959da822f9782fe81833792989a51bfe01e7dc4eb1e1abd2c5153b6",
+      "bytes": 101063,
+      "status": "full"
+    }
+  }
+}

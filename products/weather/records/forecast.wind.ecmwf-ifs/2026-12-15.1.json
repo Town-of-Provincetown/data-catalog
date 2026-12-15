@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "forecast.wind.ecmwf-ifs",
+  "edition": "2026-12-15.1",
+  "title": "ECMWF IFS 0.25-degree Open Data regional 10 m wind forecast subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "European Centre for Medium-Range Weather Forecasts (ECMWF Open Data)",
+  "source_key": "ecmwf-ifs-0p25-wind",
+  "citation": "ECMWF Open Data IFS 0.25-degree forecast stream (https://data.ecmwf.int/forecasts/), verified 2026-12-15T00:45:00Z.",
+  "vintage": "rolling 6-hourly runs (00/06/12/18Z, 0..48h subset)",
+  "retrieved_at": "2026-12-15T00:45:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts 10u, 10v, and 10fg (steps >= 3h) via JSON .index byte ranges, normalizes 180..-180 longitudes to sorted -180..180, converts m/s to knots, and subsets across the five Harbormaster Forecast views.",
+  "quality": "Verified against live ECMWF IFS 2026-12-14T18:00:00Z GRIB2 messages via eccodes. Gust field 10fg is unavailable at initialization step 0h (reported as null).",
+  "rights": {
+    "access": "public",
+    "license": "CC BY 4.0 (ECMWF Open Data)",
+    "evidence": "ECMWF Open Data CC BY 4.0 license terms and verified HTTPS GET responses on 2026-12-15T00:45:00Z.",
+    "attribution": "Copyright ECMWF (CC BY 4.0 Open Data)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.wind.ecmwf-ifs/; expire run after 14 hours from run_time.",
+    "fields": [
+      "u10_ms",
+      "v10_ms",
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg",
+      "wind_toward_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.25 deg global regular lat-lon (~25 km)",
+    "nodata": "null for unavailable fields (such as step 0h 10fg gusts)",
+    "uncertainty": "Global medium-range 0.25-degree forecast; does not resolve local harbor terrain"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://data.ecmwf.int/forecasts/",
+    "request": "GET <YYYYMMDD>/<HH>z/ifs/0p25/oper/<YYYYMMDDHH>0000-<step>h-oper-fc.grib2 (.index byte ranges for 10u, 10v, 10fg)",
+    "response_mapping": "10u/10v -> u10_ms, v10_ms, wind_speed_kt, wind_from_deg, wind_toward_deg; 10fg -> wind_gust_kt",
+    "max_age_seconds": 50400
+  },
+  "update": {
+    "cadence": "6-hourly upstream runs (00/06/12/18Z), ~6h publication delay",
+    "checked_at": "2026-12-15T00:45:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another model."
+  }
+}

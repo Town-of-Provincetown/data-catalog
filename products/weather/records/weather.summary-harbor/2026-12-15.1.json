@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "weather.summary-harbor",
+  "edition": "2026-12-15.1",
+  "title": "Provincetown Harbor WeatherLink hourly, daily, and monthly summaries",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown via Davis WeatherLink",
+  "source_key": "weatherlink-harbor-summary",
+  "citation": "Derived from weather.history-harbor@2026-12-15.1 under #131 steward policy (calculation weatherlink-summary-v1.0.0).",
+  "vintage": "2026-12-15 (candidate derived summary pending live archive credentials)",
+  "retrieved_at": "2026-12-15T05:36:16Z",
+  "role": "derived",
+  "synthetic": false,
+  "consumers": ["weather"],
+  "parents": [
+    {"id": "weather.history-harbor", "edition": "2026-12-15.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Aggregates accepted weather.history-harbor archive intervals strictly from store.range() over UTC bounds labeled in America/New_York (handling 23-hour/25-hour DST days and repeated fall hours), computing circular vector-mean wind direction, interval-weighted mean wind speed, peak gust time/window, temperature min/max/mean, pressure minimum, and interval rainfall increments with per-measure coverage and calm/zero/partial/unknown flags.",
+  "quality": "Verified offline against hand-calculated fixtures, correction_fixture.json rebuilds (day and month), DST transitions, wind across North, missing gusts, differing sensor intervals, and paginated store reads. Live Davis archive summary comparison remains pending credentials in #135.",
+  "rights": {
+    "access": "public",
+    "license": "Town steward authorization pending Davis provider terms verification",
+    "evidence": "Steward approval in issue #131; derived hourly/daily/monthly public summaries approved subject to provider terms verification.",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "redistribution": "unknown",
+    "cache": "Recomputed nightly and after archive corrections; pinned calculation_version and parent_edition.",
+    "fields": [
+      "wind_speed_mean_kt",
+      "wind_dir_vector_mean_deg_true",
+      "wind_gust_max_kt",
+      "wind_gust_max_at_utc",
+      "wind_gust_window_start_utc",
+      "wind_gust_window_end_utc",
+      "wind_gust_dir_deg_true",
+      "temp_min_f",
+      "temp_max_f",
+      "temp_mean_f",
+      "bar_sea_level_min_inhg",
+      "bar_sea_level_min_hpa",
+      "rain_total_in"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.184, 42.048, -70.180, 42.051],
+    "vertical": "none",
+    "resolution": "single harbor station; hourly, daily, and monthly America/New_York summaries",
+    "nodata": "null with explicit calm, zero, partial, unknown, or withheld measure states",
+    "uncertainty": "Derived exclusively from accepted archive intervals; excludes snapshots and reports per-measure completeness ratios"
+  },
+  "time": {
+    "meaning": "derived",
+    "basis": "Exact UTC (window_start_utc, window_end_utc] bounds with America/New_York calendar labels including repeated EST/EDT hours"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Metadata-only candidate summary record pending weather.history-harbor live verification and #135 promotion."
+  },
+  "update": {
+    "cadence": "nightly full-day rebuild plus incremental recomputation after archive corrections",
+    "checked_at": "2026-12-15T05:36:16Z",
+    "on_failure": "Retain last verified summary with coverage gaps and trigger summary rebuild alert."
+  }
+}

@@ -1,0 +1,97 @@
+name: Forecast Subset Refresh and Rollback
+
+on:
+  schedule:
+    - cron: '35 * * * *'
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Model to refresh (all, gfs, hrrr, ecmwf-ifs, dwd-icon, gfswave, ecmwf-wam, dwd-gwam)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - gfs
+          - hrrr
+          - ecmwf-ifs
+          - dwd-icon
+          - gfswave
+          - ecmwf-wam
+          - dwd-gwam
+      rollback_dataset:
+        description: 'Optional dataset ID to roll back instead of refreshing (e.g. forecast.wind.gfs)'
+        required: false
+        default: ''
+      rollback_run_id:
+        description: 'Optional target run_id for rollback (empty = previous verified run)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install ecCodes and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev libeccodes-tools
+          python -m pip install -r scripts/catalog/requirements.txt eccodes scipy
+      - name: Refresh forecast subsets or perform rollback
+        env:
+          MODEL_ARG: ${{ inputs.model }}
+          ROLLBACK_DATASET: ${{ inputs.rollback_dataset }}
+          ROLLBACK_RUN_ID: ${{ inputs.rollback_run_id }}
+        run: |
+          if [ -n "$ROLLBACK_DATASET" ]; then
+            if [ -n "$ROLLBACK_RUN_ID" ]; then
+              python -B -m forecast.cli rollback --dataset "$ROLLBACK_DATASET" --run-id "$ROLLBACK_RUN_ID"
+            else
+              python -B -m forecast.cli rollback --dataset "$ROLLBACK_DATASET"
+            fi
+          else
+            python -B -m forecast.cli refresh --model "${MODEL_ARG:-all}"
+          fi
+      - name: Update operational health and validate catalog
+        run: |
+          python -B -m forecast.cli monitor --output browser/data/operational-health.json
+          python -B -m scripts.catalog
+          python -B -m unittest discover -s tests/forecast -v
+      - name: Build catalog browser bundle
+        run: python -m browser.build
+      - name: Upload refresh artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: forecast-refresh-summary
+          path: |
+            browser/data/forecasts/index.json
+            browser/data/operational-health.json
+          retention-days: 30
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: browser
+      - name: Deploy refreshed forecasts to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -539,6 +539,7 @@ def run_health_checks(
     now: datetime | None = None,
     dataset_filter: str | None = None,
     timeout: int = 15,
+    operational_health_path: Path | None = None,
 ) -> dict[str, Any]:
     now_dt = now or datetime.now(timezone.utc)
     index_data = json.loads(index_path.read_text(encoding="utf-8"))
@@ -579,13 +580,24 @@ def run_health_checks(
         )
         results[rec["id"]] = entry
 
-    output = {
+    output: dict[str, Any] = {
         "schema_version": 1,
         "generated_at": utc_now_iso(now_dt),
         "scheduler_interval_seconds": DEFAULT_SCHEDULER_INTERVAL_SECONDS,
         "summary": summarize_results(results),
         "datasets": dict(sorted(results.items())),
     }
+    if operational_health_path and operational_health_path.exists():
+        try:
+            op_health = json.loads(operational_health_path.read_text(encoding="utf-8"))
+            if isinstance(op_health, dict) and isinstance(op_health.get("summary"), dict):
+                output["operational_summary"] = {
+                    "generated_at": op_health.get("generated_at"),
+                    "scheduler_interval_seconds": op_health.get("scheduler_interval_seconds"),
+                    **op_health["summary"],
+                }
+        except Exception:
+            pass
     if output_path:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
@@ -602,6 +614,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--now", type=str, default=None, help="Override UTC timestamp (ISO-8601) for deterministic checks")
     parser.add_argument("--dataset", type=str, default=None, help="Check a single approved public dataset ID")
     parser.add_argument("--timeout", type=int, default=15)
+    parser.add_argument("--operational-health", type=Path, default=None, help="Optional operational-health.json path to summarize")
     args = parser.parse_args(argv)
 
     matrix_path = args.matrix if args.matrix.exists() else (args.fallback_matrix if args.fallback_matrix.exists() else None)
@@ -618,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
         now=now_dt,
         dataset_filter=args.dataset,
         timeout=args.timeout,
+        operational_health_path=args.operational_health,
     )
     summary = result["summary"]
     print(

@@ -1,0 +1,74 @@
+name: Forecast Operational Health Monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      feed:
+        description: 'Optional feed ID to check independently (leave empty for all 15 operational feeds)'
+        required: false
+        default: ''
+      simulate_outage:
+        description: 'Optional feed ID for simulated outage drill (skips Pages publish)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
+      - name: Build catalog browser bundle
+        run: python -m browser.build
+      - name: Run 15-minute operational monitor
+        env:
+          FEED_FILTER: ${{ inputs.feed }}
+          SIMULATE_OUTAGE: ${{ inputs.simulate_outage }}
+        run: |
+          args=(--output browser/data/operational-health.json)
+          if [ -n "$FEED_FILTER" ]; then
+            args+=(--feed "$FEED_FILTER")
+          fi
+          if [ -n "$SIMULATE_OUTAGE" ]; then
+            args+=(--simulate-outage "$SIMULATE_OUTAGE")
+          fi
+          python -B -m forecast.cli monitor "${args[@]}"
+      - name: Upload operational health artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: operational-health-json
+          path: browser/data/operational-health.json
+          retention-days: 30
+      - name: Setup Pages
+        if: ${{ inputs.simulate_outage == '' }}
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        if: ${{ inputs.simulate_outage == '' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: browser
+      - name: Deploy updated operational health to GitHub Pages
+        if: ${{ inputs.simulate_outage == '' }}
+        id: deployment
+        uses: actions/deploy-pages@v4

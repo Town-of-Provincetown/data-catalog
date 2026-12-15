@@ -235,6 +235,47 @@ class ForecastMonitoringTests(unittest.TestCase):
         self.assertEqual(demo["phases"]["outage"]["feeds"]["water.forecast"]["status"], "fresh")
         self.assertEqual(demo["phases"]["recovery"]["summary"]["fresh"], 15)
 
+    def test_scheduled_workflows_and_health_summary_integration(self) -> None:
+        from scripts.health.check_sources import run_health_checks
+
+        mon_wf = ROOT / ".github" / "workflows" / "forecast-monitor.yml"
+        ref_wf = ROOT / ".github" / "workflows" / "forecast-refresh.yml"
+        self.assertTrue(mon_wf.is_file(), f"Missing {mon_wf}")
+        self.assertTrue(ref_wf.is_file(), f"Missing {ref_wf}")
+
+        mon_text = mon_wf.read_text(encoding="utf-8")
+        ref_text = ref_wf.read_text(encoding="utf-8")
+        self.assertIn("cron: '*/15 * * * *'", mon_text)
+        self.assertIn("simulate_outage", mon_text)
+        self.assertIn("cron: '35 * * * *'", ref_text)
+        self.assertIn("rollback_dataset", ref_text)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fix_path = Path(tmp) / "fixture.json"
+            fix_path.write_text(
+                json.dumps(
+                    {
+                        "water.astronomical": {
+                            "status_code": 200,
+                            "body": {"predictions": [{"t": "2026-12-15 01:50", "v": "4.2"}]},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_path = Path(tmp) / "health.json"
+            res = run_health_checks(
+                index_path=ROOT / "releases" / "v1" / "index.json",
+                matrix_path=ROOT / "migrations" / "v2" / "baseline" / "matrix.json",
+                output_path=out_path,
+                fixture_path=fix_path,
+                now=datetime(2026, 12, 15, 1, 50, tzinfo=timezone.utc),
+                dataset_filter="water.astronomical",
+                operational_health_path=ROOT / "browser" / "data" / "operational-health.json",
+            )
+            self.assertIn("operational_summary", res)
+            self.assertEqual(res["operational_summary"]["total_feeds"], 15)
+
 
 if __name__ == "__main__":
     unittest.main()

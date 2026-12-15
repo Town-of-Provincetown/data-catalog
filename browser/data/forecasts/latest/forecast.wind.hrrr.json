@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.wind.hrrr",
+  "current_run": "20261214T1800Z",
+  "manifest_path": "runs/forecast.wind.hrrr/20261214T1800Z/manifest.json",
+  "updated_at": "2026-12-15T00:52:14Z",
+  "previous_runs": []
+}

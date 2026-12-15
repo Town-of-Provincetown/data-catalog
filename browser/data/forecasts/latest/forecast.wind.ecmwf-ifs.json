@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.wind.ecmwf-ifs",
+  "current_run": "20261214T1800Z",
+  "manifest_path": "runs/forecast.wind.ecmwf-ifs/20261214T1800Z/manifest.json",
+  "updated_at": "2026-12-15T00:56:34Z",
+  "previous_runs": []
+}

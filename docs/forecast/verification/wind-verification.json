@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-15T00:59:03Z",
+  "models": {
+    "forecast.wind.gfs": {
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:15:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "total_subset_bytes": 387364,
+      "checks": [
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 15.37,
+          "raw_wind_from_deg": 170.0,
+          "raw_wind_gust_kt": 24.37,
+          "published_wind_speed_kt": 15.37,
+          "published_wind_from_deg": 170.0,
+          "published_wind_gust_kt": 24.37
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 21.48,
+          "raw_wind_from_deg": 178.1,
+          "raw_wind_gust_kt": 33.82,
+          "published_wind_speed_kt": 21.48,
+          "published_wind_from_deg": 178.1,
+          "published_wind_gust_kt": 33.82
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 9.53,
+          "raw_wind_from_deg": 205.7,
+          "raw_wind_gust_kt": 11.33,
+          "published_wind_speed_kt": 9.53,
+          "published_wind_from_deg": 205.7,
+          "published_wind_gust_kt": 11.33
+        },
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 19.11,
+          "raw_wind_from_deg": 180.7,
+          "raw_wind_gust_kt": 34.83,
+          "published_wind_speed_kt": 19.11,
+          "published_wind_from_deg": 180.7,
+          "published_wind_gust_kt": 34.83
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 17.72,
+          "raw_wind_from_deg": 162.9,
+          "raw_wind_gust_kt": 33.63,
+          "published_wind_speed_kt": 17.72,
+          "published_wind_from_deg": 162.9,
+          "published_wind_gust_kt": 33.63
+        },
+        {
+          "region": "north-atlantic",
+          "station": "east_north_atlantic",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 7.11,
+          "raw_wind_from_deg": 327.2,
+          "raw_wind_gust_kt": 6.42,
+          "published_wind_speed_kt": 7.11,
+          "published_wind_from_deg": 327.2,
+          "published_wind_gust_kt": 6.42
+        }
+      ]
+    },
+    "forecast.wind.hrrr": {
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T20:15:00Z",
+      "expires_at": "2026-12-15T04:00:00Z",
+      "total_subset_bytes": 368092,
+      "checks": [
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 10.6,
+          "raw_wind_from_deg": 164.4,
+          "raw_wind_gust_kt": 17.87,
+          "published_wind_speed_kt": 10.6,
+          "published_wind_from_deg": 164.4,
+          "published_wind_gust_kt": 17.87
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 16.52,
+          "raw_wind_from_deg": 161.0,
+          "raw_wind_gust_kt": 26.9,
+          "published_wind_speed_kt": 16.52,
+          "published_wind_from_deg": 161.0,
+          "published_wind_gust_kt": 26.9
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 9.71,
+          "raw_wind_from_deg": 194.6,
+          "raw_wind_gust_kt": 13.59,
+          "published_wind_speed_kt": 9.71,
+          "published_wind_from_deg": 194.6,
+          "published_wind_gust_kt": 13.59
+        },
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 17.45,
+          "raw_wind_from_deg": 158.1,
+          "raw_wind_gust_kt": 25.56,
+          "published_wind_speed_kt": 17.45,
+          "published_wind_from_deg": 158.1,
+          "published_wind_gust_kt": 25.56
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 17.86,
+          "raw_wind_from_deg": 164.9,
+          "raw_wind_gust_kt": 26.53,
+          "published_wind_speed_kt": 17.86,
+          "published_wind_from_deg": 164.9,
+          "published_wind_gust_kt": 26.53
+        },
+        {
+          "region": "north-atlantic",
+          "station": "east_north_atlantic",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": false,
+          "raw_wind_speed_kt": null,
+          "raw_wind_from_deg": null,
+          "published_wind_speed_kt": null,
+          "published_wind_from_deg": null,
+          "note": "Outside NOAA HRRR 3 km CONUS Lambert Conformal Conic domain (~east of 60.9W / north of 52.6N); no silent substitution performed."
+        }
+      ]
+    },
+    "forecast.wind.ecmwf-ifs": {
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:00:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "total_subset_bytes": 388343,
+      "checks": [
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 14.91,
+          "raw_wind_from_deg": 162.3,
+          "raw_wind_gust_kt": null,
+          "published_wind_speed_kt": 14.91,
+          "published_wind_from_deg": 162.3,
+          "published_wind_gust_kt": null
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 20.23,
+          "raw_wind_from_deg": 160.5,
+          "raw_wind_gust_kt": 26.71,
+          "published_wind_speed_kt": 20.23,
+          "published_wind_from_deg": 160.5,
+          "published_wind_gust_kt": 26.71
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 11.38,
+          "raw_wind_from_deg": 216.1,
+          "raw_wind_gust_kt": 13.77,
+          "published_wind_speed_kt": 11.38,
+          "published_wind_from_deg": 216.1,
+          "published_wind_gust_kt": 13.77
+        },
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 17.01,
+          "raw_wind_from_deg": 160.0,
+          "raw_wind_gust_kt": 24.43,
+          "published_wind_speed_kt": 17.01,
+          "published_wind_from_deg": 160.0,
+          "published_wind_gust_kt": 24.43
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 21.6,
+          "raw_wind_from_deg": 165.1,
+          "raw_wind_gust_kt": 27.87,
+          "published_wind_speed_kt": 21.6,
+          "published_wind_from_deg": 165.1,
+          "published_wind_gust_kt": 27.87
+        },
+        {
+          "region": "north-atlantic",
+          "station": "east_north_atlantic",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 6.01,
+          "raw_wind_from_deg": 322.3,
+          "raw_wind_gust_kt": 9.65,
+          "published_wind_speed_kt": 6.01,
+          "published_wind_from_deg": 322.3,
+          "published_wind_gust_kt": 9.65
+        }
+      ]
+    },
+    "forecast.wind.dwd-icon": {
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:30:00Z",
+      "expires_at": "2026-12-15T05:00:00Z",
+      "total_subset_bytes": 386578,
+      "checks": [
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-14T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 9.7,
+          "raw_wind_from_deg": 161.3,
+          "raw_wind_gust_kt": null,
+          "published_wind_speed_kt": 9.7,
+          "published_wind_from_deg": 161.3,
+          "published_wind_gust_kt": null
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 13.17,
+          "raw_wind_from_deg": 158.7,
+          "raw_wind_gust_kt": 20.29,
+          "published_wind_speed_kt": 13.17,
+          "published_wind_from_deg": 158.7,
+          "published_wind_gust_kt": 20.29
+        },
+        {
+          "region": "harbor",
+          "station": "macmillan_pier",
+          "valid_time": "2026-12-15T18:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 6.93,
+          "raw_wind_from_deg": 213.4,
+          "raw_wind_gust_kt": 13.77,
+          "published_wind_speed_kt": 6.93,
+          "published_wind_from_deg": 213.4,
+          "published_wind_gust_kt": 13.77
+        },
+        {
+          "region": "cape-cod-bay",
+          "station": "cape_cod_bay",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 12.77,
+          "raw_wind_from_deg": 148.8,
+          "raw_wind_gust_kt": 17.12,
+          "published_wind_speed_kt": 12.77,
+          "published_wind_from_deg": 148.8,
+          "published_wind_gust_kt": 17.12
+        },
+        {
+          "region": "new-england",
+          "station": "offshore_gulf_of_maine",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 19.93,
+          "raw_wind_from_deg": 166.1,
+          "raw_wind_gust_kt": 26.47,
+          "published_wind_speed_kt": 19.93,
+          "published_wind_from_deg": 166.1,
+          "published_wind_gust_kt": 26.47
+        },
+        {
+          "region": "north-atlantic",
+          "station": "east_north_atlantic",
+          "valid_time": "2026-12-15T00:00:00Z",
+          "in_coverage": true,
+          "raw_wind_speed_kt": 3.68,
+          "raw_wind_from_deg": 343.4,
+          "raw_wind_gust_kt": 6.77,
+          "published_wind_speed_kt": 3.68,
+          "published_wind_from_deg": 343.4,
+          "published_wind_gust_kt": 6.77
+        }
+      ]
+    }
+  }
+}

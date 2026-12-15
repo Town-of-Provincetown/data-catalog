@@ -21,6 +21,10 @@ def _encode_json(obj: Any) -> str:
     return json.dumps(obj, indent=2, sort_keys=False, allow_nan=False) + "\n"
 
 
+def _encode_compact_json(obj: Any) -> str:
+    return json.dumps(obj, separators=(",", ":"), sort_keys=False, allow_nan=False) + "\n"
+
+
 def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -136,7 +140,7 @@ def publish_run(
             rel_subset_path = Path(layer) / f"{region}.json"
             abs_subset_path = stage_dir / rel_subset_path
             abs_subset_path.parent.mkdir(parents=True, exist_ok=True)
-            raw = _encode_json(subset).encode("utf-8")
+            raw = _encode_compact_json(subset).encode("utf-8")
             abs_subset_path.write_bytes(raw)
             digest = _sha256_bytes(raw)
             checksum_lines.append(f"{digest}  {rel_subset_path.as_posix()}")

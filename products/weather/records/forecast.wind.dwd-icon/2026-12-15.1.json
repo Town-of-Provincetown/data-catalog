@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "forecast.wind.dwd-icon",
+  "edition": "2026-12-15.1",
+  "title": "DWD ICON Global regional 10 m wind forecast subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Deutscher Wetterdienst (DWD Open Data)",
+  "source_key": "dwd-icon-global-wind",
+  "citation": "DWD Open Data v1 ICON Global GRIB2 repository (https://opendata.dwd.de/weather/nwp/v1/m/icon/p/), verified 2026-12-15T00:45:00Z.",
+  "vintage": "rolling 6-hourly runs (00/06/12/18Z, 0..48h subset)",
+  "retrieved_at": "2026-12-15T00:45:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Fetches U_10M, V_10M, and VMAX_10M (steps >= 3h) on the global icosahedral R3B7 mesh alongside CLAT/CLON coordinates, maps nearest cells via spherical KD-tree, and converts m/s to knots with meteorological bearings.",
+  "quality": "Verified against live DWD ICON 2026-12-14T18:00:00Z GRIB2 messages via eccodes. VMAX_10M gusts are absent at step 0h and reported as null.",
+  "rights": {
+    "access": "public",
+    "license": "CC BY 4.0 / GeoNutzV (DWD Open Data)",
+    "evidence": "DWD Open Data CC BY 4.0 / GeoNutzV terms and verified HTTPS GET responses on 2026-12-15T00:45:00Z.",
+    "attribution": "Deutscher Wetterdienst (DWD) ICON Global (CC BY 4.0)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.wind.dwd-icon/; expire run after 13 hours from run_time.",
+    "fields": [
+      "u10_ms",
+      "v10_ms",
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg",
+      "wind_toward_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude (sampled from DWD ICON R3B7 icosahedral mesh via CLAT/CLON)",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "~13 km global icosahedral mesh",
+    "nodata": "null for unavailable fields (such as step 0h VMAX_10M gusts)",
+    "uncertainty": "Global ~13 km icosahedral NWP grid; does not resolve local pier wind sheltering"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/",
+    "request": "GET <VAR>/r/<YYYY-MM-DDTHH:00>/s/PT<HHH>H00M.grib2 for U_10M, V_10M, VMAX_10M, CLAT, CLON",
+    "response_mapping": "U_10M/V_10M -> u10_ms, v10_ms, wind_speed_kt, wind_from_deg, wind_toward_deg; VMAX_10M -> wind_gust_kt",
+    "max_age_seconds": 46800
+  },
+  "update": {
+    "cadence": "6-hourly upstream runs (00/06/12/18Z), ~4h30m publication delay",
+    "checked_at": "2026-12-15T00:45:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another model."
+  }
+}

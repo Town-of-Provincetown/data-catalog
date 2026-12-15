@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "forecast.wind.gfs",
+  "edition": "2026-12-15.1",
+  "title": "NOAA GFS 0.25-degree regional 10 m wind forecast subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "source_key": "noaa-gfs-0p25-wind",
+  "citation": "NOAA GFS 0.25-degree GRIB2 Open Data on AWS S3 (https://noaa-gfs-bdp-pds.s3.amazonaws.com/), verified 2026-12-15T00:45:00Z.",
+  "vintage": "rolling 6-hourly synoptic runs (00/06/12/18Z, 0..48h horizon)",
+  "retrieved_at": "2026-12-15T00:45:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts UGRD:10 m above ground, VGRD:10 m above ground, and GUST:surface via .idx byte ranges, converts m/s to knots (1.9438444924406048), derives meteorological wind_from_deg and wind_toward_deg with calm (<0.05 m/s) null handling, and subsets across the five Harbormaster Forecast regional views.",
+  "quality": "Verified against live GFS 2026-12-14T18:00:00Z GRIB2 messages via eccodes. Coarse 0.25-degree (~25 km) grid does not resolve Provincetown harbor wind sheltering.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA Open Data Dissemination program and verified HTTPS GET responses on 2026-12-15T00:45:00Z.",
+    "attribution": "NOAA NCEP Global Forecast System (GFS 0.25 deg)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.wind.gfs/; expire run after 13 hours from run_time.",
+    "fields": [
+      "u10_ms",
+      "v10_ms",
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg",
+      "wind_toward_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.25 deg global regular lat-lon (~25 km)",
+    "nodata": "null for missing or unresolvable values",
+    "uncertainty": "Synoptic-scale gridded NWP forecast; not a local anemometer reading"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/",
+    "request": "GET gfs.<YYYYMMDD>/<CC>/atmos/gfs.t<CC>z.pgrb2.0p25.f<HHH> (.idx byte ranges for UGRD/VGRD 10m and GUST surface)",
+    "response_mapping": "UGRD/VGRD -> u10_ms, v10_ms, wind_speed_kt, wind_from_deg, wind_toward_deg; GUST -> wind_gust_kt",
+    "max_age_seconds": 46800
+  },
+  "update": {
+    "cadence": "6-hourly upstream synoptic cycles (00/06/12/18Z), ~4h15m publication delay",
+    "checked_at": "2026-12-15T00:45:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another model."
+  }
+}

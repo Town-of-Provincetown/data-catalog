@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "weather.history-harbor",
+  "edition": "2026-12-15.1",
+  "title": "Provincetown Harbor WeatherLink historical archive interface",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown via Davis WeatherLink",
+  "source_key": "weatherlink-harbor-history",
+  "citation": "Town steward decision in issue #131 (policy/weatherlink-harbor.json, 2026-12-15.1) and Davis WeatherLink v2 historic archive API specification.",
+  "vintage": "2026-12-15 (candidate historical archive pending credentials and live verification)",
+  "retrieved_at": "2026-12-15T05:36:16Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather"],
+  "parents": [
+    {"id": "weather.station-harbor", "edition": "2026-12-15.1"}
+  ],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Backfills Davis WeatherLink historic intervals in windows of at most 24 hours with checkpoint recovery, preserves interval-end semantics across 5-minute and 15-minute intervals, reconciles late corrections monotonically, excludes diagnostics/restricted identifiers, and generates monthly CSV/JSON exports with SHA-256 manifests.",
+  "quality": "Verified offline against synthetic fixtures and late-correction test suites for idempotency, interruption/resume, 15-minute interval handling, inaccessible-history fallback, public field allowlists, and Davis-offline restore. Live backfill and Davis historic comparison remain pending credentials in #135.",
+  "rights": {
+    "access": "public",
+    "license": "Town steward authorization pending Davis provider terms verification",
+    "evidence": "Steward approval in issue #131; indefinite Town archive and public CSV/JSON exports approved subject to provider terms verification and field redaction.",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "redistribution": "unknown",
+    "cache": "Indefinite Town PostgreSQL archive with 30-day daily backups and independent monthly Town-controlled backup.",
+    "fields": [
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg_true",
+      "wind_gust_from_deg_true",
+      "temp_f",
+      "temp_hi_f",
+      "temp_lo_f",
+      "rh_pct",
+      "dew_point_f",
+      "bar_sea_level_inhg",
+      "bar_sea_level_hpa",
+      "bar_absolute_inhg",
+      "rain_rate_in_hr",
+      "rain_in",
+      "solar_wm2",
+      "uv_index"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.184, 42.048, -70.180, 42.051],
+    "vertical": "none",
+    "resolution": "single harbor station, interval-end archive (5-min or 15-min)",
+    "nodata": "null for missing sensors or unrecoverable upstream gaps",
+    "uncertainty": "Interval-end timestamps follow Davis arch_int; unavailable gaps preserved explicitly without synthetic gap-filling"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 interval-end (observed_at = window_end_at, window = (window_start_at, window_end_at]); displayed in America/New_York"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Metadata-only candidate archive interface pending Davis credentials, live historic backfill, and #135 promotion."
+  },
+  "update": {
+    "cadence": "hourly recent-interval overlap reconciliation, nightly gap audit, monthly public export",
+    "checked_at": "2026-12-15T05:36:16Z",
+    "on_failure": "Retain existing archive and checkpoints; mark inaccessible history unavailable while continuing current snapshots."
+  }
+}

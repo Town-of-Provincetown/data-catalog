@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "supplement_id": "v4-usgs-macmillan",
+  "edition": "2026-12-15.1",
+  "base_release": "v1.0.0",
+  "base_index_path": "releases/v1/index.json",
+  "base_index_sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+  "previous_version": null,
+  "publisher_revision": 1,
+  "reviewed_by": "Town of Provincetown Harbormaster (@provincetown-harbormaster) via #142",
+  "status": "approved",
+  "selected_records": [
+    {
+      "id": "water.station-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "owner": "water",
+      "status": "candidate",
+      "sha256": "17b6f7acc9a34344835477bafd4de9edd9fad5ce9c1d47d89827c2879886333b"
+    },
+    {
+      "id": "water.station-usgs-macmillan",
+      "edition": "2026-12-15.2",
+      "owner": "water",
+      "status": "approved",
+      "sha256": "0682cd9b51b1a76837a9332e17098c6cdc7a8b7b24babac141a1df32d9d82f60"
+    },
+    {
+      "id": "water.observed-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "owner": "water",
+      "status": "candidate",
+      "sha256": "6ff58e3b86c324227b1b20c35f343649e51dd0bfd7f3bf847a435a9ac2190495"
+    },
+    {
+      "id": "water.observed-usgs-macmillan",
+      "edition": "2026-12-15.2",
+      "owner": "water",
+      "status": "approved",
+      "sha256": "3a4c147cc42c3adcbd4482576ec2c03eb579e156efa0b4f32aea1edff9a587ec"
+    },
+    {
+      "id": "water.history-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "owner": "water",
+      "status": "candidate",
+      "sha256": "a8e48662b0453fb9e462afe88d04d42895ee42de6974283ca105dbb16f34b756"
+    },
+    {
+      "id": "water.history-usgs-macmillan",
+      "edition": "2026-12-15.2",
+      "owner": "water",
+      "status": "approved",
+      "sha256": "67251f0ca9aa75847c439d3337fa58471a87e1236daa6ed50b96fdd4260b173e"
+    },
+    {
+      "id": "water.summary-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "owner": "water",
+      "status": "approved",
+      "sha256": "b757430ef872d4a02024953e05e41d5feb32273eadd391c5b8267daff09fbc34"
+    }
+  ]
+}

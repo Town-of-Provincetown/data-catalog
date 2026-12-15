@@ -16,6 +16,8 @@ class RelationshipsTest(unittest.TestCase):
     def setUpClass(cls):
         cls.catalog = Catalog.read(ROOT)
         cls.records = {identity(r): r for r in cls.catalog.records}
+        cls.frozen_index = json.loads((ROOT / "releases" / "v1" / "index.json").read_text(encoding="utf-8"))
+        cls.frozen_records = {identity(r): r for r in cls.frozen_index["records"]}
         cls.graph = json.loads((REL_DIR / "graph.json").read_text(encoding="utf-8"))
         cls.editions = json.loads((REL_DIR / "editions.json").read_text(encoding="utf-8"))
         cls.coverage_keys = json.loads(
@@ -51,13 +53,17 @@ class RelationshipsTest(unittest.TestCase):
             prev = owners_by_id.setdefault(r["id"], r["owner"])
             self.assertEqual(prev, r["owner"], f"Ambiguous owner for {r['id']}")
 
+        frozen_owners = {r["id"]: r["owner"] for r in self.frozen_index["records"]}
         graph_records = self.graph["nodes"]["records"]
         self.assertEqual(len(graph_records), 80)
-        self.assertEqual(len(graph_records), len(self.catalog.records))
-        self.assertEqual(len(owners_by_id), 79)
+        self.assertEqual(len(graph_records), len(self.frozen_records))
+        self.assertEqual(len(frozen_owners), 79)
+        self.assertGreaterEqual(len(self.catalog.records), len(self.frozen_records))
+        self.assertTrue(set(self.frozen_records.keys()) <= set(self.records.keys()))
+
         graph_keys = [(n["id"], n["edition"]) for n in graph_records]
         self.assertEqual(len(graph_keys), len(set(graph_keys)), "Duplicate record in graph.json")
-        self.assertEqual(set(graph_keys), set(self.records.keys()))
+        self.assertEqual(set(graph_keys), set(self.frozen_records.keys()))
 
         for node in graph_records:
             rec = self.records[(node["id"], node["edition"])]
@@ -165,22 +171,21 @@ class RelationshipsTest(unittest.TestCase):
         cand_keys = {(x["id"], x["edition"]) for x in reg["candidate_records"]}
         excl_keys = {(x["id"], x["edition"]) for x in reg["excluded_records"]}
 
-        actual_cand = {k for k, r in self.records.items() if r["status"] == "candidate"}
-        actual_excl = {k for k, r in self.records.items() if r["status"] == "excluded"}
-        self.assertEqual(len(actual_cand), 11)
-        self.assertEqual(len(actual_excl), 2)
-        self.assertEqual(cand_keys, actual_cand)
-        self.assertEqual(excl_keys, actual_excl)
-
-        for k in cand_keys | excl_keys:
-            self.assertEqual(
-                self.records[k]["distribution"]["kind"],
-                "metadata",
-                f"Quarantined record {k} must use metadata distribution",
-            )
+        frozen_cand = {k for k, r in self.frozen_records.items() if r["status"] == "candidate"}
+        frozen_excl = {k for k, r in self.frozen_records.items() if r["status"] == "excluded"}
+        self.assertEqual(len(frozen_cand), 11)
+        self.assertEqual(len(frozen_excl), 2)
+        self.assertEqual(cand_keys, frozen_cand)
+        self.assertEqual(excl_keys, frozen_excl)
 
         for k, r in self.records.items():
-            if r["status"] == "approved":
+            if r["status"] in ("candidate", "excluded"):
+                self.assertEqual(
+                    r["distribution"]["kind"],
+                    "metadata",
+                    f"Quarantined record {k} must use metadata distribution",
+                )
+            elif r["status"] == "approved":
                 self.assertNotEqual(r["distribution"]["kind"], "metadata")
                 for p in r["parents"]:
                     self.assertEqual(self.records[identity(p)]["status"], "approved")

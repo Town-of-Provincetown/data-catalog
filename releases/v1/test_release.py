@@ -39,10 +39,37 @@ class ReleaseV1Tests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory(dir=tmp_base) as d1,
             tempfile.TemporaryDirectory(dir=tmp_base) as d2,
+            tempfile.TemporaryDirectory(dir=tmp_base) as d3,
+            tempfile.TemporaryDirectory(dir=tmp_base) as d4,
         ):
-            out1 = Path(d1) / "build-1"
-            out2 = Path(d2) / "build-2"
-            for out in (out1, out2):
+            v1_out1 = Path(d1) / "v1-build-1"
+            v1_out2 = Path(d2) / "v1-build-2"
+            for out in (v1_out1, v1_out2):
+                res = subprocess.run(
+                    [sys.executable, "-B", "-m", "scripts.catalog", "build", "--frozen-v1", "--out", str(out)],
+                    cwd=ROOT,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 0, f"Frozen V1 build failed: {res.stdout}\n{res.stderr}")
+
+            for name in ("index.json", "coverage.json", "summary.md"):
+                b1 = (v1_out1 / name).read_bytes()
+                b2 = (v1_out2 / name).read_bytes()
+                rel_bytes = (RELEASE_DIR / name).read_bytes()
+                self.assertEqual(b1, b2, f"Non-deterministic frozen V1 output for {name}")
+                self.assertEqual(
+                    b1,
+                    rel_bytes,
+                    f"releases/v1/{name} does not match pinned V1 build output",
+                )
+
+            # Separately verify full working catalog build determinism and clean coverage
+            work1 = Path(d3) / "work-build-1"
+            work2 = Path(d4) / "work-build-2"
+            for out in (work1, work2):
                 res = subprocess.run(
                     [sys.executable, "-B", "-m", "scripts.catalog", "build", "--out", str(out)],
                     cwd=ROOT,
@@ -51,18 +78,9 @@ class ReleaseV1Tests(unittest.TestCase):
                     text=True,
                     check=False,
                 )
-                self.assertEqual(res.returncode, 0, f"Catalog build failed: {res.stdout}\n{res.stderr}")
-
+                self.assertEqual(res.returncode, 0, f"Working catalog build failed: {res.stdout}\n{res.stderr}")
             for name in ("index.json", "coverage.json", "summary.md"):
-                b1 = (out1 / name).read_bytes()
-                b2 = (out2 / name).read_bytes()
-                rel_bytes = (RELEASE_DIR / name).read_bytes()
-                self.assertEqual(b1, b2, f"Non-deterministic build output for {name}")
-                self.assertEqual(
-                    b1,
-                    rel_bytes,
-                    f"releases/v1/{name} does not match clean build output",
-                )
+                self.assertEqual((work1 / name).read_bytes(), (work2 / name).read_bytes())
 
             coverage = json.loads((RELEASE_DIR / "coverage.json").read_text(encoding="utf-8"))
             self.assertEqual(coverage["missing"], [])

@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.request import urlopen
 from urllib.parse import quote
 import hashlib, json, sys, subprocess, re
+from urllib.error import HTTPError
 from forecast.validator import validate_catalog_index, validate_health_report
 
 URL='https://town-of-provincetown.github.io/data-catalog/'
@@ -18,6 +19,16 @@ def files(root):
 def snapshot(root):
     index='data/forecasts/index.json'
     before=fetch(index)
+    try:
+        revision=fetch('revision.txt')
+    except HTTPError as exc:
+        if exc.code!=404:
+            raise
+    else:
+        if not re.fullmatch(rb'[a-f0-9]{40}\n?',revision):
+            raise ValueError('Unknown production revision')
+        root.mkdir(parents=True,exist_ok=True)
+        (root/'revision.txt').write_bytes(revision)
     names=set(subprocess.check_output(['git','ls-tree','-r','--name-only','HEAD','browser'],text=True).splitlines())
     names={n[len('browser/'):] for n in names if not n.startswith('browser/data/forecasts/')}
     def save(n):

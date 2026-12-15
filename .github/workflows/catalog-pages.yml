@@ -11,7 +11,7 @@ concurrency:
 jobs:
   preview:
     if: github.ref == 'refs/heads/production'
-    environment: github-pages
+    environment: catalog-publisher
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -72,7 +72,7 @@ jobs:
       - run: echo 'Human deployment review recorded'
   publish:
     needs: [preview, approve]
-    environment: github-pages
+    environment: catalog-publisher
     runs-on: ubuntu-24.04
     permissions:
       contents: write

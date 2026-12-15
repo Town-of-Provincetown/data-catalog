@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "forecast.waves.gfswave",
+  "edition": "2026-12-15.1",
+  "title": "NOAA WAVEWATCH III (GFS-Wave) regional wave, wind-wave, and swell subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "source_key": "noaa-gfswave-regional",
+  "citation": "NOAA GFS-Wave GRIB2 Open Data on AWS S3 (https://noaa-gfs-bdp-pds.s3.amazonaws.com/), verified 2026-12-15T01:02:00Z.",
+  "vintage": "rolling 6-hourly synoptic runs (00/06/12/18Z, 0..48h subset)",
+  "retrieved_at": "2026-12-15T01:02:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["wind", "weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts total sea (HTSGW, PERPW, DIRPW), wind waves (WVHGT, WVPER, WVDIR), and primary swell (SWELL:1, SWPER:1, SWDIR:1) from atlocn.0p16 (Harbor-Northeast) and global.0p25 (North Atlantic), converts m to international ft, computes wave_toward_deg, and masks land cells strictly as null.",
+  "quality": "Verified against live GFS-Wave 2026-12-14T18:00:00Z GRIB2 messages via eccodes. Regional 0.16-degree grid cannot resolve breakwater shelter or individual property wave runup; never add significant wave height to tide or surge.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA Open Data Dissemination program and verified HTTPS GET responses on 2026-12-15T01:02:00Z.",
+    "attribution": "NOAA NCEP Global Forecast System Wave (WAVEWATCH III)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.waves.gfswave/; expire run after 13 hours from run_time.",
+    "fields": [
+      "wave_height_m",
+      "wave_height_ft",
+      "wave_period_s",
+      "wave_from_deg",
+      "wave_toward_deg",
+      "wind_wave_height_ft",
+      "wind_wave_period_s",
+      "wind_wave_from_deg",
+      "swell_height_ft",
+      "swell_period_s",
+      "swell_from_deg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.16 deg NW Atlantic (atlocn.0p16) / 0.25 deg Global (global.0p25)",
+    "nodata": "null for land and masked coastal cells",
+    "uncertainty": "Regional wave model; breakwater shelter and nearshore shoaling inside Provincetown Harbor are unresolved"
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time and 3-hourly valid_times in ISO-8601 UTC Z; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/",
+    "request": "GET gfs.<YYYYMMDD>/<CC>/wave/gridded/gfswave.t<CC>z.{atlocn.0p16,global.0p25}.f<HHH>.grib2 (.idx byte ranges)",
+    "response_mapping": "HTSGW/PERPW/DIRPW -> total sea; WVHGT/WVPER/WVDIR -> wind waves; SWELL:1/SWPER:1/SWDIR:1 -> primary swell",
+    "max_age_seconds": 46800
+  },
+  "update": {
+    "cadence": "6-hourly upstream runs (00/06/12/18Z), ~5h publication delay",
+    "checked_at": "2026-12-15T01:02:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another wave model."
+  }
+}

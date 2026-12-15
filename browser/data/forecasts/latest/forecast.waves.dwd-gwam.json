@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.waves.dwd-gwam",
+  "current_run": "20261214T1200Z",
+  "manifest_path": "runs/forecast.waves.dwd-gwam/20261214T1200Z/manifest.json",
+  "updated_at": "2026-12-15T01:19:36Z",
+  "previous_runs": []
+}

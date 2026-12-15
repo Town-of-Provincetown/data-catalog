@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T00:49:27Z",
+  "generated_at": "2026-12-15T01:22:30Z",
   "data_kind_policy": {
     "observations": "Station and gauge measurements only (e.g., PVHM3 observed, KPVC METAR).",
     "forecasts": "Operational numerical weather and marine model guidance (GFS, HRRR, ECMWF IFS/WAM, DWD ICON/GWAM, GFS-Wave, PVHM3 stageflow forecast).",
@@ -70,6 +70,78 @@
     }
   },
   "datasets": {
+    "forecast.waves.dwd-gwam": {
+      "dataset": "forecast.waves.dwd-gwam",
+      "layer": "waves",
+      "model": "DWD GWAM 0.25deg",
+      "model_id": "dwd-gwam",
+      "provider": "Deutscher Wetterdienst (DWD Open Data)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1200Z",
+      "run_time": "2026-12-14T12:00:00Z",
+      "issued_at": "2026-12-14T17:00:00Z",
+      "expires_at": "2026-12-15T06:00:00Z",
+      "manifest_path": "runs/forecast.waves.dwd-gwam/20261214T1200Z/manifest.json",
+      "latest_path": "latest/forecast.waves.dwd-gwam.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "full",
+        "north-atlantic": "full"
+      },
+      "status": "published"
+    },
+    "forecast.waves.ecmwf-wam": {
+      "dataset": "forecast.waves.ecmwf-wam",
+      "layer": "waves",
+      "model": "ECMWF WAM 0.25deg",
+      "model_id": "ecmwf-wam",
+      "provider": "European Centre for Medium-Range Weather Forecasts (ECMWF Open Data)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:30:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "manifest_path": "runs/forecast.waves.ecmwf-wam/20261214T1800Z/manifest.json",
+      "latest_path": "latest/forecast.waves.ecmwf-wam.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "full",
+        "north-atlantic": "full"
+      },
+      "status": "published"
+    },
+    "forecast.waves.gfswave": {
+      "dataset": "forecast.waves.gfswave",
+      "layer": "waves",
+      "model": "NOAA WAVEWATCH III (GFS-Wave)",
+      "model_id": "gfswave",
+      "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T23:00:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "manifest_path": "runs/forecast.waves.gfswave/20261214T1800Z/manifest.json",
+      "latest_path": "latest/forecast.waves.gfswave.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "full",
+        "north-atlantic": "full"
+      },
+      "status": "published"
+    },
     "forecast.wind.dwd-icon": {
       "dataset": "forecast.wind.dwd-icon",
       "layer": "wind",

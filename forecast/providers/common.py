@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -17,6 +18,7 @@ from scipy.spatial import cKDTree
 USER_AGENT = "TownOfProvincetown-DataCatalog/1.0 (+https://town-of-provincetown.github.io/data-catalog/)"
 
 _LAST_CALL: dict[str, float] = defaultdict(float)
+_RATE_LOCK = threading.Lock()
 
 
 class ProviderFetchError(RuntimeError):
@@ -26,11 +28,12 @@ class ProviderFetchError(RuntimeError):
 def _respect_rate_limit(host_key: str, min_interval_seconds: float) -> None:
     if min_interval_seconds <= 0:
         return
-    now = time.monotonic()
-    elapsed = now - _LAST_CALL[host_key]
-    if elapsed < min_interval_seconds:
-        time.sleep(min_interval_seconds - elapsed)
-    _LAST_CALL[host_key] = time.monotonic()
+    with _RATE_LOCK:
+        now = time.monotonic()
+        elapsed = now - _LAST_CALL[host_key]
+        if elapsed < min_interval_seconds:
+            time.sleep(min_interval_seconds - elapsed)
+        _LAST_CALL[host_key] = time.monotonic()
 
 
 def fetch_bytes(

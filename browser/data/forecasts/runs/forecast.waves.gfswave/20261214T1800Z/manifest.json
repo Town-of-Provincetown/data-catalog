@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.waves.gfswave",
+  "run_id": "20261214T1800Z",
+  "layer": "waves",
+  "model": "NOAA WAVEWATCH III (GFS-Wave)",
+  "model_id": "gfswave",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "data_kind": "forecast",
+  "synthetic": false,
+  "run_time": "2026-12-14T18:00:00Z",
+  "issued_at": "2026-12-14T23:00:00Z",
+  "retrieved_at": "2026-12-15T01:20:17Z",
+  "expires_at": "2026-12-15T07:00:00Z",
+  "valid_from": "2026-12-14T18:00:00Z",
+  "valid_to": "2026-12-16T18:00:00Z",
+  "valid_times": [
+    "2026-12-14T18:00:00Z",
+    "2026-12-14T21:00:00Z",
+    "2026-12-15T00:00:00Z",
+    "2026-12-15T03:00:00Z",
+    "2026-12-15T06:00:00Z",
+    "2026-12-15T09:00:00Z",
+    "2026-12-15T12:00:00Z",
+    "2026-12-15T15:00:00Z",
+    "2026-12-15T18:00:00Z",
+    "2026-12-15T21:00:00Z",
+    "2026-12-16T00:00:00Z",
+    "2026-12-16T03:00:00Z",
+    "2026-12-16T06:00:00Z",
+    "2026-12-16T09:00:00Z",
+    "2026-12-16T12:00:00Z",
+    "2026-12-16T15:00:00Z",
+    "2026-12-16T18:00:00Z"
+  ],
+  "native_step_seconds": 10800,
+  "units": {
+    "wave_height_m": "m",
+    "wave_height_ft": "ft",
+    "wave_period_s": "s",
+    "wave_from_deg": "deg_true",
+    "wave_toward_deg": "deg_true",
+    "wind_wave_height_ft": "ft",
+    "wind_wave_period_s": "s",
+    "wind_wave_from_deg": "deg_true",
+    "swell_height_ft": "ft",
+    "swell_period_s": "s",
+    "swell_from_deg": "deg_true"
+  },
+  "conventions": {
+    "period_measure": "primary_wave_mean_period (PERPW); wind wave mean period (WVPER); primary swell mean period (SWPER)",
+    "bearing_convention": "meteorological_from_true_north",
+    "travel_direction_convention": "(wave_from_deg + 180) % 360 (direction wave crests travel toward)",
+    "partitions_available": {
+      "total_sea": true,
+      "wind_waves": true,
+      "swell": true
+    },
+    "land_mask": "Land and missing ocean cells are strictly null (never zero-filled).",
+    "tide_surge_separation": "Never add significant wave height directly to astronomical tide or PVHM3 storm surge.",
+    "coastal_shelter_limitation": "Regional 0.16-0.25 deg wave grids cannot resolve Provincetown Harbor breakwater shelter, Long Point shoaling, or individual waterfront property exposure."
+  },
+  "grid": {
+    "crs": "EPSG:4326",
+    "native_crs": "EPSG:4326",
+    "resolution": "0.16 deg NW Atlantic (atlocn.0p16, ~18 km) for Harbor-Northeast; 0.25 deg Global (global.0p25) for North Atlantic",
+    "axes": [
+      "longitude",
+      "latitude"
+    ],
+    "domain_bbox_wgs84": [
+      -180.0,
+      -90.0,
+      180.0,
+      90.0
+    ],
+    "horizon_hours": 48,
+    "cycle_hours": 6
+  },
+  "coverage": {
+    "harbor": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -70.26,
+        42.01,
+        -70.13,
+        42.09
+      ],
+      "point_count": 35,
+      "valid_point_count": 35,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "cape-cod-bay": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -70.75,
+        41.68,
+        -69.95,
+        42.15
+      ],
+      "point_count": 45,
+      "valid_point_count": 30,
+      "masked_or_gap_points": 15,
+      "gaps": [
+        "Land and unresolved coastal cells are masked as null; regional grids cannot resolve Provincetown breakwater shelter or property exposure."
+      ]
+    },
+    "new-england": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -71.5,
+        40.75,
+        -66.5,
+        44.5
+      ],
+      "point_count": 88,
+      "valid_point_count": 71,
+      "masked_or_gap_points": 17,
+      "gaps": [
+        "Land and unresolved coastal cells are masked as null; regional grids cannot resolve Provincetown breakwater shelter or property exposure."
+      ]
+    },
+    "northeast": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -77.0,
+        36.0,
+        -64.0,
+        45.5
+      ],
+      "point_count": 140,
+      "valid_point_count": 79,
+      "masked_or_gap_points": 61,
+      "gaps": [
+        "Land and unresolved coastal cells are masked as null; regional grids cannot resolve Provincetown breakwater shelter or property exposure."
+      ]
+    },
+    "north-atlantic": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "point_count": 209,
+      "valid_point_count": 173,
+      "masked_or_gap_points": 36,
+      "gaps": [
+        "Land and unresolved coastal cells are masked as null; regional grids cannot resolve Provincetown breakwater shelter or property exposure."
+      ]
+    }
+  },
+  "provenance": {
+    "catalog_record_id": "forecast.waves.gfswave",
+    "catalog_edition": "2026-12-15.1",
+    "upstream_urls": [
+      "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261214/18/wave/gridded/"
+    ],
+    "source_cycle": "18Z",
+    "recipe": "forecast.providers.noaa_gfswave",
+    "notes": "Uses atlocn.0p16 for Harbor, Cape Cod Bay, New England, and Northeast views and global.0p25 for basin-scale North Atlantic view."
+  },
+  "license": "U.S. Government public domain (17 U.S.C. 105)",
+  "attribution": "NOAA NCEP Global Forecast System Wave (WAVEWATCH III)",
+  "redistribution": "permitted",
+  "limitations": [
+    "0.16 deg (~18 km) regional and 0.25 deg global ocean grids cannot resolve Provincetown Harbor breakwater shelter, Long Point wave refraction, or individual property exposure.",
+    "Land cells and shallow masked coastal cells are strictly null (never zero-filled).",
+    "Never add significant wave height directly to astronomical tide or PVHM3 storm surge."
+  ],
+  "missing_value": null,
+  "completeness": {
+    "expected_steps": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48
+    ],
+    "present_steps": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48
+    ],
+    "missing_steps": [],
+    "complete": true,
+    "mixed_runs": false,
+    "run_times_found": [
+      "2026-12-14T18:00:00Z"
+    ]
+  },
+  "subsets": {
+    "cape-cod-bay": {
+      "region": "cape-cod-bay",
+      "path": "waves/cape-cod-bay.json",
+      "sha256": "dfba3f88e55878a0ca8a97eba4761bea5a064edc61f351b73bf30647520e02f3",
+      "bytes": 64777,
+      "status": "full"
+    },
+    "harbor": {
+      "region": "harbor",
+      "path": "waves/harbor.json",
+      "sha256": "81972f6b89ec43f83e0d78766c34620e22d682cfc27b62f1bff3aba5d8275352",
+      "bytes": 55949,
+      "status": "full"
+    },
+    "new-england": {
+      "region": "new-england",
+      "path": "waves/new-england.json",
+      "sha256": "2f5d66f1b1a782819f26b029321993324cb8caeea723fa073ad68401ef795901",
+      "bytes": 109135,
+      "status": "full"
+    },
+    "north-atlantic": {
+      "region": "north-atlantic",
+      "path": "waves/north-atlantic.json",
+      "sha256": "942be335224da637db9632f92583dc38479c72eea89b935e67a15b99585754f7",
+      "bytes": 234791,
+      "status": "full"
+    },
+    "northeast": {
+      "region": "northeast",
+      "path": "waves/northeast.json",
+      "sha256": "cb5ff8d6eb3ef7e67a66a02d2af3bc7d23f3af59b1cced329475a034d6e23b21",
+      "bytes": 158761,
+      "status": "full"
+    }
+  }
+}

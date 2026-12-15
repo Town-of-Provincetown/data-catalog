@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "water.station-usgs-macmillan",
+  "edition": "2026-12-15.1",
+  "title": "MacMillan Pier USGS-420259070105600 tide gauge metadata and series profile",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "U.S. Geological Survey (USGS) National Water Information System",
+  "source_key": "USGS-420259070105600",
+  "citation": "USGS OGC API monitoring-locations/USGS-420259070105600, time-series-metadata/5a8911f1ef0b473dbbb3e5f0ea5618b5, and USGS SIR 2020-5048 p.27 (checked 2026-12-15T05:56:00Z).",
+  "vintage": "2014-12-31T05:00:00Z to present (checked 2026-12-15)",
+  "retrieved_at": "2026-12-15T05:56:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["water"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Pins USGS monitoring location USGS-420259070105600 primary gage-height series 5a8911f1ef0b473dbbb3e5f0ea5618b5 (parameter 00065, statistic 00011) in native feet NAVD88 (0.0 ft gage zero altitude).",
+  "quality": "Verified against live USGS OGC API metadata on 2026-12-15T05:56:00Z; altitude accuracy 0.02 ft via surveyed level method. Kept strictly separate from NOAA PVHM3/8446121 MLLW datum and flood thresholds.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "USGS copyrights and credits guidance, provisional-data statement, and steward policy policy/usgs-macmillan.json (2026-12-15.1).",
+    "attribution": "U.S. Geological Survey (USGS) National Water Information System, station USGS-420259070105600, via Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Station metadata cacheable; observe provisional-data disclaimers on recent gauge series.",
+    "fields": [
+      "station",
+      "monitoring_location_id",
+      "monitoring_location_name",
+      "time_series_id",
+      "parameter_code",
+      "statistic_id",
+      "unit",
+      "vertical_datum",
+      "gage_zero_altitude_ft_navd88",
+      "latitude",
+      "longitude",
+      "begin_utc",
+      "attribution"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic longitude, geodetic latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1823, 42.0497, -70.1822, 42.0498],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "1988",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "single gauge (USGS-420259070105600), 15-min historical / 6-min since 2026-10-27T19:06:00Z",
+    "nodata": "null value or explicit missing telemetry interval",
+    "uncertainty": "Level accuracy 0.02 ft NAVD88 (USGS SIR 2020-5048 p.27); never apply NOAA MLLW thresholds directly"
+  },
+  "time": {
+    "meaning": "static",
+    "basis": "UTC ISO-8601 verification timestamp (Z); station local civil display in America/New_York"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Metadata-only candidate edition during #141 verification; approved service edition registered in #152."
+  },
+  "update": {
+    "cadence": "yearly or on USGS datum/series metadata change",
+    "checked_at": "2026-12-15T05:56:00Z",
+    "on_failure": "Retain last verified station metadata and exclude from MLLW displays."
+  }
+}

@@ -20,3 +20,8 @@ Checked via read-only HTTPS GET on `2026-12-14T18:41:35Z`:
 | `datagetter?product=predictions` | `water.astronomical` | `t` (`YYYY-MM-DD HH:MM` GMT -> `Z`) -> `valid_at`, `v` -> ft MLLW | 10-day horizon (`now + 10*DAY`); astronomical tide only, no surge |
 
 All UTC timestamps are displayed in `America/New_York` via `Intl.DateTimeFormat`, preserving DST spring-forward (23-hour day) and fall-back (25-hour day) transitions without assuming fixed 24-hour calendar days in chart tick loops.
+
+## Related V4 Gauge Survey
+
+- [USGS MacMillan Pier Tide Gauge (`USGS-420259070105600`, `NAVD88`, `#141`)](usgs.md) — separate feet NAVD88 observation series; NOAA `PVHM3` and `8446121` MLLW products above remain untouched.
+

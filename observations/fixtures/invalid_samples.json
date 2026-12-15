@@ -1,0 +1,57 @@
+{
+  "fixture_note": "Negative conformance fixtures that must be rejected by both Python and Node contract validators.",
+  "mismatched_unit": {
+    "version": 1,
+    "station": "usgs-macmillan",
+    "sensor": "gage_height",
+    "source": "usgs",
+    "kind": "current",
+    "observed_at": "2026-12-15T05:00:00Z",
+    "retrieved_at": "2026-12-15T05:01:00Z",
+    "interval_s": 0,
+    "values": { "gage_height_ft_navd88": 1.25 },
+    "units": { "gage_height_ft_navd88": "m" },
+    "quality": "provisional",
+    "synthetic": true
+  },
+  "simulation_as_live": {
+    "version": 1,
+    "station": "usgs-macmillan",
+    "sensor": "gage_height",
+    "source": "usgs",
+    "kind": "simulation",
+    "observed_at": "2026-12-15T05:00:00Z",
+    "retrieved_at": "2026-12-15T05:01:00Z",
+    "interval_s": 0,
+    "values": { "gage_height_ft_navd88": 9.99 },
+    "quality": "ok",
+    "synthetic": true
+  },
+  "non_utc_timestamp": {
+    "version": 1,
+    "station": "example",
+    "sensor": "outdoor",
+    "source": "weatherlink",
+    "kind": "current",
+    "observed_at": "2026-11-01T01:00:00-05:00",
+    "retrieved_at": "2026-11-01T06:01:00Z",
+    "interval_s": 0,
+    "values": { "wind_speed_kt": 8 },
+    "quality": "ok",
+    "synthetic": true
+  },
+  "stale_observation": {
+    "version": 1,
+    "station": "usgs-macmillan",
+    "sensor": "gage_height",
+    "source": "usgs",
+    "kind": "current",
+    "observed_at": "2026-12-15T04:00:00Z",
+    "retrieved_at": "2026-12-15T04:02:00Z",
+    "expires_at": "2026-12-15T04:20:00Z",
+    "interval_s": 0,
+    "values": { "gage_height_ft_navd88": 2.1 },
+    "quality": "provisional",
+    "synthetic": true
+  }
+}

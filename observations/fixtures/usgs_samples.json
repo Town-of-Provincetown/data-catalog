@@ -1,0 +1,120 @@
+{
+  "fixture_note": "Synthetic USGS MacMillan Pier contract test fixtures covering zero, negative, provisional, revised, and DST fall-back repeated hour cases.",
+  "synthetic": true,
+  "records": [
+    {
+      "version": 1,
+      "dataset": "water.observed-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "station": "usgs-macmillan",
+      "sensor": "gage_height",
+      "source": "usgs",
+      "series": "5a8911f1ef0b473dbbb3e5f0ea5618b5",
+      "statistic": "00011",
+      "kind": "current",
+      "observed_at": "2026-11-01T05:00:00Z",
+      "window_start_at": null,
+      "window_end_at": null,
+      "interval_s": 0,
+      "retrieved_at": "2026-11-01T05:04:00Z",
+      "provider_revised_at": "2026-11-01T05:03:00Z",
+      "expires_at": "2026-11-01T05:20:00Z",
+      "values": {
+        "gage_height_ft_navd88": 0.0
+      },
+      "units": {
+        "gage_height_ft_navd88": "ft"
+      },
+      "vertical_reference": {
+        "datum": "NAVD88",
+        "epoch": null,
+        "units": "ft",
+        "positive": "up"
+      },
+      "quality": "provisional",
+      "approval_status": "Provisional",
+      "qualifier": null,
+      "permitted_fields": ["gage_height_ft_navd88"],
+      "attribution": "U.S. Geological Survey (USGS) via Town of Provincetown",
+      "mapping_version": "usgs-v1",
+      "withdrawn": false,
+      "synthetic": true
+    },
+    {
+      "version": 1,
+      "dataset": "water.history-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "station": "usgs-macmillan",
+      "sensor": "gage_height",
+      "source": "usgs",
+      "series": "5a8911f1ef0b473dbbb3e5f0ea5618b5",
+      "statistic": "00011",
+      "kind": "current",
+      "observed_at": "2026-11-01T06:00:00Z",
+      "window_start_at": null,
+      "window_end_at": null,
+      "interval_s": 0,
+      "retrieved_at": "2026-11-01T06:04:00Z",
+      "provider_revised_at": "2026-11-01T06:03:00Z",
+      "expires_at": "2026-11-01T06:20:00Z",
+      "values": {
+        "gage_height_ft_navd88": -0.42
+      },
+      "units": {
+        "gage_height_ft_navd88": "ft"
+      },
+      "vertical_reference": {
+        "datum": "NAVD88",
+        "epoch": null,
+        "units": "ft",
+        "positive": "up"
+      },
+      "quality": "provisional",
+      "approval_status": "Provisional",
+      "qualifier": null,
+      "permitted_fields": ["gage_height_ft_navd88"],
+      "attribution": "U.S. Geological Survey (USGS) via Town of Provincetown",
+      "mapping_version": "usgs-v1",
+      "withdrawn": false,
+      "synthetic": true
+    },
+    {
+      "version": 1,
+      "dataset": "water.history-usgs-macmillan",
+      "edition": "2026-12-15.1",
+      "station": "usgs-macmillan",
+      "sensor": "gage_height",
+      "source": "usgs",
+      "series": "5a8911f1ef0b473dbbb3e5f0ea5618b5",
+      "statistic": "00011",
+      "kind": "current",
+      "observed_at": "2026-11-01T06:00:00Z",
+      "window_start_at": null,
+      "window_end_at": null,
+      "interval_s": 0,
+      "retrieved_at": "2026-11-15T12:00:00Z",
+      "provider_revised_at": "2026-11-15T11:45:00Z",
+      "expires_at": "2026-11-01T06:20:00Z",
+      "values": {
+        "gage_height_ft_navd88": -0.39
+      },
+      "units": {
+        "gage_height_ft_navd88": "ft"
+      },
+      "vertical_reference": {
+        "datum": "NAVD88",
+        "epoch": null,
+        "units": "ft",
+        "positive": "up"
+      },
+      "quality": "approved",
+      "approval_status": "Approved",
+      "qualifier": null,
+      "permitted_fields": ["gage_height_ft_navd88"],
+      "attribution": "U.S. Geological Survey (USGS) via Town of Provincetown",
+      "mapping_version": "usgs-v1",
+      "withdrawn": false,
+      "synthetic": true
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/observations/schema/health-event.schema.json",
+  "title": "V4 Observation Collector and Feed Health Event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "feed_id",
+    "dataset",
+    "station",
+    "provider",
+    "data_kind",
+    "synthetic",
+    "status",
+    "warning",
+    "source_time",
+    "retrieved_at",
+    "last_attempt",
+    "last_success",
+    "next_expected_update",
+    "expires_at",
+    "age_seconds",
+    "max_age_seconds",
+    "http_status",
+    "retained_last_good",
+    "failure_reason",
+    "affected_consumers",
+    "checks"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "feed_id": { "type": "string", "minLength": 1 },
+    "dataset": { "type": "string", "minLength": 1 },
+    "station": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "provider": { "type": "string", "minLength": 1 },
+    "data_kind": { "const": "observation" },
+    "synthetic": { "const": false },
+    "status": { "enum": ["fresh", "stale", "provider_failure", "missing_data", "overdue", "partial"] },
+    "warning": { "type": "boolean" },
+    "source_time": { "type": ["string", "null"] },
+    "retrieved_at": { "type": ["string", "null"] },
+    "provider_revised_at": { "type": ["string", "null"] },
+    "last_attempt": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "last_success": { "type": ["string", "null"] },
+    "next_expected_update": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "expires_at": { "type": ["string", "null"] },
+    "age_seconds": { "type": ["integer", "null"] },
+    "max_age_seconds": { "type": "integer", "minimum": 60 },
+    "http_status": { "type": ["integer", "null"] },
+    "retained_last_good": { "type": "boolean" },
+    "sensor_health": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "observed_at", "expires_at"],
+        "properties": {
+          "status": { "enum": ["fresh", "stale", "missing", "failed", "unavailable"] },
+          "observed_at": { "type": ["string", "null"] },
+          "expires_at": { "type": ["string", "null"] },
+          "age_seconds": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "failure_reason": { "type": ["string", "null"] },
+    "affected_consumers": { "type": "array", "items": { "type": "string" } },
+    "checks": { "type": "object", "additionalProperties": true }
+  }
+}

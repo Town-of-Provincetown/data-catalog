@@ -1,0 +1,1428 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-15T01:47:11Z",
+  "phases": {
+    "baseline": {
+      "schema_version": 1,
+      "generated_at": "2026-12-15T00:00:00Z",
+      "scheduler_interval_seconds": 900,
+      "simulated_outage": false,
+      "summary": {
+        "total_feeds": 15,
+        "fresh": 15,
+        "stale": 0,
+        "provider_failure": 0,
+        "missing_data": 0,
+        "overdue": 0,
+        "warnings": 0
+      },
+      "feeds": {
+        "forecast.pressure.dwd-icon": {
+          "feed_id": "forecast.pressure.dwd-icon",
+          "dataset": "forecast.pressure.dwd-icon",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.ecmwf-ifs": {
+          "feed_id": "forecast.pressure.ecmwf-ifs",
+          "dataset": "forecast.pressure.ecmwf-ifs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.gfs": {
+          "feed_id": "forecast.pressure.gfs",
+          "dataset": "forecast.pressure.gfs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T04:15:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.hrrr": {
+          "feed_id": "forecast.pressure.hrrr",
+          "dataset": "forecast.pressure.hrrr",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T02:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 36000,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.dwd-gwam": {
+          "feed_id": "forecast.waves.dwd-gwam",
+          "dataset": "forecast.waves.dwd-gwam",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T12:00:00Z",
+          "run_time": "2026-12-14T12:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T05:00:00Z",
+          "expires_at": "2026-12-15T06:00:00Z",
+          "age_seconds": 43200,
+          "max_age_seconds": 64800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.ecmwf-wam": {
+          "feed_id": "forecast.waves.ecmwf-wam",
+          "dataset": "forecast.waves.ecmwf-wam",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.gfswave": {
+          "feed_id": "forecast.waves.gfswave",
+          "dataset": "forecast.waves.gfswave",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.dwd-icon": {
+          "feed_id": "forecast.wind.dwd-icon",
+          "dataset": "forecast.wind.dwd-icon",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T05:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.ecmwf-ifs": {
+          "feed_id": "forecast.wind.ecmwf-ifs",
+          "dataset": "forecast.wind.ecmwf-ifs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.gfs": {
+          "feed_id": "forecast.wind.gfs",
+          "dataset": "forecast.wind.gfs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T04:15:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.hrrr": {
+          "feed_id": "forecast.wind.hrrr",
+          "dataset": "forecast.wind.hrrr",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T02:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 21600,
+          "max_age_seconds": 36000,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "water.astronomical": {
+          "feed_id": "water.astronomical",
+          "dataset": "water.astronomical",
+          "data_kind": "astronomical",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-15T00:00:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T00:15:00Z",
+          "expires_at": "2026-12-16T00:00:00Z",
+          "age_seconds": 0,
+          "max_age_seconds": 86400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "water.forecast": {
+          "feed_id": "water.forecast",
+          "dataset": "water.forecast",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T22:00:00Z",
+          "run_time": "2026-12-14T22:00:00Z",
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T00:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 7200,
+          "max_age_seconds": 21600,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "water.observed": {
+          "feed_id": "water.observed",
+          "dataset": "water.observed",
+          "data_kind": "observation",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T23:54:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T00:15:00Z",
+          "expires_at": "2026-12-15T00:14:00Z",
+          "age_seconds": 360,
+          "max_age_seconds": 1200,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "wind.observed": {
+          "feed_id": "wind.observed",
+          "dataset": "wind.observed",
+          "data_kind": "observation",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T23:35:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:00:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T00:15:00Z",
+          "expires_at": "2026-12-15T01:05:00Z",
+          "age_seconds": 1500,
+          "max_age_seconds": 5400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        }
+      }
+    },
+    "outage": {
+      "schema_version": 1,
+      "generated_at": "2026-12-15T00:15:00Z",
+      "scheduler_interval_seconds": 900,
+      "simulated_outage": true,
+      "summary": {
+        "total_feeds": 15,
+        "fresh": 13,
+        "stale": 1,
+        "provider_failure": 1,
+        "missing_data": 0,
+        "overdue": 0,
+        "warnings": 2
+      },
+      "feeds": {
+        "forecast.pressure.dwd-icon": {
+          "feed_id": "forecast.pressure.dwd-icon",
+          "dataset": "forecast.pressure.dwd-icon",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.ecmwf-ifs": {
+          "feed_id": "forecast.pressure.ecmwf-ifs",
+          "dataset": "forecast.pressure.ecmwf-ifs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.gfs": {
+          "feed_id": "forecast.pressure.gfs",
+          "dataset": "forecast.pressure.gfs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T04:15:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.hrrr": {
+          "feed_id": "forecast.pressure.hrrr",
+          "dataset": "forecast.pressure.hrrr",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T02:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 36000,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.dwd-gwam": {
+          "feed_id": "forecast.waves.dwd-gwam",
+          "dataset": "forecast.waves.dwd-gwam",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T12:00:00Z",
+          "run_time": "2026-12-14T12:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T05:00:00Z",
+          "expires_at": "2026-12-15T06:00:00Z",
+          "age_seconds": 44100,
+          "max_age_seconds": 64800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.ecmwf-wam": {
+          "feed_id": "forecast.waves.ecmwf-wam",
+          "dataset": "forecast.waves.ecmwf-wam",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.gfswave": {
+          "feed_id": "forecast.waves.gfswave",
+          "dataset": "forecast.waves.gfswave",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.dwd-icon": {
+          "feed_id": "forecast.wind.dwd-icon",
+          "dataset": "forecast.wind.dwd-icon",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T05:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.ecmwf-ifs": {
+          "feed_id": "forecast.wind.ecmwf-ifs",
+          "dataset": "forecast.wind.ecmwf-ifs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.gfs": {
+          "feed_id": "forecast.wind.gfs",
+          "dataset": "forecast.wind.gfs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "provider_failure",
+          "warning": true,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T04:15:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 46800,
+          "http_status": 503,
+          "retained_last_good": true,
+          "failure_reason": "Simulated outage active for forecast.wind.gfs; retaining last complete verified run 20261214T1800Z with original timestamps",
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "simulated_outage": true,
+            "upstream_ok": false
+          }
+        },
+        "forecast.wind.hrrr": {
+          "feed_id": "forecast.wind.hrrr",
+          "dataset": "forecast.wind.hrrr",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T02:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 22500,
+          "max_age_seconds": 36000,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "water.astronomical": {
+          "feed_id": "water.astronomical",
+          "dataset": "water.astronomical",
+          "data_kind": "astronomical",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-15T00:15:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T00:30:00Z",
+          "expires_at": "2026-12-16T00:15:00Z",
+          "age_seconds": 0,
+          "max_age_seconds": 86400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "water.forecast": {
+          "feed_id": "water.forecast",
+          "dataset": "water.forecast",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T22:15:00Z",
+          "run_time": "2026-12-14T22:15:00Z",
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T00:30:00Z",
+          "expires_at": "2026-12-15T04:15:00Z",
+          "age_seconds": 7200,
+          "max_age_seconds": 21600,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "water.observed": {
+          "feed_id": "water.observed",
+          "dataset": "water.observed",
+          "data_kind": "observation",
+          "synthetic": false,
+          "status": "stale",
+          "warning": true,
+          "source_time": "2026-12-14T23:45:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:00:00Z",
+          "next_expected_update": "2026-12-15T00:30:00Z",
+          "expires_at": "2026-12-15T00:05:00Z",
+          "age_seconds": 1800,
+          "max_age_seconds": 1200,
+          "http_status": 200,
+          "retained_last_good": true,
+          "failure_reason": "Stale despite HTTP 200: age 1800s exceeds max_age_seconds 1200s",
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "freshness_ok": false
+          }
+        },
+        "wind.observed": {
+          "feed_id": "wind.observed",
+          "dataset": "wind.observed",
+          "data_kind": "observation",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T23:50:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:15:00Z",
+          "last_success": "2026-12-15T00:15:00Z",
+          "next_expected_update": "2026-12-15T00:30:00Z",
+          "expires_at": "2026-12-15T01:20:00Z",
+          "age_seconds": 1500,
+          "max_age_seconds": 5400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        }
+      }
+    },
+    "recovery": {
+      "schema_version": 1,
+      "generated_at": "2026-12-15T00:30:00Z",
+      "scheduler_interval_seconds": 900,
+      "simulated_outage": false,
+      "summary": {
+        "total_feeds": 15,
+        "fresh": 15,
+        "stale": 0,
+        "provider_failure": 0,
+        "missing_data": 0,
+        "overdue": 0,
+        "warnings": 0
+      },
+      "feeds": {
+        "forecast.pressure.dwd-icon": {
+          "feed_id": "forecast.pressure.dwd-icon",
+          "dataset": "forecast.pressure.dwd-icon",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.ecmwf-ifs": {
+          "feed_id": "forecast.pressure.ecmwf-ifs",
+          "dataset": "forecast.pressure.ecmwf-ifs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.gfs": {
+          "feed_id": "forecast.pressure.gfs",
+          "dataset": "forecast.pressure.gfs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T04:15:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.pressure.hrrr": {
+          "feed_id": "forecast.pressure.hrrr",
+          "dataset": "forecast.pressure.hrrr",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T02:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 36000,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "weather",
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.dwd-gwam": {
+          "feed_id": "forecast.waves.dwd-gwam",
+          "dataset": "forecast.waves.dwd-gwam",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T12:00:00Z",
+          "run_time": "2026-12-14T12:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T05:00:00Z",
+          "expires_at": "2026-12-15T06:00:00Z",
+          "age_seconds": 45000,
+          "max_age_seconds": 64800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.ecmwf-wam": {
+          "feed_id": "forecast.waves.ecmwf-wam",
+          "dataset": "forecast.waves.ecmwf-wam",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.waves.gfswave": {
+          "feed_id": "forecast.waves.gfswave",
+          "dataset": "forecast.waves.gfswave",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.dwd-icon": {
+          "feed_id": "forecast.wind.dwd-icon",
+          "dataset": "forecast.wind.dwd-icon",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T04:30:00Z",
+          "expires_at": "2026-12-15T05:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.ecmwf-ifs": {
+          "feed_id": "forecast.wind.ecmwf-ifs",
+          "dataset": "forecast.wind.ecmwf-ifs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T06:00:00Z",
+          "expires_at": "2026-12-15T08:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 50400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.gfs": {
+          "feed_id": "forecast.wind.gfs",
+          "dataset": "forecast.wind.gfs",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T04:15:00Z",
+          "expires_at": "2026-12-15T07:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 46800,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "forecast.wind.hrrr": {
+          "feed_id": "forecast.wind.hrrr",
+          "dataset": "forecast.wind.hrrr",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T18:00:00Z",
+          "run_time": "2026-12-14T18:00:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T02:15:00Z",
+          "expires_at": "2026-12-15T04:00:00Z",
+          "age_seconds": 23400,
+          "max_age_seconds": 36000,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "bundle_valid": true,
+            "checksums_ok": true,
+            "upstream_ok": true,
+            "delayed_cycle": false,
+            "freshness_ok": true
+          }
+        },
+        "water.astronomical": {
+          "feed_id": "water.astronomical",
+          "dataset": "water.astronomical",
+          "data_kind": "astronomical",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-15T00:30:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T00:45:00Z",
+          "expires_at": "2026-12-16T00:30:00Z",
+          "age_seconds": 0,
+          "max_age_seconds": 86400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "water.forecast": {
+          "feed_id": "water.forecast",
+          "dataset": "water.forecast",
+          "data_kind": "forecast",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-14T22:30:00Z",
+          "run_time": "2026-12-14T22:30:00Z",
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T00:45:00Z",
+          "expires_at": "2026-12-15T04:30:00Z",
+          "age_seconds": 7200,
+          "max_age_seconds": 21600,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "water.observed": {
+          "feed_id": "water.observed",
+          "dataset": "water.observed",
+          "data_kind": "observation",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-15T00:24:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T00:45:00Z",
+          "expires_at": "2026-12-15T00:44:00Z",
+          "age_seconds": 360,
+          "max_age_seconds": 1200,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "water",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        },
+        "wind.observed": {
+          "feed_id": "wind.observed",
+          "dataset": "wind.observed",
+          "data_kind": "observation",
+          "synthetic": false,
+          "status": "fresh",
+          "warning": false,
+          "source_time": "2026-12-15T00:05:00Z",
+          "run_time": null,
+          "last_attempt": "2026-12-15T00:30:00Z",
+          "last_success": "2026-12-15T00:30:00Z",
+          "next_expected_update": "2026-12-15T00:45:00Z",
+          "expires_at": "2026-12-15T01:35:00Z",
+          "age_seconds": 1500,
+          "max_age_seconds": 5400,
+          "http_status": 200,
+          "retained_last_good": false,
+          "failure_reason": null,
+          "affected_consumers": [
+            "wind",
+            "weather",
+            "harbormaster-forecast"
+          ],
+          "checks": {
+            "http_ok": true,
+            "required_fields_ok": true,
+            "clock_skew_ok": true,
+            "freshness_ok": true
+          }
+        }
+      }
+    }
+  }
+}

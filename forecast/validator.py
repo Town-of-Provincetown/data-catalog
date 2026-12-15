@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 from pathlib import Path
@@ -14,6 +15,7 @@ from .timegrid import parse_utc
 SCHEMA_DIR = Path(__file__).resolve().parent / "schema"
 
 
+@functools.lru_cache(maxsize=8)
 def _load_validator(filename: str) -> Draft202012Validator:
     schema = json.loads((SCHEMA_DIR / filename).read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)

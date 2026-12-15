@@ -318,6 +318,22 @@ export function evaluateCursorSeries(nativeTimes, values, cursorUtcIso, kind = '
         value: null,
       };
     }
+    const lerpPartition = (p0, p1) => {
+      if (!p0 || !p1 || p0.wave_height_ft == null || p1.wave_height_ft == null) return null;
+      const ph = Math.round(((1 - alpha) * p0.wave_height_ft + alpha * p1.wave_height_ft) * 100) / 100;
+      const pp = p0.wave_period_s != null && p1.wave_period_s != null
+        ? Math.round(((1 - alpha) * p0.wave_period_s + alpha * p1.wave_period_s) * 100) / 100
+        : null;
+      const pd = p0.wave_from_deg != null && p1.wave_from_deg != null
+        ? circularLerpDeg(p0.wave_from_deg, p1.wave_from_deg, alpha)
+        : null;
+      return {
+        wave_height_ft: ph,
+        wave_period_s: pp,
+        wave_from_deg: pd,
+        wave_toward_deg: pd != null ? Math.round(((pd + 180) % 360) * 10) / 10 : null,
+      };
+    };
     const h = Math.round(((1 - alpha) * v0.wave_height_ft + alpha * v1.wave_height_ft) * 100) / 100;
     const p = v0.wave_period_s != null && v1.wave_period_s != null
       ? Math.round(((1 - alpha) * v0.wave_period_s + alpha * v1.wave_period_s) * 100) / 100
@@ -339,6 +355,8 @@ export function evaluateCursorSeries(nativeTimes, values, cursorUtcIso, kind = '
         wave_period_s: p,
         wave_from_deg: dFrom,
         wave_toward_deg: dFrom != null ? Math.round(((dFrom + 180) % 360) * 10) / 10 : null,
+        wind_waves: lerpPartition(v0.wind_waves, v1.wind_waves),
+        swell: lerpPartition(v0.swell, v1.swell),
       },
     };
   }
@@ -594,3 +612,22 @@ export async function fetchJsonSafe(fetchFn, url) {
     return { ok: false, status: 0, data: null, error: err?.message || 'Network error' };
   }
 }
+
+export function evaluateHealthOverdue(health, nowMs = Date.now()) {
+  if (!health || typeof health !== 'object' || !health.generated_at) {
+    return { overdue: true, age_seconds: null, threshold_seconds: 1800 };
+  }
+  const interval = Number(health.scheduler_interval_seconds) || 900;
+  const threshold = interval * 2;
+  const genMs = parseUtcMs(health.generated_at);
+  if (!Number.isFinite(genMs)) {
+    return { overdue: true, age_seconds: null, threshold_seconds: threshold };
+  }
+  const ageSeconds = Math.round((nowMs - genMs) / 1000);
+  return {
+    overdue: ageSeconds > threshold,
+    age_seconds: ageSeconds,
+    threshold_seconds: threshold,
+  };
+}
+

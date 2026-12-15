@@ -6,6 +6,7 @@
     mode: "datasets", // "datasets" | "tools"
     catalog: null,
     health: null,
+    operationalHealth: null,
     healthFailed: false,
     ledger: null,
     selectedDatasetKey: null, // `${id}::${edition}`
@@ -152,12 +153,25 @@
       els.countHealth.textContent = `${s.fresh || 0} fresh · ${s.stale || 0} stale · ${s.failed || 0} failed · ${s.reachable || 0} ref ok`;
       const interval = state.health.scheduler_interval_seconds || 21600;
       const ageSec = (Date.now() - Date.parse(state.health.generated_at)) / 1000;
+      const notices = [];
       if (!Number.isNaN(ageSec) && ageSec > interval * 2) {
-        els.healthBanner.hidden = false;
-        els.healthBanner.textContent = `Health check snapshot (${state.health.generated_at}) is overdue (> ${Math.round(interval / 3600)}h). See browser/README.md to rerun manually.`;
+        notices.push(`Health check snapshot (${state.health.generated_at}) is overdue (> ${Math.round(interval / 3600)}h). See browser/README.md to rerun manually.`);
       } else if ((s.warnings || 0) > 0 || (s.failed || 0) > 0 || (s.unreachable || 0) > 0) {
+        notices.push(`Source health notice at ${state.health.generated_at}: ${s.stale || 0} stale warning(s), ${s.failed || 0} failed service(s), ${s.unreachable || 0} unreachable reference(s).`);
+      }
+      if (state.operationalHealth && state.operationalHealth.summary) {
+        const os = state.operationalHealth.summary;
+        const opInt = state.operationalHealth.scheduler_interval_seconds || 900;
+        const opAge = (Date.now() - Date.parse(state.operationalHealth.generated_at)) / 1000;
+        if (!Number.isNaN(opAge) && opAge > opInt * 2) {
+          notices.push(`Operational forecast monitor (${state.operationalHealth.generated_at}) is overdue (> ${Math.round(opInt / 60)} min).`);
+        } else if ((os.warnings || 0) > 0 || (os.provider_failure || 0) > 0 || (os.missing_data || 0) > 0 || (os.overdue || 0) > 0) {
+          notices.push(`Operational forecast feeds (${state.operationalHealth.generated_at}): ${os.fresh || 0} fresh, ${os.stale || 0} stale, ${os.provider_failure || 0} failure, ${os.missing_data || 0} missing.`);
+        }
+      }
+      if (notices.length) {
         els.healthBanner.hidden = false;
-        els.healthBanner.textContent = `Source health notice at ${state.health.generated_at}: ${s.stale || 0} stale warning(s), ${s.failed || 0} failed service(s), ${s.unreachable || 0} unreachable reference(s).`;
+        els.healthBanner.textContent = notices.join(" ");
       } else {
         els.healthBanner.hidden = true;
       }
@@ -579,10 +593,11 @@
 
   async function init() {
     wireEvents();
-    const [catalog, health, ledger] = await Promise.all([
+    const [catalog, health, ledger, operationalHealth] = await Promise.all([
       fetchJsonOptional("data/catalog.json"),
       fetchJsonOptional("data/health.json"),
       fetchJsonOptional("data/ledger.json"),
+      fetchJsonOptional("data/operational-health.json"),
     ]);
 
     if (!catalog) {
@@ -593,6 +608,7 @@
 
     state.catalog = catalog;
     state.health = health;
+    state.operationalHealth = operationalHealth;
     state.healthFailed = !health;
     state.ledger = ledger;
 

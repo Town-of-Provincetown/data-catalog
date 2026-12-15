@@ -5,6 +5,7 @@ import {
   alignWaterAtCursor,
   buildCoopsUrl,
   buildUtcWindowTicks,
+  evaluateHealthOverdue,
   evaluateLayerAtCursor,
   fetchJsonSafe,
   formatEasternTime,
@@ -44,6 +45,7 @@ const els = {
   wavesBody: document.getElementById('waves-body'),
   pressureBody: document.getElementById('pressure-body'),
   waterBody: document.getElementById('water-body'),
+  opsHealthDetails: document.getElementById('ops-health-details'),
   coverageDetails: document.getElementById('coverage-details'),
 };
 
@@ -114,6 +116,13 @@ async function ensureDatasetLoaded(datasetId) {
   }
 }
 
+function formatPartition(part, emptyNote) {
+  if (!part || part.wave_height_ft == null) return emptyNote;
+  const per = part.wave_period_s != null ? ` @ ${part.wave_period_s} s` : '';
+  const dir = part.wave_from_deg != null ? `, ${part.wave_from_deg}° true N` : '';
+  return `${part.wave_height_ft} ft${per}${dir}`;
+}
+
 function renderLayerCard(container, evalResult, layer) {
   clearEl(container);
   if (state.mode === 'offline') {
@@ -158,16 +167,45 @@ function renderLayerCard(container, evalResult, layer) {
     addLine(container, '10 m Wind', `${val.wind_speed_kt} kt · ${dir}`);
     addLine(container, '10 m Gust', val.wind_gust_kt != null ? `${val.wind_gust_kt} kt` : 'Unavailable at this step');
   } else if (layer === 'waves') {
-    addLine(container, 'Significant Wave', `${val.wave_height_ft} ft`);
+    addLine(container, 'Total Sea Height', `${val.wave_height_ft} ft`);
     addLine(container, 'Wave Period', val.wave_period_s != null ? `${val.wave_period_s} s (${evalResult.conventions?.period_measure || 'period'})` : 'Unavailable');
     addLine(container, 'Wave Direction', val.wave_from_deg != null ? `${val.wave_from_deg}° (${evalResult.conventions?.bearing_convention || 'from true N'})` : 'Unavailable');
+    const partitionsAvail = evalResult.conventions?.partitions_available || {};
+    addLine(
+      container,
+      'Wind Waves',
+      formatPartition(val.wind_waves, partitionsAvail.wind_waves === false ? 'Not published in ECMWF WAM Open Data' : 'Unavailable')
+    );
+    addLine(
+      container,
+      'Primary Swell',
+      formatPartition(val.swell, partitionsAvail.swell === false ? 'Not published in ECMWF WAM Open Data' : 'None / pure wind sea')
+    );
+    addLine(
+      container,
+      'Coastal Limit',
+      'Regional 0.16°–0.25° grid; does not resolve Provincetown Harbor breakwater shelter or add to tide/surge.',
+      'status-muted'
+    );
   } else if (layer === 'pressure') {
     addLine(container, 'MSLP', `${val.mslp_hpa} hPa (${val.mslp_inhg} inHg)`);
     if (val.delta_3h_hpa != null) {
-      addLine(container, '3-Hour Change', `${val.delta_3h_hpa > 0 ? '+' : ''}${val.delta_3h_hpa} hPa (${val.trend})`);
+      const signHpa = val.delta_3h_hpa > 0 ? '+' : '';
+      const signInhg = val.delta_3h_inhg > 0 ? '+' : '';
+      addLine(
+        container,
+        '3-Hour Change',
+        `${signHpa}${val.delta_3h_hpa} hPa (${signInhg}${val.delta_3h_inhg} inHg) · ${val.trend}`
+      );
     } else {
       addLine(container, '3-Hour Change', `Unavailable (${val.change_reason || 'missing 3h history in same run'})`);
     }
+    addLine(
+      container,
+      'Pressure Basis',
+      'Mean sea level pressure (distinct from surface/station pressure); PVHM3 tide/surge untouched.',
+      'status-muted'
+    );
   }
 }
 
@@ -205,6 +243,45 @@ function renderWaterCard(water) {
   addLine(els.waterBody, 'Preservation Rule', water.note, 'status-muted');
 }
 
+function renderOperationalHealth(nowMs) {
+  if (!els.opsHealthDetails) return;
+  clearEl(els.opsHealthDetails);
+  if (state.mode === 'offline' || !state.health) {
+    addLine(
+      els.opsHealthDetails,
+      'Monitor Status',
+      state.mode === 'offline'
+        ? 'Offline — operational-health.json unreachable'
+        : 'operational-health.json not loaded yet; run python -B -m forecast.cli monitor.',
+      'status-warn'
+    );
+    return;
+  }
+  const s = state.health.summary || {};
+  const overdueInfo = evaluateHealthOverdue(state.health, nowMs);
+  const summaryCls = overdueInfo.overdue || s.provider_failure > 0 || s.missing_data > 0
+    ? 'status-error'
+    : (s.stale > 0 || s.warnings > 0)
+      ? 'status-warn'
+      : '';
+  addLine(
+    els.opsHealthDetails,
+    'Operational Summary',
+    `${s.total_feeds || 0} feeds (${s.fresh || 0} fresh, ${s.stale || 0} stale, ${s.provider_failure || 0} provider_failure, ${s.missing_data || 0} missing_data, ${s.overdue || 0} overdue) · snapshot ${state.health.generated_at}${overdueInfo.overdue ? ' [OVERDUE > 30m]' : ''}`,
+    summaryCls
+  );
+  const feeds = Object.values(state.health.feeds || {});
+  for (const f of feeds) {
+    const cls = f.status === 'provider_failure' || f.status === 'missing_data'
+      ? 'status-error'
+      : f.status === 'stale' || f.status === 'overdue'
+        ? 'status-warn'
+        : '';
+    const detail = `${f.status} · source=${f.source_time || 'Unknown'} · expires=${f.expires_at || 'Unknown'} · next=${f.next_expected_update}${f.retained_last_good ? ' · retained last good' : ''}${f.failure_reason ? ' · ' + f.failure_reason : ''}`;
+    addLine(els.opsHealthDetails, `${f.feed_id} (${f.data_kind})`, detail, cls);
+  }
+}
+
 function renderAll() {
   const tick = state.ticks.ticks[state.cursorIndex];
   els.etLabel.textContent = `${tick.eastern_label} (${tick.utc_offset})`;
@@ -234,6 +311,7 @@ function renderAll() {
     ? alignWaterAtCursor(null, null, tick.utc)
     : alignWaterAtCursor(state.pvhm3, state.coops, tick.utc);
   renderWaterCard(water);
+  renderOperationalHealth(nowMs);
 
   clearEl(els.coverageDetails);
   addLine(els.coverageDetails, 'Region Bounds (WGS84)', JSON.stringify(REGIONS[state.region].bbox_wgs84));
@@ -252,6 +330,17 @@ async function refreshAndRender() {
     ensureDatasetLoaded(state.selectedModels.pressure),
   ]);
   renderAll();
+}
+
+function selectInitialCursorIndex(ticks) {
+  const nowMs = Date.now();
+  const startMs = Date.parse(ticks.start_utc);
+  const stepMs = 15 * 60 * 1000;
+  const idx = Math.round((nowMs - startMs) / stepMs);
+  if (idx >= 0 && idx < ticks.ticks.length) {
+    return idx;
+  }
+  return Math.min(24, ticks.ticks.length - 1);
 }
 
 async function init() {
@@ -278,6 +367,8 @@ async function init() {
     if (firstDataset?.run_time && state.mode === 'live') {
       state.ticks = buildUtcWindowTicks(firstDataset.run_time, state.windowHours);
       els.slider.max = String(state.ticks.ticks.length - 1);
+      state.cursorIndex = selectInitialCursorIndex(state.ticks);
+      els.slider.value = String(state.cursorIndex);
     }
   } else if (state.mode === 'live') {
     els.banner.hidden = false;
@@ -324,3 +415,4 @@ async function init() {
 }
 
 init();
+

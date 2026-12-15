@@ -7,7 +7,9 @@ import {
   alignWaterAtCursor,
   buildUtcWindowTicks,
   evaluateCursorSeries,
+  evaluateHealthOverdue,
   evaluateLayerAtCursor,
+  fetchJsonSafe,
   formatEasternTime,
   parseCoopsPredictions,
   parsePvhm3Stageflow,
@@ -156,3 +158,81 @@ test('browser client aligns wind, waves, pressure, PVHM3, and CO-OPS at matching
   assert.equal(outsideCursor.available, false);
   assert.equal(outsideCursor.reason, 'missing_bracket_value');
 });
+
+test('browser client interpolates wave partitions, pressure inHg changes, overdue monitor, and offline fetch', async () => {
+  const waveMid = evaluateCursorSeries(
+    ['2026-12-14T18:00:00Z', '2026-12-14T21:00:00Z'],
+    [
+      {
+        wave_height_ft: 2.0,
+        wave_period_s: 4.0,
+        wave_from_deg: 350,
+        wind_waves: { wave_height_ft: 1.5, wave_period_s: 3.0, wave_from_deg: 350 },
+        swell: { wave_height_ft: 1.0, wave_period_s: 8.0, wave_from_deg: 100 },
+      },
+      {
+        wave_height_ft: 4.0,
+        wave_period_s: 6.0,
+        wave_from_deg: 10,
+        wind_waves: { wave_height_ft: 3.5, wave_period_s: 5.0, wave_from_deg: 10 },
+        swell: null,
+      },
+    ],
+    '2026-12-14T19:30:00Z',
+    'wave_vector',
+    10800
+  );
+  assert.equal(waveMid.available, true);
+  assert.equal(waveMid.value.wave_height_ft, 3);
+  assert.equal(waveMid.value.wave_from_deg, 0);
+  assert.equal(waveMid.value.wind_waves.wave_height_ft, 2.5);
+  assert.equal(waveMid.value.wind_waves.wave_from_deg, 0);
+  assert.equal(waveMid.value.swell, null);
+
+  const pressMissing = evaluateCursorSeries(
+    ['2026-12-14T18:00:00Z', '2026-12-14T21:00:00Z'],
+    [
+      { mslp_hpa: 1020.0, mslp_inhg: 30.121, delta_3h_hpa: null, delta_3h_inhg: null, trend: 'unavailable', change_reason: 'missing_history' },
+      { mslp_hpa: 1016.0, mslp_inhg: 30.002, delta_3h_hpa: -4.0, delta_3h_inhg: -0.118, trend: 'falling', change_reason: null },
+    ],
+    '2026-12-14T19:30:00Z',
+    'pressure',
+    10800
+  );
+  assert.equal(pressMissing.available, true);
+  assert.equal(pressMissing.value.mslp_hpa, 1018);
+  assert.equal(pressMissing.value.delta_3h_hpa, null);
+  assert.equal(pressMissing.value.change_reason, 'missing_history');
+
+  const pressActive = evaluateCursorSeries(
+    ['2026-12-14T21:00:00Z', '2026-12-15T00:00:00Z'],
+    [
+      { mslp_hpa: 1016.0, delta_3h_hpa: -4.0 },
+      { mslp_hpa: 1012.0, delta_3h_hpa: -4.0 },
+    ],
+    '2026-12-14T22:30:00Z',
+    'pressure',
+    10800
+  );
+  assert.equal(pressActive.value.delta_3h_hpa, -4);
+  assert.equal(pressActive.value.delta_3h_inhg, -0.118);
+  assert.equal(pressActive.value.trend, 'falling');
+
+  const overdueYes = evaluateHealthOverdue(
+    { generated_at: '2026-12-15T00:00:00Z', scheduler_interval_seconds: 900 },
+    Date.parse('2026-12-15T00:35:00Z')
+  );
+  assert.equal(overdueYes.overdue, true);
+  const overdueNo = evaluateHealthOverdue(
+    { generated_at: '2026-12-15T00:00:00Z', scheduler_interval_seconds: 900 },
+    Date.parse('2026-12-15T00:10:00Z')
+  );
+  assert.equal(overdueNo.overdue, false);
+
+  const offlineRes = await fetchJsonSafe(async () => {
+    throw new Error('ECONNREFUSED');
+  }, 'https://example.invalid/catalog.json');
+  assert.equal(offlineRes.ok, false);
+  assert.match(offlineRes.error, /ECONNREFUSED/);
+});
+

@@ -14,10 +14,18 @@ A standalone, read-only static browser for the Town of Provincetown data catalog
 
 ## Build & Refresh
 
-Rebuild the static `browser/data/` bundle locally without modifying `releases/v1/**`:
+Rebuild the static V1 `browser/data/` bundle locally without modifying `releases/v1/**`:
 
 ```bash
-python -m browser.build
+python -B -m browser.build
+```
+
+Include a reviewed V4 observation supplement and observation health snapshot when present:
+
+```bash
+python -B -m browser.build \
+  --supplement releases/supplements/v4-usgs-macmillan/2026-12-15.1.json \
+  --observation-health browser/data/observation-health.json
 ```
 
 Run scheduled/on-demand source health checks for all approved public endpoints:
@@ -45,5 +53,5 @@ python -m scripts.health.check_sources --dataset water.observed
 ## Rollback Procedure
 
 1. The browser and health outputs are strictly isolated from immutable `releases/v1/**` and `migrations/v2/baseline/**`.
-2. To roll back a browser UI or health-checker change, revert the PR commit on `production` (`git revert <sha>`) and let `.github/workflows/catalog-pages.yml` redeploy.
-3. If `browser/data/health.json` is corrupted or unavailable, the browser degrades gracefully and continues serving all catalog and dependency metadata.
+2. To return immediately to the previous V1-only index without supplements, rebuild with `python -B -m browser.build` (omitting `--supplement`) or revert the PR commit on `production` (`git revert <sha>`) and let `.github/workflows/catalog-pages.yml` redeploy.
+3. If `browser/data/observations.json`, `browser/data/health.json`, or the Observation API is unavailable, the browser degrades gracefully and continues serving all core V1 catalog and dependency metadata.

@@ -479,6 +479,52 @@ h1 {
   }
 }
 
+.badge-navd88 {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.badge-mllw {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.badge-partial,
+.badge-overdue {
+  background: var(--stale-bg);
+  color: var(--stale-fg);
+}
+
+.station-range-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin-top: 0.5rem;
+}
+
+.station-range-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.station-range-form input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.obs-results-box {
+  margin-top: 0.65rem;
+  padding: 0.65rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
 @media (max-width: 560px) {
   .summary-strip,
   .filters-grid {

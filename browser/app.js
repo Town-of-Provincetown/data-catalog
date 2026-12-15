@@ -3,19 +3,22 @@
   "use strict";
 
   const state = {
-    mode: "datasets", // "datasets" | "tools"
+    mode: "datasets", // "datasets" | "tools" | "stations"
     catalog: null,
+    observations: null,
     health: null,
     operationalHealth: null,
     healthFailed: false,
     ledger: null,
     selectedDatasetKey: null, // `${id}::${edition}`
     selectedTool: null,
+    selectedStation: null,
     filters: {
       query: "",
       domain: "",
       provider: "",
       tool: "",
+      kind: "",
       status: "",
       health: "",
     },
@@ -32,11 +35,13 @@
     healthBanner: document.getElementById("health-banner"),
     tabDatasets: document.getElementById("tab-datasets"),
     tabTools: document.getElementById("tab-tools"),
+    tabStations: document.getElementById("tab-stations"),
     searchInput: document.getElementById("search-input"),
     datasetFilters: document.getElementById("dataset-filters"),
     filterDomain: document.getElementById("filter-domain"),
     filterProvider: document.getElementById("filter-provider"),
     filterTool: document.getElementById("filter-tool"),
+    filterKind: document.getElementById("filter-kind"),
     filterStatus: document.getElementById("filter-status"),
     filterHealth: document.getElementById("filter-health"),
     clearFilters: document.getElementById("clear-filters"),
@@ -178,19 +183,32 @@
     }
   }
 
+  function deriveKindLabel(rec) {
+    if (rec.kind_label) return rec.kind_label;
+    const m = rec.time && rec.time.meaning ? String(rec.time.meaning).toLowerCase() : "";
+    if (rec.synthetic || m === "simulation" || m === "scenario") return "simulated";
+    if (m === "astronomical") return "predicted";
+    if (m === "forecast") return "forecast";
+    if (m === "derived" || rec.role === "derived") return "derived";
+    if (m === "observation") return "observed";
+    return "static";
+  }
+
   function getFilteredDatasets() {
     const q = state.filters.query.trim().toLowerCase();
     return (state.catalog.records || []).filter((r) => {
       if (state.filters.domain && r.domain !== state.filters.domain) return false;
       if (state.filters.provider && r.provider !== state.filters.provider) return false;
       if (state.filters.status && r.status !== state.filters.status) return false;
+      const kLabel = deriveKindLabel(r);
+      if (state.filters.kind && kLabel !== state.filters.kind) return false;
       if (state.filters.tool) {
         const tools = new Set([...(r.consumers || []), ...((r.surveyed_bindings || []).map((b) => b.consumer))]);
         if (!tools.has(state.filters.tool)) return false;
       }
       if (state.filters.health && getHealthStatus(r) !== state.filters.health) return false;
       if (q) {
-        const hay = [r.id, r.title, r.provider, r.domain, r.quality, ...(r.consumers || [])]
+        const hay = [r.id, r.title, r.provider, r.domain, r.quality, kLabel, ...(r.consumers || [])]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -212,6 +230,19 @@
     });
   }
 
+  function getFilteredStations() {
+    const q = state.filters.query.trim().toLowerCase();
+    const stations = (state.observations && state.observations.stations) || [];
+    return stations.filter((st) => {
+      if (!q) return true;
+      const hay = [st.station, st.title, st.provider, st.datum, st.status, st.coverage_vintage]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
   function renderList() {
     els.catalogList.innerHTML = "";
     if (state.mode === "datasets") {
@@ -222,6 +253,7 @@
 
       items.forEach((rec) => {
         const key = `${rec.id}::${rec.edition}`;
+        const kLabel = deriveKindLabel(rec);
         const li = el("li", "catalog-card" + (state.selectedDatasetKey === key ? " is-selected" : ""));
         li.setAttribute("role", "option");
         li.setAttribute("aria-selected", state.selectedDatasetKey === key ? "true" : "false");
@@ -238,6 +270,7 @@
 
         const meta = el("div", "card-meta");
         meta.appendChild(el("span", "badge " + badgeClassForStatus(rec.status), rec.status));
+        meta.appendChild(el("span", "badge", kLabel));
         meta.appendChild(el("span", "badge", rec.access));
         meta.appendChild(el("span", "badge", (rec.distribution || {}).kind || "unknown"));
         meta.appendChild(el("span", null, `Tools: ${(rec.consumers || []).length}`));
@@ -245,6 +278,44 @@
 
         li.addEventListener("click", () => selectDataset(rec));
         li.addEventListener("keydown", (ev) => handleCardKeydown(ev, () => selectDataset(rec)));
+        els.catalogList.appendChild(li);
+      });
+    } else if (state.mode === "stations") {
+      els.datasetFilters.hidden = true;
+      els.deferredPanel.hidden = true;
+      const stations = getFilteredStations();
+      els.resultsCount.textContent = stations.length
+        ? `Showing ${stations.length} environmental observation station(s)`
+        : "No V4 observation supplement loaded (V1 catalog active)";
+
+      stations.forEach((st) => {
+        const stInfo = window.ObservationsBrowser
+          ? window.ObservationsBrowser.describeStationState(st, st.health, Date.now())
+          : { badge: st.status, label: st.status };
+        const li = el("li", "catalog-card" + (state.selectedStation === st.station ? " is-selected" : ""));
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", state.selectedStation === st.station ? "true" : "false");
+        li.setAttribute("tabindex", "0");
+
+        const top = el("div", "card-top");
+        top.appendChild(el("span", "card-id", `Station · ${st.station}`));
+        top.appendChild(el("span", "badge " + badgeClassForStatus(stInfo.badge), stInfo.badge));
+        li.appendChild(top);
+        li.appendChild(el("h2", "card-title", st.title || st.station));
+
+        const meta = el("div", "card-meta");
+        meta.appendChild(el("span", "badge " + badgeClassForStatus(st.status), st.status));
+        if (st.datum === "NAVD88") {
+          meta.appendChild(el("span", "badge badge-navd88", `ft ${st.datum} (distinct from NOAA MLLW)`));
+        }
+        meta.appendChild(el("span", "badge", st.access));
+        if (st.candidate_only) {
+          meta.appendChild(el("span", "badge badge-candidate", "Metadata only"));
+        }
+        li.appendChild(meta);
+
+        li.addEventListener("click", () => selectStation(st));
+        li.addEventListener("keydown", (ev) => handleCardKeydown(ev, () => selectStation(st)));
         els.catalogList.appendChild(li);
       });
     } else {
@@ -324,6 +395,7 @@
   function selectDataset(rec) {
     state.selectedDatasetKey = `${rec.id}::${rec.edition}`;
     state.selectedTool = null;
+    state.selectedStation = null;
     renderList();
     renderDatasetDetail(rec);
     openDetailPane();
@@ -332,6 +404,7 @@
   function selectTool(tool) {
     state.selectedTool = tool.consumer;
     state.selectedDatasetKey = null;
+    state.selectedStation = null;
     renderList();
     renderToolDetail(tool);
     openDetailPane();
@@ -526,18 +599,200 @@
     els.detailContent.appendChild(secInputs);
   }
 
+  function selectStation(st) {
+    state.selectedStation = st.station;
+    state.selectedDatasetKey = null;
+    state.selectedTool = null;
+    renderList();
+    renderStationDetail(st);
+    openDetailPane();
+  }
+
+  function renderStationDetail(st) {
+    els.detailContent.innerHTML = "";
+    const obsApi = window.ObservationsBrowser;
+    const nowMs = Date.now();
+    const stInfo = obsApi
+      ? obsApi.describeStationState(st, st.health, nowMs)
+      : { badge: st.status, label: st.status, candidateOnly: !!st.candidate_only };
+
+    const header = el("div", "detail-header");
+    const titleWrap = el("div");
+    titleWrap.appendChild(el("div", "card-id", `Station · ${st.station}`));
+    titleWrap.appendChild(el("h2", "card-title", st.title || st.station));
+    header.appendChild(titleWrap);
+
+    const closeBtn = el("button", "btn-secondary", "Close");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close detail panel");
+    closeBtn.addEventListener("click", closeDetailPane);
+    header.appendChild(closeBtn);
+    els.detailContent.appendChild(header);
+
+    const statusBadges = el("div", "card-meta");
+    statusBadges.appendChild(el("span", "badge " + badgeClassForStatus(stInfo.badge), stInfo.label));
+    if (st.datum === "NAVD88") {
+      statusBadges.appendChild(el("span", "badge badge-navd88", `Datum: ${st.datum} (Epoch ${st.datum_epoch || "1988"})`));
+      statusBadges.appendChild(el("span", "badge badge-mllw", "Separate from NOAA MLLW"));
+    } else if (st.datum) {
+      statusBadges.appendChild(el("span", "badge", `Datum: ${st.datum}`));
+    }
+    els.detailContent.appendChild(statusBadges);
+
+    const secMeta = el("section", "detail-section");
+    secMeta.appendChild(el("h3", null, "Station Provenance, Datum & Quality"));
+    const dl = el("dl", "kv-grid");
+    addKv(dl, "Provider", st.provider);
+    addKv(dl, "Steward", st.steward);
+    addKv(dl, "Access / Status", `${st.access} · ${st.status}`);
+    addKv(dl, "Native Units", st.native_units);
+    addKv(dl, "Datum Separation", st.datum_separation_note);
+    addKv(dl, "Quality", st.quality);
+    addKv(dl, "Coverage / Vintage", st.coverage_vintage);
+    addKv(dl, "Update Cadence", st.update_cadence);
+    addKv(dl, "Freshness Window", st.max_age_seconds ? `${st.max_age_seconds}s` : null);
+    secMeta.appendChild(dl);
+    els.detailContent.appendChild(secMeta);
+
+    const secHealth = el("section", "detail-section");
+    secHealth.appendChild(el("h3", null, "Read-Time Freshness & Health (UTC / America/New_York)"));
+    if (!st.health) {
+      secHealth.appendChild(el("p", "unknown-val", stInfo.label));
+    } else {
+      const h = st.health;
+      const evalRes = obsApi
+        ? obsApi.evaluateAgeAtReadTime(h.last_observation || h.source_time, h.expires_at, st.max_age_seconds, nowMs)
+        : { status: h.status, age_seconds: h.age_seconds, stale: false, expires_at: h.expires_at };
+      const hdl = el("dl", "kv-grid");
+      addKv(hdl, "Read-Time Status", `${evalRes.status} (upstream: ${h.status})`);
+      addKv(hdl, "Observed Age at Read", evalRes.age_seconds !== null ? `${evalRes.age_seconds}s` : null);
+      if (obsApi && (h.last_observation || h.source_time)) {
+        const tsObs = obsApi.formatUtcAndEastern(h.last_observation || h.source_time);
+        addKv(hdl, "Source Time (UTC / ET)", `${tsObs.utc} | ${tsObs.eastern}`);
+      }
+      if (obsApi && h.expires_at) {
+        const tsExp = obsApi.formatUtcAndEastern(h.expires_at);
+        addKv(hdl, "Expires At (UTC / ET)", `${tsExp.utc} | ${tsExp.eastern}`);
+      }
+      if (h.failure_reason) addKv(hdl, "Failure Reason", h.failure_reason);
+      secHealth.appendChild(hdl);
+    }
+    els.detailContent.appendChild(secHealth);
+
+    const secLinks = el("section", "detail-section");
+    secLinks.appendChild(el("h3", null, "Linked Catalog Records"));
+    const linkedEntries = Object.entries(st.linked_records || {});
+    if (!linkedEntries.length) {
+      secLinks.appendChild(el("p", "unknown-val", "No linked catalog editions."));
+    } else {
+      const ul = el("ul", "link-list");
+      linkedEntries.forEach(([roleKind, lrec]) => {
+        const li = el("li");
+        const btn = el("button", "link-btn");
+        btn.type = "button";
+        btn.appendChild(el("span", null, `${roleKind}: ${lrec.id} (${lrec.edition})`));
+        const right = el("span", "card-meta");
+        right.appendChild(el("span", "badge " + badgeClassForStatus(lrec.status), lrec.status));
+        right.appendChild(el("span", "badge", lrec.kind_label || roleKind));
+        btn.appendChild(right);
+        btn.addEventListener("click", () => jumpToDataset(lrec.id, lrec.edition));
+        li.appendChild(btn);
+        ul.appendChild(li);
+      });
+      secLinks.appendChild(ul);
+    }
+    els.detailContent.appendChild(secLinks);
+
+    const secQuery = el("section", "detail-section");
+    secQuery.appendChild(el("h3", null, "Live & Bounded History Inspector"));
+    if (st.restricted || st.candidate_only || !st.api_links || !st.api_links.history) {
+      secQuery.appendChild(
+        el(
+          "p",
+          "obs-results-box",
+          st.restricted
+            ? "Access restricted: live queries and downloads are disabled for this station."
+            : "Candidate metadata only: live API and bounded history queries remain disabled until service approval."
+        )
+      );
+      els.detailContent.appendChild(secQuery);
+      return;
+    }
+
+    const form = el("form", "station-range-form");
+    const endDt = new Date(nowMs);
+    const startDt = new Date(nowMs - 24 * 3600 * 1000);
+    const startInput = document.createElement("input");
+    startInput.type = "text";
+    startInput.value = startDt.toISOString().replace(/\.\d{3}Z$/, "Z");
+    startInput.setAttribute("aria-label", "Start UTC ISO timestamp");
+    const endInput = document.createElement("input");
+    endInput.type = "text";
+    endInput.value = endDt.toISOString().replace(/\.\d{3}Z$/, "Z");
+    endInput.setAttribute("aria-label", "End UTC ISO timestamp");
+    const runBtn = el("button", "btn-secondary", "Query Range");
+    runBtn.type = "submit";
+    form.appendChild(startInput);
+    form.appendChild(endInput);
+    form.appendChild(runBtn);
+    secQuery.appendChild(form);
+
+    const outBox = el("div", "obs-results-box", "Submit a bounded UTC range to query approved observation history.");
+    secQuery.appendChild(outBox);
+
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      outBox.textContent = "Querying observation service...";
+      const sVal = startInput.value.trim();
+      const eVal = endInput.value.trim();
+      if (!sVal || !eVal || Date.parse(eVal) <= Date.parse(sVal)) {
+        outBox.textContent = "Invalid range: supply a bounded UTC start and end timestamp (end > start).";
+        return;
+      }
+      const sep = st.api_links.history.includes("?") ? "&" : "?";
+      const url = `${st.api_links.history}${sep}start=${encodeURIComponent(sVal)}&end=${encodeURIComponent(eVal)}&limit=50`;
+      try {
+        const resp = await fetch(url, { cache: "no-store" });
+        if (!resp.ok) {
+          outBox.textContent = `Observation service returned HTTP ${resp.status}. Offline / degraded mode preserved.`;
+          return;
+        }
+        const payload = await resp.json();
+        const formatted = obsApi
+          ? obsApi.formatHistoryRows(payload.observations || payload.rows || [], payload.step_seconds || 360)
+          : { rows: payload.observations || [], gaps: [] };
+        outBox.textContent = `Rows: ${formatted.rows.length}; Gaps detected: ${formatted.gaps.length}${
+          formatted.rows.length
+            ? ` | Latest: ${formatted.rows[0].observed_at_utc} (${formatted.rows[0].observed_at_eastern})`
+            : ""
+        }`;
+      } catch (_err) {
+        outBox.textContent = "Observation API unreachable (offline mode). Static catalog metadata remains available.";
+      }
+    });
+
+    els.detailContent.appendChild(secQuery);
+  }
+
   function setMode(mode) {
     state.mode = mode;
     els.tabDatasets.classList.toggle("is-active", mode === "datasets");
     els.tabDatasets.setAttribute("aria-selected", mode === "datasets" ? "true" : "false");
     els.tabTools.classList.toggle("is-active", mode === "tools");
     els.tabTools.setAttribute("aria-selected", mode === "tools" ? "true" : "false");
+    if (els.tabStations) {
+      els.tabStations.classList.toggle("is-active", mode === "stations");
+      els.tabStations.setAttribute("aria-selected", mode === "stations" ? "true" : "false");
+    }
     renderList();
   }
 
   function wireEvents() {
     els.tabDatasets.addEventListener("click", () => setMode("datasets"));
     els.tabTools.addEventListener("click", () => setMode("tools"));
+    if (els.tabStations) {
+      els.tabStations.addEventListener("click", () => setMode("stations"));
+    }
 
     els.searchInput.addEventListener("input", (e) => {
       state.filters.query = e.target.value;
@@ -555,6 +810,12 @@
       state.filters.tool = e.target.value;
       renderList();
     });
+    if (els.filterKind) {
+      els.filterKind.addEventListener("change", (e) => {
+        state.filters.kind = e.target.value;
+        renderList();
+      });
+    }
     els.filterStatus.addEventListener("change", (e) => {
       state.filters.status = e.target.value;
       renderList();
@@ -564,11 +825,12 @@
       renderList();
     });
     els.clearFilters.addEventListener("click", () => {
-      state.filters = { query: "", domain: "", provider: "", tool: "", status: "", health: "" };
+      state.filters = { query: "", domain: "", provider: "", tool: "", kind: "", status: "", health: "" };
       els.searchInput.value = "";
       els.filterDomain.value = "";
       els.filterProvider.value = "";
       els.filterTool.value = "";
+      if (els.filterKind) els.filterKind.value = "";
       els.filterStatus.value = "";
       els.filterHealth.value = "";
       renderList();
@@ -593,8 +855,9 @@
 
   async function init() {
     wireEvents();
-    const [catalog, health, ledger, operationalHealth] = await Promise.all([
+    const [catalog, observations, health, ledger, operationalHealth] = await Promise.all([
       fetchJsonOptional("data/catalog.json"),
+      fetchJsonOptional("data/observations.json"),
       fetchJsonOptional("data/health.json"),
       fetchJsonOptional("data/ledger.json"),
       fetchJsonOptional("data/operational-health.json"),
@@ -607,6 +870,7 @@
     }
 
     state.catalog = catalog;
+    state.observations = observations;
     state.health = health;
     state.operationalHealth = operationalHealth;
     state.healthFailed = !health;

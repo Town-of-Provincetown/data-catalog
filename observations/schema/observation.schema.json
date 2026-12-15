@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/observations/schema/observation.schema.json",
+  "title": "V4 Environmental Observation Record v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "station",
+    "sensor",
+    "source",
+    "kind",
+    "observed_at",
+    "retrieved_at",
+    "interval_s",
+    "values",
+    "quality",
+    "synthetic"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "dataset": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "edition": { "type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$" },
+    "station": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "sensor": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
+    "source": { "enum": ["usgs", "weatherlink", "synthetic"] },
+    "series": { "type": ["string", "null"] },
+    "statistic": { "type": ["string", "null"] },
+    "kind": { "enum": ["current", "archive", "local", "derived_summary", "simulation"] },
+    "observed_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "window_start_at": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "format": "date-time", "pattern": "Z$" }
+      ]
+    },
+    "window_end_at": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "format": "date-time", "pattern": "Z$" }
+      ]
+    },
+    "interval_s": { "type": "integer", "minimum": 0 },
+    "retrieved_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "provider_revised_at": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "format": "date-time", "pattern": "Z$" }
+      ]
+    },
+    "expires_at": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "format": "date-time", "pattern": "Z$" }
+      ]
+    },
+    "values": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["number", "string", "boolean", "null"]
+      }
+    },
+    "units": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "vertical_reference": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["datum", "units", "positive"],
+          "properties": {
+            "datum": { "type": "string", "minLength": 1 },
+            "epoch": { "type": ["string", "null"] },
+            "units": { "type": "string", "minLength": 1 },
+            "positive": { "enum": ["up", "down"] }
+          }
+        }
+      ]
+    },
+    "quality": {
+      "enum": ["ok", "provisional", "approved", "partial", "suspect", "missing", "withdrawn"]
+    },
+    "approval_status": { "type": ["string", "null"] },
+    "qualifier": { "type": ["string", "null"] },
+    "permitted_fields": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "attribution": { "type": ["string", "null"] },
+    "mapping_version": { "type": ["string", "null"] },
+    "revision_id": { "type": ["string", "integer", "null"] },
+    "withdrawn": { "type": "boolean" },
+    "synthetic": { "type": "boolean" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "simulation" } } },
+      "then": { "properties": { "synthetic": { "const": true } } }
+    }
+  ]
+}

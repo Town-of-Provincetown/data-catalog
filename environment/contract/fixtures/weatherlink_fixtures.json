@@ -1,0 +1,227 @@
+{
+  "fixture_note": "Synthetic WeatherLink station contract fixtures for #131-#135. Never emit as live Town observations.",
+  "synthetic": true,
+  "canonical_example_from_issue_131": {
+    "version": 1,
+    "station": "example",
+    "sensor": "outdoor",
+    "source": "weatherlink",
+    "kind": "current",
+    "observed_at": "2026-01-01T00:00:00Z",
+    "retrieved_at": "2026-01-01T00:01:00Z",
+    "interval_s": 0,
+    "values": {
+      "wind_speed_kt": 10,
+      "wind_from_deg_true": 350
+    },
+    "quality": "ok",
+    "synthetic": true
+  },
+  "simultaneous_current_and_archive": [
+    {
+      "version": 1,
+      "dataset": "weather.observed-harbor",
+      "edition": "2026-12-15.1",
+      "station": "harbor-weather",
+      "sensor": "outdoor",
+      "source": "weatherlink",
+      "kind": "current",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "retrieved_at": "2026-01-01T00:01:00Z",
+      "interval_s": 0,
+      "expires_at": "2026-01-01T00:15:00Z",
+      "values": {
+        "wind_speed_kt": 10.0,
+        "wind_speed_avg_10m_kt": 9.4,
+        "wind_gust_kt": 14.8,
+        "wind_from_deg_true": 350,
+        "temp_f": 34.2,
+        "rh_pct": 76,
+        "dew_point_f": 27.4,
+        "rain_rate_in_hr": 0.0
+      },
+      "units": {
+        "wind_speed_kt": "kn",
+        "wind_speed_avg_10m_kt": "kn",
+        "wind_gust_kt": "kn",
+        "wind_from_deg_true": "deg_true",
+        "temp_f": "degF",
+        "rh_pct": "percent",
+        "dew_point_f": "degF",
+        "rain_rate_in_hr": "in/h"
+      },
+      "quality": "ok",
+      "permitted_fields": [
+        "wind_speed_kt",
+        "wind_speed_avg_10m_kt",
+        "wind_gust_kt",
+        "wind_from_deg_true",
+        "temp_f",
+        "rh_pct",
+        "dew_point_f",
+        "rain_rate_in_hr"
+      ],
+      "attribution": "Town of Provincetown via Davis WeatherLink",
+      "synthetic": true
+    },
+    {
+      "version": 1,
+      "dataset": "weather.history-harbor",
+      "edition": "2026-12-15.1",
+      "station": "harbor-weather",
+      "sensor": "outdoor",
+      "source": "weatherlink",
+      "kind": "archive",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "window_start_at": "2025-12-31T23:55:00Z",
+      "window_end_at": "2026-01-01T00:00:00Z",
+      "interval_s": 300,
+      "retrieved_at": "2026-01-01T00:06:00Z",
+      "provider_revised_at": "2026-01-01T00:05:30Z",
+      "values": {
+        "wind_speed_kt": 9.8,
+        "wind_gust_kt": 15.2,
+        "wind_from_deg_true": 352,
+        "temp_f": 34.1,
+        "rh_pct": 77,
+        "rain_in": 0.02
+      },
+      "units": {
+        "wind_speed_kt": "kn",
+        "wind_gust_kt": "kn",
+        "wind_from_deg_true": "deg_true",
+        "temp_f": "degF",
+        "rh_pct": "percent",
+        "rain_in": "in"
+      },
+      "quality": "ok",
+      "permitted_fields": [
+        "wind_speed_kt",
+        "wind_gust_kt",
+        "wind_from_deg_true",
+        "temp_f",
+        "rh_pct",
+        "rain_in"
+      ],
+      "attribution": "Town of Provincetown via Davis WeatherLink",
+      "synthetic": true
+    }
+  ],
+  "missing_sensor_and_gap_sequence": [
+    {
+      "version": 1,
+      "dataset": "weather.history-harbor",
+      "edition": "2026-12-15.1",
+      "station": "harbor-weather",
+      "sensor": "outdoor",
+      "source": "weatherlink",
+      "kind": "archive",
+      "observed_at": "2026-01-01T00:05:00Z",
+      "window_start_at": "2026-01-01T00:00:00Z",
+      "window_end_at": "2026-01-01T00:05:00Z",
+      "interval_s": 300,
+      "retrieved_at": "2026-01-01T00:06:00Z",
+      "provider_revised_at": "2026-01-01T00:05:30Z",
+      "values": {
+        "wind_speed_kt": 11.1,
+        "wind_gust_kt": null,
+        "solar_wm2": null,
+        "uv_index": null
+      },
+      "units": {
+        "wind_speed_kt": "kn",
+        "wind_gust_kt": "kn",
+        "solar_wm2": "W/m2",
+        "uv_index": "index"
+      },
+      "quality": "partial",
+      "attribution": "Town of Provincetown via Davis WeatherLink",
+      "synthetic": true
+    },
+    {
+      "version": 1,
+      "dataset": "weather.history-harbor",
+      "edition": "2026-12-15.1",
+      "station": "harbor-weather",
+      "sensor": "outdoor",
+      "source": "weatherlink",
+      "kind": "archive",
+      "observed_at": "2026-01-01T00:20:00Z",
+      "window_start_at": "2026-01-01T00:15:00Z",
+      "window_end_at": "2026-01-01T00:20:00Z",
+      "interval_s": 300,
+      "retrieved_at": "2026-01-01T00:21:00Z",
+      "provider_revised_at": "2026-01-01T00:20:30Z",
+      "values": {
+        "wind_speed_kt": 12.0,
+        "wind_gust_kt": 16.5,
+        "solar_wm2": 0,
+        "uv_index": 0
+      },
+      "units": {
+        "wind_speed_kt": "kn",
+        "wind_gust_kt": "kn",
+        "solar_wm2": "W/m2",
+        "uv_index": "index"
+      },
+      "quality": "ok",
+      "attribution": "Town of Provincetown via Davis WeatherLink",
+      "synthetic": true
+    }
+  ],
+  "corrected_archive_interval": {
+    "version": 1,
+    "dataset": "weather.history-harbor",
+    "edition": "2026-12-15.1",
+    "station": "harbor-weather",
+    "sensor": "outdoor",
+    "source": "weatherlink",
+    "kind": "archive",
+    "observed_at": "2026-01-01T00:05:00Z",
+    "window_start_at": "2026-01-01T00:00:00Z",
+    "window_end_at": "2026-01-01T00:05:00Z",
+    "interval_s": 300,
+    "retrieved_at": "2026-01-01T01:06:00Z",
+    "provider_revised_at": "2026-01-01T01:00:00Z",
+    "values": {
+      "wind_speed_kt": 11.4,
+      "wind_gust_kt": 15.1,
+      "solar_wm2": 0,
+      "uv_index": 0
+    },
+    "units": {
+      "wind_speed_kt": "kn",
+      "wind_gust_kt": "kn",
+      "solar_wm2": "W/m2",
+      "uv_index": "index"
+    },
+    "quality": "ok",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "synthetic": true
+  },
+  "second_synthetic_station": {
+    "version": 1,
+    "dataset": "weather.observed-harbor",
+    "edition": "2026-12-15.1",
+    "station": "harbor-east-synthetic",
+    "sensor": "outdoor",
+    "source": "weatherlink",
+    "kind": "current",
+    "observed_at": "2026-01-01T00:00:00Z",
+    "retrieved_at": "2026-01-01T00:01:00Z",
+    "interval_s": 0,
+    "values": {
+      "wind_speed_kt": 14.0,
+      "wind_from_deg_true": 45,
+      "temp_f": 33.8
+    },
+    "units": {
+      "wind_speed_kt": "kn",
+      "wind_from_deg_true": "deg_true",
+      "temp_f": "degF"
+    },
+    "quality": "ok",
+    "attribution": "Town of Provincetown synthetic test station",
+    "synthetic": true
+  }
+}

@@ -18,6 +18,7 @@ fresh() {
   test "$(tip refs/heads/development)" = "$DEVELOPMENT"
   test -z "$(tip "$hold")"
   python -m scripts.release_catalog browser prior
+  jq -e '.simulated_outage == false and .summary.total_feeds > 0 and .summary.fresh == .summary.total_feeds and all(.feeds[]; .status=="fresh" and (.expires_at|fromdateiso8601)>now)' browser/data/operational-health.json >/dev/null
 }
 case "$1" in
   preview)

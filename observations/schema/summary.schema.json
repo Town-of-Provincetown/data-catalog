@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/observations/schema/summary.schema.json",
+  "title": "V4 Environmental Derived Summary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "dataset",
+    "edition",
+    "parent_edition",
+    "calculation_version",
+    "station",
+    "source",
+    "period_kind",
+    "period_label_eastern",
+    "window_start_utc",
+    "window_end_utc",
+    "metrics",
+    "units",
+    "coverage",
+    "gaps",
+    "quality",
+    "input_revisions",
+    "withheld",
+    "synthetic",
+    "attribution"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "dataset": { "type": "string", "minLength": 1 },
+    "edition": { "type": "string", "minLength": 1 },
+    "parent_edition": { "type": "string", "minLength": 1 },
+    "calculation_version": { "type": "string", "minLength": 1 },
+    "station": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "source": { "enum": ["usgs", "weatherlink", "synthetic"] },
+    "period_kind": { "enum": ["hourly", "daily", "monthly"] },
+    "period_label_eastern": { "type": "string", "minLength": 1 },
+    "window_start_utc": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "window_end_utc": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "metrics": { "type": "object" },
+    "units": { "type": "object", "additionalProperties": { "type": "string" } },
+    "vertical_reference": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["datum", "units", "positive"],
+          "properties": {
+            "datum": { "type": "string" },
+            "epoch": { "type": ["string", "null"] },
+            "units": { "type": "string" },
+            "positive": { "enum": ["up", "down"] }
+          }
+        }
+      ]
+    },
+    "coverage": { "type": "object" },
+    "gaps": { "type": "array" },
+    "quality": { "enum": ["ok", "provisional", "partial", "withheld", "unknown"] },
+    "input_revisions": { "type": "object" },
+    "withheld": { "type": "boolean" },
+    "withheld_reason": { "type": ["string", "null"] },
+    "synthetic": { "type": "boolean" },
+    "attribution": { "type": "string", "minLength": 1 }
+  }
+}

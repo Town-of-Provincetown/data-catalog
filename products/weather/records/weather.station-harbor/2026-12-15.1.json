@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "weather.station-harbor",
+  "edition": "2026-12-15.1",
+  "title": "Provincetown Harbor Weather Station profile and sensor contract",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown via Davis WeatherLink",
+  "source_key": "weatherlink-harbor-weather",
+  "citation": "Town steward decision in issue #131 (2026-12-15T05:36:16Z), policy/weatherlink-harbor.json (2026-12-15.1), and Davis WeatherLink v2 API specification (https://weatherlink.github.io/v2-api/tutorial).",
+  "vintage": "2026-12-15 (candidate profile pending installation and terms check)",
+  "retrieved_at": "2026-12-15T05:36:16Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": ["weather"],
+  "parents": [],
+  "supersedes": null,
+  "status": "candidate",
+  "transformation": "Defines canonical Town station key harbor-weather, field dictionary (environment/contract/fields.json), unit conversions (mph to knots, inHg to hPa), and public/staff-only/restricted field classification without exposing vendor device identifiers.",
+  "quality": "Steward access and retention rules approved in #131. Physical receiver hardware, sensor suite siting/height, actual interval cadence, live reading parity, and provider API redistribution terms remain unverified pending authorized sample.",
+  "rights": {
+    "access": "public",
+    "license": "Town steward authorization pending Davis provider terms verification",
+    "evidence": "Steward approval in issue #131 (2026-12-15T05:36:16Z) recorded in policy/weatherlink-harbor.json; provider terms review open.",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "redistribution": "unknown",
+    "cache": "Public display and indefinite Town archive approved by steward pending provider terms verification; keep device identifiers restricted and raw responses/diagnostics staff-only.",
+    "fields": [
+      "station",
+      "public_name",
+      "wind_speed_kt",
+      "wind_speed_avg_2m_kt",
+      "wind_speed_avg_10m_kt",
+      "wind_gust_kt",
+      "wind_gust_2m_kt",
+      "wind_from_deg_true",
+      "wind_gust_from_deg_true",
+      "temp_f",
+      "temp_hi_f",
+      "temp_lo_f",
+      "rh_pct",
+      "dew_point_f",
+      "bar_sea_level_inhg",
+      "bar_sea_level_hpa",
+      "bar_absolute_inhg",
+      "bar_trend_inhg_3h",
+      "rain_rate_in_hr",
+      "rain_in",
+      "rain_day_cumulative_in",
+      "solar_wm2",
+      "uv_index"
+    ],
+    "review": "pending"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.184, 42.048, -70.180, 42.051],
+    "vertical": "none",
+    "resolution": "single harbor station (subject to physical installation confirmation)",
+    "nodata": "null for missing or offline sensors",
+    "uncertainty": "Siting height, exposure, and sensor tolerances pending authorized station metadata inspection"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 timestamps (Z) normalized from Davis epoch seconds; displayed in America/New_York"
+  },
+  "distribution": {
+    "kind": "metadata",
+    "reason": "Metadata-only candidate profile pending authorized Davis station/sensor sample, provider terms verification, and live reading parity in #135."
+  },
+  "update": {
+    "cadence": "target 5-minute snapshot and archive reconciliation (pending live verification)",
+    "checked_at": "2026-12-15T05:36:16Z",
+    "on_failure": "Mark station unavailable and keep KPVC METAR (wind.observed) separate without substitution."
+  }
+}

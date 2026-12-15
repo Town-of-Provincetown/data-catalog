@@ -1,5 +1,7 @@
 # Working on the Provincetown Data Catalog
 
+Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
+
 **Start with public evidence. Finish every independent part of the issue. Flag only the specific decision, permission or missing source that the Town must provide.** An agent with a checkout and public internet access can begin a survey without access to staff systems.
 
 [Inventory and assignments](docs/inventory.md) · [Publication and migration rules](docs/plan.md) · [Open requests for the owner](https://github.com/Town-of-Provincetown/data-catalog/issues?q=is%3Aissue%20is%3Aopen%20label%3Aneeds-owner-input)

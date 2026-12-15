@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "policy_id": "weatherlink-harbor-station-policy",
+  "revision": "2026-12-15.1",
+  "issue": 131,
+  "status": "approved-with-pending-verification",
+  "decided_at": "2026-12-15T05:36:16Z",
+  "reviewer_role": "Town of Provincetown Harbormaster",
+  "reviewer_account": "provincetown-harbormaster",
+  "station_identity": {
+    "station_key": "harbor-weather",
+    "public_name": "Provincetown Harbor Weather Station",
+    "location_note": "MacMillan Pier, subject to confirming the installation",
+    "steward": "Town of Provincetown Harbormaster",
+    "source_attribution": "Town of Provincetown via Davis WeatherLink"
+  },
+  "approved_measurements": [
+    "Wind speed, direction, averages, and peak gusts",
+    "Air temperature, relative humidity, and dew point",
+    "Barometric pressure and pressure trends",
+    "Rainfall rates and accumulation",
+    "Solar radiation and UV index",
+    "Additional outdoor environmental measurements as sensors are added"
+  ],
+  "access_matrix": {
+    "current_conditions": {
+      "access": "public",
+      "record_id": "weather.observed-harbor"
+    },
+    "historical_observations": {
+      "access": "public",
+      "record_id": "weather.history-harbor"
+    },
+    "hourly_daily_monthly_summaries": {
+      "access": "public",
+      "record_id": "weather.summary-harbor"
+    },
+    "csv_and_json_downloads": {
+      "access": "public"
+    },
+    "api_access": {
+      "access": "public",
+      "notes": "Subject to reasonable rate limits"
+    },
+    "equipment_diagnostics_and_battery_status": {
+      "access": "staff-only"
+    },
+    "raw_vendor_responses": {
+      "access": "staff-only"
+    },
+    "account_info_device_ids_and_network_config": {
+      "access": "restricted"
+    }
+  },
+  "retention_and_backups": {
+    "backfill_scope": "all available historical observations",
+    "observations_retention": "indefinite",
+    "summaries_retention": "indefinite",
+    "preserve_originals_and_corrections": true,
+    "automated_daily_backup_recovery_days": 30,
+    "independent_monthly_town_backup": true,
+    "restore_verification_cadence": "quarterly",
+    "subscription_independence": "Retain access to historical observations independently of an active WeatherLink subscription."
+  },
+  "publication_standards": [
+    "Identify source, observation time, units, freshness, and data quality.",
+    "Clearly distinguish measured conditions from forecasts and simulations.",
+    "Preserve gaps and flag stale or potentially erroneous readings.",
+    "Maintain candidate status for public service activation until provider terms, municipal records requirements, and live installation verification complete."
+  ],
+  "pending_verifications": [
+    "Verify Davis WeatherLink subscription terms and commercial/public API redistribution rules.",
+    "Confirm physical station installation, receiver model, sensor suite, siting height, and actual current/archive intervals using an authorized read-only station and sensor metadata sample.",
+    "Compare one authorized live WeatherLink sample against dashboard readings at matching UTC timestamp."
+  ]
+}

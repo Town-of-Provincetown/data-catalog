@@ -1,0 +1,13 @@
+FROM node:22-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache python3
+
+COPY observations/contract.mjs /app/observations/contract.mjs
+COPY observations/schema/ /app/observations/schema/
+COPY environment/ /app/environment/
+COPY deploy/railway/observations/job_runner.py /app/deploy/railway/observations/job_runner.py
+
+ENTRYPOINT ["python3", "-B", "deploy/railway/observations/job_runner.py"]
+CMD ["--job", "weatherlink-current"]

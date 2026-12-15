@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: observations
+      POSTGRES_USER: obs_migrate
+      POSTGRES_PASSWORD: ${OBS_DEV_DB_PASSWORD:-dev-only-change-me}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obs_migrate -d observations"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ../../..
+      dockerfile: deploy/railway/observations/Dockerfile.api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      OBS_ENV: "development"
+      OBS_DB_READ_URL: "postgresql://obs_read:${OBS_DEV_DB_PASSWORD:-dev-only-change-me}@postgres:5432/observations"
+      OBS_ENABLE_USGS: "true"
+      OBS_ENABLE_WEATHERLINK: "false"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  usgs-current-smoke:
+    build:
+      context: ../../..
+      dockerfile: deploy/railway/observations/Dockerfile.usgs-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      OBS_ENV: "development"
+      OBS_DB_WRITE_URL: "postgresql://obs_write:${OBS_DEV_DB_PASSWORD:-dev-only-change-me}@postgres:5432/observations"
+      OBS_ENABLE_USGS: "true"
+    command: ["--job", "usgs-current", "--fixture"]

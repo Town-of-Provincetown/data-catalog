@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "forecast.pressure.hrrr",
+  "edition": "2026-12-15.1",
+  "title": "NOAA HRRR 3 km CONUS regional mean sea level pressure and 3-hour change subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "source_key": "noaa-hrrr-3km-mslp",
+  "citation": "NOAA HRRR 3 km CONUS GRIB2 Open Data on AWS S3 (https://noaa-hrrr-bdp-pds.s3.amazonaws.com/), verified 2026-12-15T01:30:00Z.",
+  "vintage": "rolling synoptic 00/06/12/18Z 48h runs aligned with forecast.wind.hrrr",
+  "retrieved_at": "2026-12-15T01:30:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "water"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts MSLMA:mean sea level via .idx byte ranges from the same approved HRRR synoptic cycle as forecast.wind.hrrr, samples onto EPSG:4326 views within CONUS bounds (returning explicit outside_coverage beyond CONUS), converts Pascals to hPa and inHg, and computes same-run 3-hour changes.",
+  "quality": "Verified against live HRRR 2026-12-14T18:00:00Z GRIB2 MSLMA messages via eccodes. Distinct from PRES:surface. Outside-CONUS North Atlantic cells remain null without GFS substitution.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "NOAA Open Data Dissemination program and verified HTTPS GET responses on 2026-12-15T01:30:00Z.",
+    "attribution": "NOAA NCEP High-Resolution Rapid Refresh (HRRR 3 km CONUS)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.pressure.hrrr/; expire run after 10 hours from run_time.",
+    "fields": [
+      "mslp_hpa",
+      "mslp_inhg",
+      "delta_3h_hpa",
+      "delta_3h_inhg",
+      "trend"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-134.1, 21.14, -60.92, 52.62],
+    "vertical": "none",
+    "resolution": "3 km CONUS Lambert Conformal native grid (~0.03 deg regional subsets)",
+    "nodata": "null outside CONUS coverage",
+    "uncertainty": "CONUS coverage only; never add inverse barometer adjustments onto NOAA PVHM3 storm surge."
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC synoptic cycle run_time matching forecast.wind.hrrr with 3-hourly valid_times in ISO-8601 UTC Z"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/",
+    "request": "GET hrrr.<YYYYMMDD>/conus/hrrr.t<CC>z.wrfsfcf<HH>.grib2 (.idx byte range for MSLMA:mean sea level)",
+    "response_mapping": "MSLMA:mean sea level -> mslp_hpa, mslp_inhg, delta_3h_hpa, delta_3h_inhg, trend",
+    "max_age_seconds": 36000
+  },
+  "update": {
+    "cadence": "6-hourly synoptic 48h cycles (00/06/12/18Z), ~2h15m publication delay",
+    "checked_at": "2026-12-15T01:30:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute GFS."
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.pressure.hrrr",
+  "run_id": "20261214T1800Z",
+  "layer": "pressure",
+  "model": "NOAA HRRR 3km CONUS",
+  "model_id": "hrrr",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "data_kind": "forecast",
+  "synthetic": false,
+  "run_time": "2026-12-14T18:00:00Z",
+  "issued_at": "2026-12-14T20:15:00Z",
+  "retrieved_at": "2026-12-15T01:31:58Z",
+  "expires_at": "2026-12-15T04:00:00Z",
+  "valid_from": "2026-12-14T18:00:00Z",
+  "valid_to": "2026-12-16T18:00:00Z",
+  "valid_times": [
+    "2026-12-14T18:00:00Z",
+    "2026-12-14T21:00:00Z",
+    "2026-12-15T00:00:00Z",
+    "2026-12-15T03:00:00Z",
+    "2026-12-15T06:00:00Z",
+    "2026-12-15T09:00:00Z",
+    "2026-12-15T12:00:00Z",
+    "2026-12-15T15:00:00Z",
+    "2026-12-15T18:00:00Z",
+    "2026-12-15T21:00:00Z",
+    "2026-12-16T00:00:00Z",
+    "2026-12-16T03:00:00Z",
+    "2026-12-16T06:00:00Z",
+    "2026-12-16T09:00:00Z",
+    "2026-12-16T12:00:00Z",
+    "2026-12-16T15:00:00Z",
+    "2026-12-16T18:00:00Z"
+  ],
+  "native_step_seconds": 10800,
+  "units": {
+    "mslp_hpa": "hPa",
+    "mslp_inhg": "inHg",
+    "delta_3h_hpa": "hPa/3h",
+    "delta_3h_inhg": "inHg/3h"
+  },
+  "conventions": {
+    "pressure_type": "mean_sea_level_pressure",
+    "distinct_from_surface_pressure": true,
+    "grib_parameter": "MSLMA:mean sea level (Pa, distinct from PRES:surface)",
+    "inhg_conversion_factor": 0.029529983071445,
+    "inhg_formula": "1 inHg = 33.86388640341 hPa (mslp_inhg = mslp_hpa * 0.029529983071445)",
+    "steady_band_hpa": 0.5,
+    "three_hour_change_rule": "Same-run (t - t-3h) only; unavailable with reason='missing_history' at +0h or 'incompatible_run' across runs.",
+    "water_level_preservation": "NOAA PVHM3 tide/surge and CO-OPS 8446121 remain unchanged in MLLW (1983-2001) without barometric adjustment."
+  },
+  "grid": {
+    "crs": "EPSG:4326",
+    "native_crs": "LambertConformal (3 km CONUS)",
+    "resolution": "3 km CONUS Lambert Conformal (~0.03 deg regional subset)",
+    "axes": [
+      "longitude",
+      "latitude"
+    ],
+    "domain_bbox_wgs84": [
+      -134.1,
+      21.14,
+      -60.92,
+      52.62
+    ],
+    "horizon_hours": 48,
+    "cycle_hours": 6
+  },
+  "coverage": {
+    "harbor": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -70.26,
+        42.01,
+        -70.13,
+        42.09
+      ],
+      "point_count": 35,
+      "valid_point_count": 35,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "cape-cod-bay": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -70.75,
+        41.68,
+        -69.95,
+        42.15
+      ],
+      "point_count": 45,
+      "valid_point_count": 45,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "new-england": {
+      "status": "full",
+      "covered_bbox_wgs84": [
+        -71.5,
+        40.75,
+        -66.5,
+        44.5
+      ],
+      "point_count": 88,
+      "valid_point_count": 88,
+      "masked_or_gap_points": 0,
+      "gaps": []
+    },
+    "northeast": {
+      "status": "partial",
+      "covered_bbox_wgs84": [
+        -77.0,
+        36.0,
+        -64.0,
+        45.0
+      ],
+      "point_count": 140,
+      "valid_point_count": 125,
+      "masked_or_gap_points": 15,
+      "gaps": [
+        "CONUS Lambert Conformal domain only; central and eastern North Atlantic lie outside HRRR coverage and are never filled from GFS."
+      ]
+    },
+    "north-atlantic": {
+      "status": "partial",
+      "covered_bbox_wgs84": [
+        -82.0,
+        24.0,
+        -62.0,
+        48.0
+      ],
+      "point_count": 209,
+      "valid_point_count": 31,
+      "masked_or_gap_points": 178,
+      "gaps": [
+        "CONUS Lambert Conformal domain only; central and eastern North Atlantic lie outside HRRR coverage and are never filled from GFS."
+      ]
+    }
+  },
+  "provenance": {
+    "catalog_record_id": "forecast.pressure.hrrr",
+    "catalog_edition": "2026-12-15.1",
+    "upstream_urls": [
+      "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.20261214/conus/"
+    ],
+    "source_cycle": "18Z",
+    "recipe": "forecast.providers.pressure_models.fetch_hrrr_pressure_run",
+    "notes": "Decoded MSLMA:mean sea level (distinct from PRES:surface) aligned to forecast.wind.hrrr run."
+  },
+  "license": "U.S. Government public domain (17 U.S.C. 105)",
+  "attribution": "NOAA NCEP High-Resolution Rapid Refresh (HRRR 3 km CONUS)",
+  "redistribution": "permitted",
+  "limitations": [
+    "CONUS domain ends in the western North Atlantic; North Atlantic storm tracks beyond CONUS return explicit outside_coverage gaps.",
+    "48-hour horizon requires synoptic 00/06/12/18Z cycles; 10-hour operational expiry from run_time.",
+    "Do not apply barometric pressure adjustments on top of NOAA PVHM3 storm surge forecasts."
+  ],
+  "missing_value": null,
+  "completeness": {
+    "expected_steps": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48
+    ],
+    "present_steps": [
+      0,
+      3,
+      6,
+      9,
+      12,
+      15,
+      18,
+      21,
+      24,
+      27,
+      30,
+      33,
+      36,
+      39,
+      42,
+      45,
+      48
+    ],
+    "missing_steps": [],
+    "complete": true,
+    "mixed_runs": false,
+    "run_times_found": [
+      "2026-12-14T18:00:00Z"
+    ]
+  },
+  "subsets": {
+    "cape-cod-bay": {
+      "region": "cape-cod-bay",
+      "path": "pressure/cape-cod-bay.json",
+      "sha256": "b40a1a592553527b75ae8957474ba2fb87fd11b0a659ec028018e86faac36400",
+      "bytes": 40303,
+      "status": "full"
+    },
+    "harbor": {
+      "region": "harbor",
+      "path": "pressure/harbor.json",
+      "sha256": "a00175ec4d1ead2ff59d4e8c4f234615601cf17621188897bea94100d062e7ec",
+      "bytes": 29651,
+      "status": "full"
+    },
+    "new-england": {
+      "region": "new-england",
+      "path": "pressure/new-england.json",
+      "sha256": "1757ef4bfefd9ff3a41e53b705031c6582f2443b38ac37138995329626e7e341",
+      "bytes": 71819,
+      "status": "full"
+    },
+    "north-atlantic": {
+      "region": "north-atlantic",
+      "path": "pressure/north-atlantic.json",
+      "sha256": "281d448a234cfb788fd8eb283662554026aef7f585c0c76826727bb7b7f233fc",
+      "bytes": 138891,
+      "status": "partial"
+    },
+    "northeast": {
+      "region": "northeast",
+      "path": "pressure/northeast.json",
+      "sha256": "032637fa91d61a8b8aea5e470b777c30e41e482546ec8faef14e8357d87bfc75",
+      "bytes": 103026,
+      "status": "partial"
+    }
+  }
+}

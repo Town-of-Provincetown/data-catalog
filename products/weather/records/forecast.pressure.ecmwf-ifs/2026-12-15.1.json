@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "forecast.pressure.ecmwf-ifs",
+  "edition": "2026-12-15.1",
+  "title": "ECMWF IFS 0.25-degree Open Data regional mean sea level pressure and 3-hour change subsets",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "European Centre for Medium-Range Weather Forecasts (ECMWF)",
+  "source_key": "ecmwf-ifs-0p25-mslp",
+  "citation": "ECMWF Open Data 0.25-degree IFS GRIB2 (https://data.ecmwf.int/forecasts/ and S3 mirror), verified 2026-12-15T01:30:00Z.",
+  "vintage": "rolling 6-hourly synoptic runs aligned with forecast.wind.ecmwf-ifs (0..48h horizon)",
+  "retrieved_at": "2026-12-15T01:30:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["weather", "water"],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Extracts param=msl via .index byte ranges from the same approved ECMWF IFS cycle as forecast.wind.ecmwf-ifs, converts Pascals to hPa and inHg, and computes same-run 3-hour changes.",
+  "quality": "Verified against live ECMWF IFS 2026-12-14T18:00:00Z GRIB2 msl messages via eccodes. Distinct from surface pressure (sp).",
+  "rights": {
+    "access": "public",
+    "license": "CC BY 4.0 (ECMWF Open Data)",
+    "evidence": "ECMWF Open Data license and verified HTTPS GET responses on 2026-12-15T01:30:00Z.",
+    "attribution": "ECMWF Integrated Forecasting System (IFS) 0.25 deg Open Data (CC BY 4.0)",
+    "redistribution": "permitted",
+    "cache": "Immutable per run_id in browser/data/forecasts/runs/forecast.pressure.ecmwf-ifs/; expire run after 14 hours from run_time.",
+    "fields": [
+      "mslp_hpa",
+      "mslp_inhg",
+      "delta_3h_hpa",
+      "delta_3h_inhg",
+      "trend"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Raster",
+    "bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "vertical": "none",
+    "resolution": "0.25 deg global regular lat-lon (~25 km)",
+    "nodata": "null for missing or unresolvable values",
+    "uncertainty": "Synoptic-scale MSLP; never add inverse barometer adjustments onto NOAA PVHM3 storm surge."
+  },
+  "time": {
+    "meaning": "forecast",
+    "basis": "UTC cycle run_time matching forecast.wind.ecmwf-ifs with 3-hourly valid_times in ISO-8601 UTC Z"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://data.ecmwf.int/forecasts/",
+    "request": "GET <YYYYMMDD>/<CC>z/ifs/0p25/oper/<YYYYMMDD><CC>0000-<step>h-oper-fc.grib2 (.index byte range for param=msl)",
+    "response_mapping": "msl -> mslp_hpa, mslp_inhg, delta_3h_hpa, delta_3h_inhg, trend",
+    "max_age_seconds": 50400
+  },
+  "update": {
+    "cadence": "6-hourly cycles (00/06/12/18Z), ~6h publication delay",
+    "checked_at": "2026-12-15T01:30:00Z",
+    "on_failure": "Retain last complete verified run with original run_time and explicit expires_at; never substitute another model."
+  }
+}

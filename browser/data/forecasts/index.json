@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T01:22:30Z",
+  "generated_at": "2026-12-15T01:33:57Z",
   "data_kind_policy": {
     "observations": "Station and gauge measurements only (e.g., PVHM3 observed, KPVC METAR).",
     "forecasts": "Operational numerical weather and marine model guidance (GFS, HRRR, ECMWF IFS/WAM, DWD ICON/GWAM, GFS-Wave, PVHM3 stageflow forecast).",
@@ -70,6 +70,102 @@
     }
   },
   "datasets": {
+    "forecast.pressure.dwd-icon": {
+      "dataset": "forecast.pressure.dwd-icon",
+      "layer": "pressure",
+      "model": "DWD ICON Global (~13km)",
+      "model_id": "dwd-icon",
+      "provider": "Deutscher Wetterdienst (DWD Open Data)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:30:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "manifest_path": "runs/forecast.pressure.dwd-icon/20261214T1800Z/manifest.json",
+      "latest_path": "latest/forecast.pressure.dwd-icon.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "full",
+        "north-atlantic": "full"
+      },
+      "status": "published"
+    },
+    "forecast.pressure.ecmwf-ifs": {
+      "dataset": "forecast.pressure.ecmwf-ifs",
+      "layer": "pressure",
+      "model": "ECMWF IFS 0.25deg Open Data",
+      "model_id": "ecmwf-ifs",
+      "provider": "European Centre for Medium-Range Weather Forecasts (ECMWF)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:00:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "manifest_path": "runs/forecast.pressure.ecmwf-ifs/20261214T1800Z/manifest.json",
+      "latest_path": "latest/forecast.pressure.ecmwf-ifs.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "full",
+        "north-atlantic": "full"
+      },
+      "status": "published"
+    },
+    "forecast.pressure.gfs": {
+      "dataset": "forecast.pressure.gfs",
+      "layer": "pressure",
+      "model": "NOAA GFS 0.25deg",
+      "model_id": "gfs",
+      "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:15:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "manifest_path": "runs/forecast.pressure.gfs/20261214T1800Z/manifest.json",
+      "latest_path": "latest/forecast.pressure.gfs.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "full",
+        "north-atlantic": "full"
+      },
+      "status": "published"
+    },
+    "forecast.pressure.hrrr": {
+      "dataset": "forecast.pressure.hrrr",
+      "layer": "pressure",
+      "model": "NOAA HRRR 3km CONUS",
+      "model_id": "hrrr",
+      "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+      "data_kind": "forecast",
+      "synthetic": false,
+      "current_run": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T20:15:00Z",
+      "expires_at": "2026-12-15T04:00:00Z",
+      "manifest_path": "runs/forecast.pressure.hrrr/20261214T1800Z/manifest.json",
+      "latest_path": "latest/forecast.pressure.hrrr.json",
+      "previous_runs": [],
+      "coverage_summary": {
+        "harbor": "full",
+        "cape-cod-bay": "full",
+        "new-england": "full",
+        "northeast": "partial",
+        "north-atlantic": "partial"
+      },
+      "status": "published"
+    },
     "forecast.waves.dwd-gwam": {
       "dataset": "forecast.waves.dwd-gwam",
       "layer": "waves",

@@ -111,7 +111,7 @@ class ConsumerHarnessTests(unittest.TestCase):
         self.assertEqual(len(bad["errors"]), 2)
 
     def test_confidentiality_detects_pii_and_internal_paths(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "sample.json"
             p.write_text(json.dumps({"parcel_id": "12-34", "assessed_total": 500000}), encoding="utf-8")
             self.assertTrue(check_confidentiality([p])["ok"])
@@ -126,7 +126,7 @@ class ConsumerHarnessTests(unittest.TestCase):
             self.assertGreaterEqual(len(res["errors"]), 2)
 
     def test_offline_bundle_validation(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             data = (ROOT / "products/wind/data/wind-field-sample.csv").read_bytes()
             sha = hashlib.sha256(data).hexdigest()

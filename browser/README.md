@@ -14,13 +14,13 @@ A standalone, read-only static browser for the Town of Provincetown data catalog
 
 ## Build & Refresh
 
-Rebuild the static V1 `browser/data/` bundle locally without modifying `releases/v1/**`:
+The default build uses only the Python standard library. Run it from the repository root to rebuild `browser/data/` without modifying `releases/v1/**`.
 
 ```bash
 python -B -m browser.build
 ```
 
-Include a reviewed V4 observation supplement and observation health snapshot when present:
+To include a reviewed V4 observation supplement and observation health snapshot, first install the [catalog validation dependencies](../scripts/catalog/README.md) in your Python environment.
 
 ```bash
 python -B -m browser.build \

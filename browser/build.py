@@ -14,8 +14,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from scripts.catalog.supplement import resolve_supplements
-
 DEFAULT_INDEX = Path("releases/v1/index.json")
 DEFAULT_MANIFEST = Path("releases/v1/manifest.json")
 DEFAULT_MATRIX_CANDIDATES = [
@@ -276,6 +274,9 @@ def build_catalog_bundle(
     supplements_meta: list[dict[str, Any]] = []
     supplement_record_ids: set[str] | None = None
     if supplement_paths:
+        # Pages and source health checks build the base catalog with the standard library.
+        from scripts.catalog.supplement import resolve_supplements
+
         resolved_sup = resolve_supplements(
             list(supplement_paths),
             base_index_path=index_path,

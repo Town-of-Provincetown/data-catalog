@@ -30,10 +30,8 @@ jobs:
           python-version: '3.12'
       - run: |
           pip install -r scripts/catalog/requirements.txt
-          python -m scripts.catalog
-          python -m unittest discover -s tests/forecast
-          node --test tests/forecast/*.mjs
-          python -m browser.build
+          python -B -m scripts.catalog
+          bash scripts/verify-preview.sh
       - id: source
         run: |
           export STAGING=$(git rev-parse origin/staging)

@@ -28,3 +28,26 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
       - run: python -m scripts.catalog ${{ matrix.check }}
+
+  preview:
+    if: github.event_name == 'push' && (github.ref_name == 'development' || github.ref_name == 'staging')
+    needs: catalog
+    runs-on: ubuntu-24.04
+    environment:
+      name: catalog-${{ github.ref_name }}
+      url: ${{ steps.bundle.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
+      - run: bash scripts/verify-preview.sh
+      - id: bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-${{ github.ref_name }}-${{ github.sha }}
+          path: browser
+          if-no-files-found: error

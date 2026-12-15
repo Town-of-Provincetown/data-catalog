@@ -20,6 +20,7 @@ from .history import (
     reconcile_older_revisions,
     register_usgs_history_jobs,
 )
+from .service import build_usgs_service_api, load_usgs_supplement_manifest
 from .summaries import (
     DEFAULT_CALCULATION_VERSION,
     DEFAULT_SUMMARY_EDITION,
@@ -46,9 +47,11 @@ __all__ = [
     "audit_coverage_and_gaps",
     "backfill_usgs_history",
     "build_usgs_health_event",
+    "build_usgs_service_api",
     "collect_usgs_current",
     "compute_daily_usgs_summary",
     "eastern_day_utc_bounds",
+    "load_usgs_supplement_manifest",
     "rebuild_pending_invalidations",
     "rebuild_usgs_summaries",
     "reconcile_older_revisions",

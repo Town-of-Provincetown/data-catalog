@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/forecast/schema/monitoring-policy.schema.json",
+  "title": "V3 Operational Provider Monitoring Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "updated_at", "escalation", "feeds"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "updated_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "escalation": {
+      "type": "object",
+      "required": ["primary_owner", "secondary_owner", "runbook_path"],
+      "properties": {
+        "primary_owner": { "type": "string" },
+        "secondary_owner": { "type": "string" },
+        "runbook_path": { "type": "string" }
+      }
+    },
+    "feeds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feed_id",
+          "dataset",
+          "provider",
+          "data_kind",
+          "url",
+          "check_interval_seconds",
+          "publication_delay_seconds",
+          "max_age_seconds",
+          "max_future_skew_seconds",
+          "rate_limit_min_interval_seconds",
+          "retry_attempts",
+          "retry_backoff_seconds",
+          "required_fields",
+          "affected_consumers"
+        ],
+        "properties": {
+          "feed_id": { "type": "string" },
+          "dataset": { "type": "string" },
+          "provider": { "type": "string" },
+          "data_kind": { "enum": ["observation", "forecast", "astronomical"] },
+          "url": { "type": "string", "pattern": "^https://" },
+          "cycle_seconds": { "type": ["integer", "null"] },
+          "check_interval_seconds": { "type": "integer", "minimum": 60 },
+          "publication_delay_seconds": { "type": "integer", "minimum": 0 },
+          "max_age_seconds": { "type": "integer", "minimum": 60 },
+          "max_future_skew_seconds": { "type": "integer", "minimum": 0 },
+          "rate_limit_min_interval_seconds": { "type": "number", "minimum": 0 },
+          "retry_attempts": { "type": "integer", "minimum": 1 },
+          "retry_backoff_seconds": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } },
+          "required_fields": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "affected_consumers": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}

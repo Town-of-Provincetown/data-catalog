@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harbormaster Operational Forecast Client · Town of Provincetown Data Catalog</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#forecast-main">Skip to forecast workspace</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <p class="eyebrow">Town of Provincetown · V3 Operational Forecast Reference Client</p>
+        <h1>Synchronized Regional Forecast &amp; Tide Alignment</h1>
+      </div>
+      <nav class="header-nav" aria-label="Catalog navigation">
+        <a class="nav-link" href="../">Catalog Browser</a>
+        <span class="badge badge-datum" id="datum-badge">MLLW (1983-2001)</span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="banner" id="mode-banner" role="status" aria-live="polite" hidden></div>
+
+  <main id="forecast-main" class="main-shell">
+    <section class="control-panel" aria-label="Forecast controls">
+      <div class="control-row">
+        <label class="ctrl-field">
+          <span>Regional View</span>
+          <select id="select-region" aria-label="Select regional view">
+            <option value="harbor">Harbor</option>
+            <option value="cape-cod-bay">Cape Cod Bay</option>
+            <option value="new-england">New England</option>
+            <option value="northeast">Northeast</option>
+            <option value="north-atlantic">North Atlantic</option>
+          </select>
+        </label>
+
+        <label class="ctrl-field">
+          <span>Verification Point</span>
+          <select id="select-station" aria-label="Select verification point">
+            <option value="macmillan_pier">MacMillan Pier (PVHM3)</option>
+            <option value="kpvc_airport">Provincetown Airport (KPVC)</option>
+            <option value="cape_cod_bay">Cape Cod Bay Mid-Bay</option>
+            <option value="offshore_gulf_of_maine">Offshore Gulf of Maine</option>
+            <option value="inland_cape_cod">Inland Cape Cod (Land Mask)</option>
+            <option value="east_north_atlantic">Eastern North Atlantic</option>
+          </select>
+        </label>
+
+        <div class="ctrl-field">
+          <span>Window (UTC &rarr; America/New_York)</span>
+          <div class="segmented" role="group" aria-label="Forecast window hours">
+            <button type="button" class="seg-btn" data-window="12">12h</button>
+            <button type="button" class="seg-btn is-active" data-window="24">24h</button>
+            <button type="button" class="seg-btn" data-window="48">48h</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cursor-row">
+        <div class="cursor-header">
+          <label for="cursor-slider"><strong>15-Minute Eastern Time Cursor:</strong> <span id="cursor-et-label">Loading…</span></label>
+          <span class="mono-meta" id="cursor-utc-label">UTC: —</span>
+        </div>
+        <input id="cursor-slider" type="range" min="0" max="96" value="0" step="1" aria-label="15-minute forecast cursor">
+        <div class="cursor-legend" id="cursor-meta">
+          Loading regional catalog and live NOAA water feeds…
+        </div>
+      </div>
+    </section>
+
+    <section class="cards-grid" aria-label="Synchronized layer readouts">
+      <article class="layer-card" id="card-wind">
+        <header class="card-head">
+          <h2>Wind (10 m)</h2>
+          <label class="model-select">
+            <span class="sr-only">Wind model</span>
+            <select id="select-wind-model" aria-label="Wind model"></select>
+          </label>
+        </header>
+        <div class="card-body" id="wind-body">Loading…</div>
+      </article>
+
+      <article class="layer-card" id="card-waves">
+        <header class="card-head">
+          <h2>Waves &amp; Swell</h2>
+          <label class="model-select">
+            <span class="sr-only">Wave model</span>
+            <select id="select-wave-model" aria-label="Wave model"></select>
+          </label>
+        </header>
+        <div class="card-body" id="waves-body">Loading…</div>
+      </article>
+
+      <article class="layer-card" id="card-pressure">
+        <header class="card-head">
+          <h2>Mean Sea Level Pressure</h2>
+          <label class="model-select">
+            <span class="sr-only">Pressure model</span>
+            <select id="select-pressure-model" aria-label="Pressure model"></select>
+          </label>
+        </header>
+        <div class="card-body" id="pressure-body">Loading…</div>
+      </article>
+
+      <article class="layer-card" id="card-water">
+        <header class="card-head">
+          <h2>Water Level &amp; Tide (PVHM3 / 8446121)</h2>
+          <span class="badge badge-live">Live NOAA Feeds</span>
+        </header>
+        <div class="card-body" id="water-body">Loading…</div>
+      </article>
+    </section>
+
+    <section class="coverage-panel" aria-label="Coverage, data distinctions, and freshness">
+      <h2>Coverage, Limitations &amp; Freshness Policy</h2>
+      <div id="coverage-details" class="coverage-details">Loading…</div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Observations, operational forecasts, astronomical predictions, and simulated scenarios remain strictly distinct.
+      <a href="../">Back to Catalog Browser</a>
+    </p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

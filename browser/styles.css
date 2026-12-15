@@ -306,6 +306,18 @@ h1 {
   color: #fff;
 }
 
+.badge-link {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+
+.badge-link:hover,
+.badge-link:focus-visible {
+  background: rgba(255, 255, 255, 0.34);
+}
+
 .badge-fresh,
 .badge-reachable,
 .badge-approved {

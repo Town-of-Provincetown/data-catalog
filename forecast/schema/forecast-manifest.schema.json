@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/forecast/schema/forecast-manifest.schema.json",
+  "title": "V3 Operational Forecast Run Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dataset",
+    "run_id",
+    "layer",
+    "model",
+    "model_id",
+    "provider",
+    "data_kind",
+    "synthetic",
+    "run_time",
+    "issued_at",
+    "retrieved_at",
+    "expires_at",
+    "valid_from",
+    "valid_to",
+    "valid_times",
+    "native_step_seconds",
+    "units",
+    "conventions",
+    "grid",
+    "coverage",
+    "provenance",
+    "license",
+    "attribution",
+    "redistribution",
+    "limitations",
+    "missing_value",
+    "completeness",
+    "subsets"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "dataset": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "run_id": { "type": "string", "pattern": "^[A-Za-z0-9T:_-]+$" },
+    "layer": { "enum": ["wind", "waves", "pressure", "water", "composite"] },
+    "model": { "type": "string", "minLength": 1 },
+    "model_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "provider": { "type": "string", "minLength": 1 },
+    "data_kind": { "enum": ["observation", "forecast", "astronomical", "simulation"] },
+    "synthetic": { "type": "boolean" },
+    "run_time": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "format": "date-time", "pattern": "Z$" }
+      ]
+    },
+    "issued_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "retrieved_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "expires_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "valid_from": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "valid_to": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "valid_times": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "format": "date-time", "pattern": "Z$" }
+    },
+    "native_step_seconds": { "type": "integer", "minimum": 60 },
+    "units": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "conventions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crs", "native_crs", "resolution", "axes", "domain_bbox_wgs84"],
+      "properties": {
+        "crs": { "const": "EPSG:4326" },
+        "native_crs": { "type": "string", "minLength": 1 },
+        "resolution": { "type": "string", "minLength": 1 },
+        "axes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "domain_bbox_wgs84": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "horizon_hours": { "type": "number", "minimum": 0 },
+        "cycle_hours": { "type": "number", "minimum": 1 }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["harbor", "cape-cod-bay", "new-england", "northeast", "north-atlantic"],
+      "properties": {
+        "harbor": { "$ref": "#/$defs/region_coverage" },
+        "cape-cod-bay": { "$ref": "#/$defs/region_coverage" },
+        "new-england": { "$ref": "#/$defs/region_coverage" },
+        "northeast": { "$ref": "#/$defs/region_coverage" },
+        "north-atlantic": { "$ref": "#/$defs/region_coverage" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["catalog_record_id", "catalog_edition", "upstream_urls", "source_cycle", "recipe"],
+      "properties": {
+        "catalog_record_id": { "type": "string", "minLength": 1 },
+        "catalog_edition": { "type": "string", "minLength": 1 },
+        "upstream_urls": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^https://" }
+        },
+        "source_cycle": { "type": "string", "minLength": 1 },
+        "recipe": { "type": "string", "minLength": 1 },
+        "source_run_dataset": { "type": "string" },
+        "source_run_id": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "license": { "type": "string", "minLength": 1 },
+    "attribution": { "type": "string", "minLength": 1 },
+    "redistribution": { "enum": ["permitted", "permitted-with-attribution", "reference-only", "prohibited"] },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "missing_value": { "const": null },
+    "completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expected_steps", "present_steps", "missing_steps", "complete", "mixed_runs", "run_times_found"],
+      "properties": {
+        "expected_steps": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+        "present_steps": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+        "missing_steps": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "complete": { "type": "boolean" },
+        "mixed_runs": { "type": "boolean" },
+        "run_times_found": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "subsets": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["region", "path", "sha256", "bytes", "status"],
+        "properties": {
+          "region": { "enum": ["harbor", "cape-cod-bay", "new-england", "northeast", "north-atlantic"] },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 1 },
+          "status": { "enum": ["full", "partial", "unavailable"] }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "data_kind": { "const": "simulation" } } },
+      "then": { "properties": { "synthetic": { "const": true } } }
+    },
+    {
+      "if": { "properties": { "synthetic": { "const": true } } },
+      "then": { "properties": { "data_kind": { "const": "simulation" } } }
+    },
+    {
+      "if": { "properties": { "data_kind": { "const": "forecast" } } },
+      "then": { "properties": { "run_time": { "type": "string", "format": "date-time", "pattern": "Z$" } } }
+    }
+  ],
+  "$defs": {
+    "region_coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "covered_bbox_wgs84", "point_count", "valid_point_count", "masked_or_gap_points", "gaps"],
+      "properties": {
+        "status": { "enum": ["full", "partial", "unavailable"] },
+        "covered_bbox_wgs84": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 }
+          ]
+        },
+        "point_count": { "type": "integer", "minimum": 0 },
+        "valid_point_count": { "type": "integer", "minimum": 0 },
+        "masked_or_gap_points": { "type": "integer", "minimum": 0 },
+        "gaps": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

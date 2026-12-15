@@ -245,10 +245,18 @@ class ForecastMonitoringTests(unittest.TestCase):
 
         mon_text = mon_wf.read_text(encoding="utf-8")
         ref_text = ref_wf.read_text(encoding="utf-8")
-        self.assertIn("cron: '*/15 * * * *'", mon_text)
+        schedules = (ROOT / "deploy/railway/catalog/.railway/railway.ts").read_text(encoding="utf-8")
+        for name, cron in (("forecast-monitor", "*/15 * * * *"),
+                           ("forecast-refresh", "35 * * * *"),
+                           ("catalog-health", "17 */6 * * *")):
+            with self.subTest(job=name):
+                self.assertIn(f'job("{name}", "{cron}"', schedules)
+                workflow = (ROOT / ".github/workflows" / f"{name}.yml").read_text(encoding="utf-8")
+                self.assertNotIn("schedule:", workflow)
+                self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("simulate_outage", mon_text)
-        self.assertIn("cron: '35 * * * *'", ref_text)
         self.assertIn("rollback_dataset", ref_text)
+        self.assertLess(ref_text.index("unittest discover"), ref_text.index("forecast.cli refresh"))
 
         with tempfile.TemporaryDirectory() as tmp:
             fix_path = Path(tmp) / "fixture.json"

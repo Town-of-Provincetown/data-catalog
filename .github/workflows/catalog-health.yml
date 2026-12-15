@@ -1,8 +1,6 @@
 name: Catalog Health Checks
 
 on:
-  schedule:
-    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       dataset:

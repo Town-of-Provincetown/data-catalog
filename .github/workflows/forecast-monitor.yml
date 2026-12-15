@@ -1,8 +1,6 @@
 name: Forecast Operational Health Monitor
 
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       feed:

@@ -159,6 +159,9 @@ test('browser client aligns wind, waves, pressure, PVHM3, and CO-OPS at matching
   assert.equal(outsideCursor.reason, 'missing_bracket_value');
 });
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 test('browser client interpolates wave partitions, pressure inHg changes, overdue monitor, and offline fetch', async () => {
   const waveMid = evaluateCursorSeries(
     ['2026-12-14T18:00:00Z', '2026-12-14T21:00:00Z'],
@@ -167,14 +170,14 @@ test('browser client interpolates wave partitions, pressure inHg changes, overdu
         wave_height_ft: 2.0,
         wave_period_s: 4.0,
         wave_from_deg: 350,
-        wind_waves: { wave_height_ft: 1.5, wave_period_s: 3.0, wave_from_deg: 350 },
-        swell: { wave_height_ft: 1.0, wave_period_s: 8.0, wave_from_deg: 100 },
+        wind_waves: { height_ft: 1.5, period_s: 3.0, from_deg: 350 },
+        swell: { height_ft: 1.0, period_s: 8.0, from_deg: 100 },
       },
       {
         wave_height_ft: 4.0,
         wave_period_s: 6.0,
         wave_from_deg: 10,
-        wind_waves: { wave_height_ft: 3.5, wave_period_s: 5.0, wave_from_deg: 10 },
+        wind_waves: { height_ft: 3.5, period_s: 5.0, from_deg: 10 },
         swell: null,
       },
     ],
@@ -185,9 +188,27 @@ test('browser client interpolates wave partitions, pressure inHg changes, overdu
   assert.equal(waveMid.available, true);
   assert.equal(waveMid.value.wave_height_ft, 3);
   assert.equal(waveMid.value.wave_from_deg, 0);
-  assert.equal(waveMid.value.wind_waves.wave_height_ft, 2.5);
-  assert.equal(waveMid.value.wind_waves.wave_from_deg, 0);
+  assert.equal(waveMid.value.wind_waves.height_ft, 2.5);
+  assert.equal(waveMid.value.wind_waves.from_deg, 0);
   assert.equal(waveMid.value.swell, null);
+
+  // Also test real published DWD GWAM harbor subset partitions + native_step_seconds
+  const gwamPtr = JSON.parse(fs.readFileSync(path.resolve('browser/data/forecasts/latest/forecast.waves.dwd-gwam.json'), 'utf8'));
+  const gwamMan = JSON.parse(fs.readFileSync(path.resolve('browser/data/forecasts', gwamPtr.manifest_path), 'utf8'));
+  const gwamSub = JSON.parse(fs.readFileSync(path.resolve('browser/data/forecasts/runs/forecast.waves.dwd-gwam', gwamMan.run_id, gwamMan.subsets.harbor.path), 'utf8'));
+  const midIso = new Date(Date.parse(gwamSub.valid_times[2]) + 45 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const gwamEval = evaluateLayerAtCursor({
+    subset: gwamSub,
+    manifest: gwamMan,
+    stationKey: 'macmillan_pier',
+    cursorUtcIso: midIso,
+    nowMs: Date.parse(gwamSub.valid_times[0]) + 3600 * 1000,
+  });
+  assert.equal(gwamEval.available, true);
+  assert.equal(gwamEval.native_step_seconds, 10800);
+  assert.equal(gwamEval.cursor.native_step_seconds, 10800);
+  assert.ok(gwamEval.cursor.value.wind_waves.height_ft != null);
+  assert.ok(gwamEval.cursor.value.swell.height_ft != null);
 
   const pressMissing = evaluateCursorSeries(
     ['2026-12-14T18:00:00Z', '2026-12-14T21:00:00Z'],

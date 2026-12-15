@@ -319,19 +319,26 @@ export function evaluateCursorSeries(nativeTimes, values, cursorUtcIso, kind = '
       };
     }
     const lerpPartition = (p0, p1) => {
-      if (!p0 || !p1 || p0.wave_height_ft == null || p1.wave_height_ft == null) return null;
-      const ph = Math.round(((1 - alpha) * p0.wave_height_ft + alpha * p1.wave_height_ft) * 100) / 100;
-      const pp = p0.wave_period_s != null && p1.wave_period_s != null
-        ? Math.round(((1 - alpha) * p0.wave_period_s + alpha * p1.wave_period_s) * 100) / 100
+      if (!p0 || !p1) return null;
+      const h0 = p0.height_ft ?? p0.wave_height_ft;
+      const h1 = p1.height_ft ?? p1.wave_height_ft;
+      if (h0 == null || h1 == null) return null;
+      const pr0 = p0.period_s ?? p0.wave_period_s;
+      const pr1 = p1.period_s ?? p1.wave_period_s;
+      const d0 = p0.from_deg ?? p0.wave_from_deg;
+      const d1 = p1.from_deg ?? p1.wave_from_deg;
+      const ph = Math.round(((1 - alpha) * h0 + alpha * h1) * 100) / 100;
+      const pp = pr0 != null && pr1 != null
+        ? Math.round(((1 - alpha) * pr0 + alpha * pr1) * 100) / 100
         : null;
-      const pd = p0.wave_from_deg != null && p1.wave_from_deg != null
-        ? circularLerpDeg(p0.wave_from_deg, p1.wave_from_deg, alpha)
+      const pd = d0 != null && d1 != null
+        ? circularLerpDeg(d0, d1, alpha)
         : null;
       return {
-        wave_height_ft: ph,
-        wave_period_s: pp,
-        wave_from_deg: pd,
-        wave_toward_deg: pd != null ? Math.round(((pd + 180) % 360) * 10) / 10 : null,
+        height_ft: ph,
+        period_s: pp,
+        from_deg: pd,
+        toward_deg: pd != null ? Math.round(((pd + 180) % 360) * 10) / 10 : null,
       };
     };
     const h = Math.round(((1 - alpha) * v0.wave_height_ft + alpha * v1.wave_height_ft) * 100) / 100;
@@ -549,6 +556,7 @@ export function evaluateLayerAtCursor({ subset, manifest, stationKey, cursorUtcI
     run_time: subset.run_time,
     issued_at: subset.issued_at,
     expires_at: subset.expires_at,
+    native_step_seconds: subset.native_step_seconds,
     data_kind: subset.data_kind,
     synthetic: false,
     units: subset.units,

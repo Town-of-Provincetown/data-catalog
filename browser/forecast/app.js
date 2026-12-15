@@ -117,10 +117,14 @@ async function ensureDatasetLoaded(datasetId) {
 }
 
 function formatPartition(part, emptyNote) {
-  if (!part || part.wave_height_ft == null) return emptyNote;
-  const per = part.wave_period_s != null ? ` @ ${part.wave_period_s} s` : '';
-  const dir = part.wave_from_deg != null ? `, ${part.wave_from_deg}° true N` : '';
-  return `${part.wave_height_ft} ft${per}${dir}`;
+  if (!part) return emptyNote;
+  const height = part.height_ft ?? part.wave_height_ft;
+  if (height == null) return emptyNote;
+  const period = part.period_s ?? part.wave_period_s;
+  const fromDeg = part.from_deg ?? part.wave_from_deg;
+  const per = period != null ? ` @ ${period} s` : '';
+  const dir = fromDeg != null ? `, ${fromDeg}° true N` : '';
+  return `${height} ft${per}${dir}`;
 }
 
 function renderLayerCard(container, evalResult, layer) {
@@ -151,6 +155,7 @@ function renderLayerCard(container, evalResult, layer) {
 
   const cur = evalResult.cursor;
   const val = cur.value;
+  const stepSec = cur.native_step_seconds ?? evalResult.native_step_seconds ?? 10800;
   addLine(container, 'Data Kind', `${evalResult.data_kind} (synthetic=${String(evalResult.synthetic)})`);
   addLine(container, 'Model / Run', `${evalResult.model} · ${evalResult.run_time}`);
   addLine(container, 'Issued / Expires', `${evalResult.issued_at} / ${evalResult.expires_at}`);
@@ -158,7 +163,7 @@ function renderLayerCard(container, evalResult, layer) {
     container,
     'Time Step',
     cur.interpolated
-      ? `Interpolated (${cur.method}, native ${evalResult.native_step_seconds}s between ${cur.bracket_times.join(' & ')})`
+      ? `Interpolated (${cur.method}, native ${stepSec}s between ${cur.bracket_times.join(' & ')})`
       : `Native step (${cur.bracket_times[0]})`
   );
 

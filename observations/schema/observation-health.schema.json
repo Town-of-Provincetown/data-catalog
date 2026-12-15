@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/observations/schema/observation-health.schema.json",
+  "title": "V4 Observation Monitoring Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "scheduler_interval_seconds",
+    "synthetic",
+    "preview_or_simulation",
+    "summary",
+    "feeds"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "scheduler_interval_seconds": { "type": "integer", "minimum": 60 },
+    "synthetic": { "type": "boolean" },
+    "preview_or_simulation": { "type": "boolean" },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_feeds",
+        "fresh",
+        "partial",
+        "stale",
+        "provider_failure",
+        "missing_data",
+        "overdue",
+        "warnings"
+      ],
+      "properties": {
+        "total_feeds": { "type": "integer", "minimum": 0 },
+        "fresh": { "type": "integer", "minimum": 0 },
+        "partial": { "type": "integer", "minimum": 0 },
+        "stale": { "type": "integer", "minimum": 0 },
+        "provider_failure": { "type": "integer", "minimum": 0 },
+        "missing_data": { "type": "integer", "minimum": 0 },
+        "overdue": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "feeds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feed_id",
+          "station",
+          "dataset",
+          "affected_datasets",
+          "data_kind",
+          "synthetic",
+          "status",
+          "warning",
+          "last_observation",
+          "provider_revision",
+          "attempted_collection",
+          "successful_collection",
+          "next_scheduled_run",
+          "expires_at",
+          "age_seconds",
+          "max_age_seconds",
+          "http_status",
+          "retained_data",
+          "failure_reason",
+          "affected_consumers",
+          "checks"
+        ],
+        "properties": {
+          "feed_id": { "type": "string", "minLength": 1 },
+          "station": { "type": "string", "minLength": 1 },
+          "dataset": { "type": "string", "minLength": 1 },
+          "affected_datasets": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "data_kind": { "const": "observation" },
+          "synthetic": { "const": false },
+          "status": {
+            "enum": ["fresh", "partial", "stale", "provider_failure", "missing_data", "overdue"]
+          },
+          "warning": { "type": "boolean" },
+          "last_observation": { "type": ["string", "null"] },
+          "provider_revision": { "type": ["string", "null"] },
+          "attempted_collection": { "type": "string", "format": "date-time", "pattern": "Z$" },
+          "successful_collection": { "type": ["string", "null"] },
+          "next_scheduled_run": { "type": "string", "format": "date-time", "pattern": "Z$" },
+          "expires_at": { "type": ["string", "null"] },
+          "age_seconds": { "type": ["integer", "null"] },
+          "max_age_seconds": { "type": "integer", "minimum": 60 },
+          "http_status": { "type": ["integer", "null"] },
+          "retained_data": { "type": "boolean" },
+          "sensor_health": { "type": "object" },
+          "failure_reason": { "type": ["string", "null"] },
+          "affected_consumers": { "type": "array", "items": { "type": "string" } },
+          "checks": { "type": "object", "additionalProperties": true }
+        }
+      }
+    }
+  }
+}

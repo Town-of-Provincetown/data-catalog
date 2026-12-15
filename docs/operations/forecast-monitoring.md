@@ -83,3 +83,8 @@ python -B -m forecast.cli rollback --dataset forecast.wind.gfs
 # Then re-run operational health check:
 python -B -m forecast.cli monitor --output browser/data/operational-health.json
 ```
+
+## V4 Observation Feeds (`#145`)
+
+Environmental observation collectors (`water.observed-usgs-macmillan` and `weather.observed-harbor`) are monitored via persisted collector health events under [`observations/monitoring_policy.json`](../../observations/monitoring_policy.json) and documented in [`docs/operations/observations-monitoring.md`](./observations-monitoring.md).
+

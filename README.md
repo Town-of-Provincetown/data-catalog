@@ -73,3 +73,9 @@ Start with [the V2 baseline](https://github.com/Town-of-Provincetown/data-catalo
 During V1, add approved copies, transformations and references here. Leave consumer code, live services, project bindings and source files alone. During V2, change one consumer at a time under its own repository or department review process.
 
 **Public repository.** Keep internal paths, credentials, private links, personal information, unapproved survey files and operational records out of commits, issue bodies, screenshots and logs. When rights are uncertain, retain the evidence privately and record the review needed.
+
+## Release level
+
+GA. Water Level and other downstream consumers depend on verified public records and forecast cycles. Only a human can change this classification. Preserve the production PR, code-owner, linear-history and five-check requirements.
+
+The proposed release workflow confines scheduled jobs to candidate artifacts. Inspect a refresh and promote its reviewed files through development and a staging PR. The publisher requires the production and staging trees to match, verifies the public preview against the package and requests a GitHub deployment review in catalog-production. Any changed source, live preview or expired dataset stops publication. Recovery uses the retained preview containing the prior public root, subject to marker, checksum and freshness checks. An incident leaves production-hold in place for review. The branch migration alone does not establish live enforcement.

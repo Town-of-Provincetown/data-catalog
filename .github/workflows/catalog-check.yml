@@ -2,9 +2,9 @@ name: Catalog checks
 
 on:
   pull_request:
-    branches: [production]
+    branches: [development, staging, production]
   push:
-    branches: [production]
+    branches: [development, staging, production]
   workflow_dispatch:
 
 permissions:

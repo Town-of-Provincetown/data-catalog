@@ -12,20 +12,15 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: candidate-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   health-check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -50,12 +45,10 @@ jobs:
           name: catalog-health-json
           path: browser/data/health.json
           retention-days: 30
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Retain candidate separately from the public site
+        uses: actions/upload-artifact@v4
         with:
-          path: browser
-      - name: Deploy updated health snapshot to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: browser/data/
+          if-no-files-found: error
+          retention-days: 7

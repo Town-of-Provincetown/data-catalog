@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "id": "water.observed-usgs-macmillan",
+  "edition": "2026-12-15.2",
+  "title": "MacMillan Pier USGS-420259070105600 gage height observation service",
+  "owner": "water",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "U.S. Geological Survey (USGS) National Water Information System",
+  "source_key": "USGS-420259070105600-00065-00011",
+  "citation": "USGS OGC continuous API for monitoring_location_id=USGS-420259070105600, parameter_code=00065, statistic_id=00011, steward-approved per #142 (2026-12-15T05:33:27Z).",
+  "vintage": "rolling 6-minute observations (verified 2026-12-15)",
+  "retrieved_at": "2026-12-15T07:05:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": ["water"],
+  "parents": [
+    {"id": "water.station-usgs-macmillan", "edition": "2026-12-15.2"}
+  ],
+  "supersedes": {"id": "water.observed-usgs-macmillan", "edition": "2026-12-15.1"},
+  "status": "approved",
+  "transformation": "Polls USGS-420259070105600 every 10 minutes with 60-minute overlap into Town PostgreSQL; preserves zero/negative NAVD88 ft, Provisional/Approved status, and provider_revised_at; computes read-time expiry 1200s after observed_at.",
+  "quality": "Verified against live USGS OGC continuous API run in #150 (exact match at 2026-12-15T06:48:00Z, 2.7 ft NAVD88); repeated reader GETs trigger zero upstream requests.",
+  "rights": {
+    "access": "public",
+    "license": "U.S. Government public domain (17 U.S.C. 105)",
+    "evidence": "Approved by @provincetown-harbormaster in #142 (2026-12-15T05:33:27Z); policy/usgs-macmillan.json (2026-12-15.1).",
+    "attribution": "U.S. Geological Survey (USGS) National Water Information System, station USGS-420259070105600, via Town of Provincetown",
+    "redistribution": "permitted",
+    "cache": "Public read-only API reads from Town PostgreSQL with public, max-age=15, must-revalidate and 1200s staleness window.",
+    "fields": [
+      "station",
+      "dataset",
+      "edition",
+      "source",
+      "kind",
+      "observed_at",
+      "retrieved_at",
+      "provider_revised_at",
+      "expires_at",
+      "interval_s",
+      "gage_height_ft_navd88",
+      "unit",
+      "vertical_datum",
+      "approval_status",
+      "qualifier",
+      "quality",
+      "stale",
+      "attribution"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "geodetic longitude, geodetic latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [-70.1823, 42.0497, -70.1822, 42.0498],
+    "vertical": {
+      "datum": "NAVD88",
+      "epoch": "1988",
+      "units": "ft",
+      "positive": "up"
+    },
+    "resolution": "single gauge (USGS-420259070105600), 6-minute observations since 2026-10-27T19:06:00Z",
+    "nodata": "null value or explicit missing interval; never interpolate or substitute NOAA MLLW",
+    "uncertainty": "Provisional observations subject to USGS revision; native NAVD88 ft only"
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 timestamps (Z) evaluated for expiry at read time; displayed in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://observations.provincetown-ma.gov/v1/environment/stations/usgs-macmillan/latest",
+    "request": "GET /v1/environment/stations/usgs-macmillan/latest",
+    "response_mapping": "observations/providers/usgs/current.py#UsgsCurrentHandler",
+    "max_age_seconds": 1200
+  },
+  "update": {
+    "cadence": "6 minutes upstream, 10 minutes scheduled Railway poll",
+    "checked_at": "2026-12-15T07:05:00Z",
+    "on_failure": "Retain last good PostgreSQL reading with original expires_at; never substitute NOAA PVHM3 or predictions."
+  }
+}

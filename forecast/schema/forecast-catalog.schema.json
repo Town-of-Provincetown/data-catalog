@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/forecast/schema/forecast-catalog.schema.json",
+  "title": "V3 Operational Forecast Catalog Index",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "data_kind_policy",
+    "regions",
+    "datasets",
+    "simulations_separate"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "data_kind_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observations", "forecasts", "astronomical", "simulations"],
+      "properties": {
+        "observations": { "type": "string" },
+        "forecasts": { "type": "string" },
+        "astronomical": { "type": "string" },
+        "simulations": { "type": "string" }
+      }
+    },
+    "regions": {
+      "type": "object",
+      "required": ["harbor", "cape-cod-bay", "new-england", "northeast", "north-atlantic"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "label", "bbox_wgs84", "description"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "bbox_wgs84": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+          "description": { "type": "string" },
+          "step_deg": { "type": "number" }
+        }
+      }
+    },
+    "datasets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dataset",
+          "layer",
+          "model",
+          "model_id",
+          "provider",
+          "data_kind",
+          "synthetic",
+          "current_run",
+          "run_time",
+          "issued_at",
+          "expires_at",
+          "manifest_path",
+          "latest_path",
+          "previous_runs",
+          "coverage_summary"
+        ],
+        "properties": {
+          "dataset": { "type": "string" },
+          "layer": { "enum": ["wind", "waves", "pressure", "water", "composite"] },
+          "model": { "type": "string" },
+          "model_id": { "type": "string" },
+          "provider": { "type": "string" },
+          "data_kind": { "enum": ["observation", "forecast", "astronomical"] },
+          "synthetic": { "const": false },
+          "current_run": { "type": "string" },
+          "run_time": { "type": ["string", "null"] },
+          "issued_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+          "expires_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+          "manifest_path": { "type": "string" },
+          "latest_path": { "type": "string" },
+          "previous_runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["run_id", "manifest_path"],
+              "properties": {
+                "run_id": { "type": "string" },
+                "manifest_path": { "type": "string" },
+                "retired_at": { "type": "string" }
+              }
+            }
+          },
+          "coverage_summary": {
+            "type": "object",
+            "additionalProperties": { "enum": ["full", "partial", "unavailable"] }
+          },
+          "status": { "type": "string" }
+        }
+      }
+    },
+    "simulations_separate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["synthetic", "records", "note"],
+      "properties": {
+        "synthetic": { "const": true },
+        "records": { "type": "array", "items": { "type": "string" } },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

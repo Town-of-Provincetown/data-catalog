@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-15T00:40:07Z",
+  "data_kind_policy": {
+    "observations": "Station and gauge measurements only (e.g., PVHM3 observed, KPVC METAR).",
+    "forecasts": "Operational numerical weather and marine model guidance (GFS, HRRR, ECMWF IFS/WAM, DWD ICON/GWAM, GFS-Wave, PVHM3 stageflow forecast).",
+    "astronomical": "Deterministic harmonic tide predictions (NOAA CO-OPS 8446121).",
+    "simulations": "Fictional analytical scenarios (demo.wind-field, demo.tide-surge, demo.extra-water) kept strictly separate from operational datasets."
+  },
+  "regions": {
+    "harbor": {
+      "id": "harbor",
+      "label": "Harbor",
+      "bbox_wgs84": [
+        -70.26,
+        42.01,
+        -70.13,
+        42.09
+      ],
+      "step_deg": 0.02,
+      "description": "Provincetown Harbor, Long Point, and MacMillan Pier waterfront"
+    },
+    "cape-cod-bay": {
+      "id": "cape-cod-bay",
+      "label": "Cape Cod Bay",
+      "bbox_wgs84": [
+        -70.75,
+        41.68,
+        -69.95,
+        42.15
+      ],
+      "step_deg": 0.1,
+      "description": "Cape Cod Bay fetch and approaches to Provincetown Harbor"
+    },
+    "new-england": {
+      "id": "new-england",
+      "label": "New England",
+      "bbox_wgs84": [
+        -71.5,
+        40.75,
+        -66.5,
+        44.5
+      ],
+      "step_deg": 0.5,
+      "description": "Southern New England, Cape Cod, and Gulf of Maine coastal waters"
+    },
+    "northeast": {
+      "id": "northeast",
+      "label": "Northeast",
+      "bbox_wgs84": [
+        -77.0,
+        36.0,
+        -64.0,
+        45.5
+      ],
+      "step_deg": 1.0,
+      "description": "US Northeast and Mid-Atlantic continental shelf storm track"
+    },
+    "north-atlantic": {
+      "id": "north-atlantic",
+      "label": "North Atlantic",
+      "bbox_wgs84": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "step_deg": 4.0,
+      "description": "Basin-scale North Atlantic synoptic storm and swell generation area"
+    }
+  },
+  "datasets": {},
+  "simulations_separate": {
+    "synthetic": true,
+    "records": [
+      "demo.wind-field",
+      "demo.tide-surge",
+      "demo.extra-water"
+    ],
+    "note": "Simulated scenarios live only under products/wind/ and tools/harbormaster-forecast/; never served in operational datasets."
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "dataset": "forecast.wind.gfs",
+  "run_id": "20261214T1800Z",
+  "layer": "wind",
+  "model": "NOAA GFS 0.25deg",
+  "model_id": "gfs",
+  "provider": "NOAA National Centers for Environmental Prediction (NCEP)",
+  "data_kind": "forecast",
+  "synthetic": false,
+  "run_time": "2026-12-14T18:00:00Z",
+  "issued_at": "2026-12-14T21:45:00Z",
+  "retrieved_at": "2026-12-14T22:00:00Z",
+  "expires_at": "2026-12-15T06:00:00Z",
+  "valid_from": "2026-12-14T18:00:00Z",
+  "valid_to": "2026-12-15T00:00:00Z",
+  "valid_times": [
+    "2026-12-14T18:00:00Z",
+    "2026-12-14T21:00:00Z",
+    "2026-12-15T00:00:00Z"
+  ],
+  "native_step_seconds": 10800,
+  "units": {
+    "u10_ms": "m/s",
+    "v10_ms": "m/s",
+    "wind_speed_kt": "kn",
+    "wind_gust_kt": "kn",
+    "wind_from_deg": "deg_true",
+    "wind_toward_deg": "deg_true"
+  },
+  "conventions": {
+    "direction_convention": "meteorological_from_deg_true",
+    "particle_travel_convention": "(wind_from_deg + 180) % 360",
+    "calm_threshold_ms": 0.05,
+    "example_note": "Illustrative format example for schema reference; live operational runs are published under browser/data/forecasts/."
+  },
+  "grid": {
+    "crs": "EPSG:4326",
+    "native_crs": "EPSG:4326",
+    "resolution": "0.25 deg global regular lat-lon",
+    "axes": ["longitude", "latitude"],
+    "domain_bbox_wgs84": [-180.0, -90.0, 180.0, 90.0],
+    "horizon_hours": 48,
+    "cycle_hours": 6
+  },
+  "coverage": {
+    "harbor": { "status": "full", "covered_bbox_wgs84": [-70.26, 42.01, -70.13, 42.09], "point_count": 35, "valid_point_count": 35, "masked_or_gap_points": 0, "gaps": [] },
+    "cape-cod-bay": { "status": "full", "covered_bbox_wgs84": [-70.75, 41.68, -69.95, 42.15], "point_count": 54, "valid_point_count": 54, "masked_or_gap_points": 0, "gaps": [] },
+    "new-england": { "status": "full", "covered_bbox_wgs84": [-71.5, 40.75, -66.5, 44.5], "point_count": 99, "valid_point_count": 99, "masked_or_gap_points": 0, "gaps": [] },
+    "northeast": { "status": "full", "covered_bbox_wgs84": [-77.0, 36.0, -64.0, 45.5], "point_count": 140, "valid_point_count": 140, "masked_or_gap_points": 0, "gaps": [] },
+    "north-atlantic": { "status": "full", "covered_bbox_wgs84": [-82.0, 20.0, -10.0, 62.0], "point_count": 209, "valid_point_count": 209, "masked_or_gap_points": 0, "gaps": [] }
+  },
+  "provenance": {
+    "catalog_record_id": "forecast.wind.gfs",
+    "catalog_edition": "2026-12-15.1",
+    "upstream_urls": ["https://noaa-gfs-bdp-pds.s3.amazonaws.com/"],
+    "source_cycle": "18Z",
+    "recipe": "forecast.providers.noaa_gfs"
+  },
+  "license": "U.S. Government public domain (17 U.S.C. 105)",
+  "attribution": "NOAA NCEP Global Forecast System (GFS)",
+  "redistribution": "permitted",
+  "limitations": ["0.25 deg global grid (~25 km) does not resolve local Provincetown harbor wind sheltering."],
+  "missing_value": null,
+  "completeness": {
+    "expected_steps": [0, 3, 6],
+    "present_steps": [0, 3, 6],
+    "missing_steps": [],
+    "complete": true,
+    "mixed_runs": false,
+    "run_times_found": ["2026-12-14T18:00:00Z"]
+  },
+  "subsets": {
+    "harbor": {
+      "region": "harbor",
+      "path": "wind/harbor.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 1024,
+      "status": "full"
+    }
+  }
+}

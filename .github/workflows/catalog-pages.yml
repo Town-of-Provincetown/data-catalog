@@ -1,41 +1,111 @@
 name: Catalog Pages
-
 on:
   push:
     branches: [production]
   workflow_dispatch:
-
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: false
-
 jobs:
-  build-and-deploy:
+  preview:
+    if: github.ref == 'refs/heads/production'
+    environment: github-pages
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    outputs:
+      staging: ${{ steps.source.outputs.staging }}
+      development: ${{ steps.source.outputs.development }}
+      digest: ${{ steps.source.outputs.digest }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build catalog browser bundle
-        run: python -m browser.build
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - run: |
+          pip install -r scripts/catalog/requirements.txt
+          python -m scripts.catalog
+          python -m unittest discover -s tests/forecast
+          node --test tests/forecast/*.mjs
+          python -m browser.build
+      - id: source
+        run: |
+          export STAGING=$(git rev-parse origin/staging)
+          export DEVELOPMENT=$(git rev-parse origin/development)
+          bash scripts/catalog-pages.sh preview
+          echo staging=$STAGING >> "$GITHUB_OUTPUT"
+          echo development=$DEVELOPMENT >> "$GITHUB_OUTPUT"
+          echo "digest=$(python -m scripts.pages_snapshot digest candidate)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
         with:
-          path: browser
-      - name: Deploy to GitHub Pages
-        id: deployment
+          name: release-${{ github.run_attempt }}
+          path: |
+            prior
+            browser
+            candidate
+            preview
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: verified-preview
+          path: preview
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: verified-preview
+      - run: bash scripts/catalog-pages.sh staged
+  approve:
+    needs: preview
+    name: Review ${{ github.sha }} from ${{ needs.preview.outputs.staging }}
+    environment:
+      name: catalog-production
+      url: https://town-of-provincetown.github.io/data-catalog/staging/
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Human deployment review recorded'
+  publish:
+    needs: [preview, approve]
+    environment: github-pages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    env:
+      STAGING: ${{ needs.preview.outputs.staging }}
+      DEVELOPMENT: ${{ needs.preview.outputs.development }}
+      DIGEST: ${{ needs.preview.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/catalog/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.run_attempt }}
+      - run: test "$(python -m scripts.pages_snapshot digest candidate)" = "$DIGEST"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: selected
+          path: candidate
+      - id: guard
+        run: bash scripts/catalog-pages.sh guard
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: selected
+      - run: bash scripts/catalog-pages.sh verify
+      - id: recovery
+        if: failure() && steps.guard.outcome == 'success'
+        run: bash scripts/catalog-pages.sh failed
+      - id: restore
+        if: failure() && steps.recovery.outputs.restore == 'true'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: verified-preview
+      - if: failure() && steps.restore.outcome == 'success'
+        run: bash scripts/catalog-pages.sh restored

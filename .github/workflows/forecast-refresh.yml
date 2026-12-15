@@ -51,6 +51,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libeccodes-dev libeccodes-tools
           python -m pip install -r scripts/catalog/requirements.txt eccodes scipy
+      - name: Verify pinned fixtures and restore the current live cycles
+        run: |
+          python -B -m unittest discover -s tests/forecast -v
+          python -B -m scripts.pages_snapshot capture prior
+          python -B -c "from forecast.snapshot import restore, Path; restore(Path('prior/data'), Path('browser/data'))"
       - name: Refresh forecast subsets or perform rollback
         env:
           MODEL_ARG: ${{ inputs.model }}
@@ -70,7 +75,7 @@ jobs:
         run: |
           python -B -m forecast.cli monitor --output browser/data/operational-health.json
           python -B -m scripts.catalog
-          python -B -m unittest discover -s tests/forecast -v
+          python -B -m forecast.snapshot "$RUNNER_TEMP/forecast-snapshot"
       - name: Build catalog browser bundle
         run: python -m browser.build
       - name: Upload refresh artifacts

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "deploy/railway/observations/Dockerfile.weatherlink-worker"
+  },
+  "deploy": {
+    "cronSchedule": "15 * * * *",
+    "startCommand": "python3 -B deploy/railway/observations/job_runner.py --job weatherlink-archive",
+    "restartPolicyType": "NEVER"
+  }
+}

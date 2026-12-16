@@ -5,24 +5,33 @@ from __future__ import annotations
 import copy
 import gzip
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from shapely.geometry import shape
 
 from maps.builders.buildings.mvt import decode_mvt_tile, lonlat_to_tile_xy
 from maps.builders.roads_pier import (
+    EXPECTED_PROJ_GRID,
     MACMILLAN_ROADS_BASELINE,
+    PUBLIC_ROADS_PIER_FIELDS,
+    UNAVAILABLE_PROJ_GRID_LABEL,
     build_label_dedup_config,
     build_roads_pier,
     classify_massdot_road,
+    detect_proj_grid,
     filter_public_pier_features,
     format_street_name,
     haversine_ft,
     is_excluded_private_feature,
     sanitize_public_label,
 )
+from maps.builders.roads_pier import builder as roads_pier_builder
 from maps.server.pmtiles import (
     Compression,
     PMTilesHeader,
@@ -140,6 +149,18 @@ class RoadsPierCheckedInAndBuilderTests(unittest.TestCase):
         self.assertEqual(asset["minzoom"], 11)
         self.assertGreaterEqual(asset["maxzoom"], 14)
         self.assertEqual(asset["maxzoom"], 17)
+        self.assertIs(asset["contains_elevation_or_depth"], True)
+        self.assertEqual(asset["vertical_datum"]["datum"], "NAVD88")
+        self.assertEqual(asset["vertical_datum"]["epoch"], "1988")
+        self.assertEqual(asset["vertical_datum"]["units"], "ft")
+        self.assertEqual(asset["vertical_datum"]["positive"], "up")
+        self.assertEqual(len(asset["rights"]["fields"]), 21)
+        self.assertEqual(set(asset["rights"]["fields"]), set(PUBLIC_ROADS_PIER_FIELDS))
+
+        # Negative test: stripping vertical_datum while contains_elevation_or_depth=True fails maps.validate
+        no_vd = copy.deepcopy(mf)
+        del no_vd["assets"][0]["vertical_datum"]
+        self.assertTrue(validate_manifest(no_vd, catalog_root=ROOT))
 
         attr = asset["rights"]["attribution"].lower()
         self.assertIn("massdot", attr)
@@ -238,15 +259,31 @@ class RoadsPierCheckedInAndBuilderTests(unittest.TestCase):
         self.assertLessEqual(min_origin_ft, 15.0, f"Pier origin vertex drift {min_origin_ft:.2f} ft > 15 ft")
         self.assertLessEqual(min_thead_ft, 50.0, f"Pier T-head vertex drift {min_thead_ft:.2f} ft > 50 ft")
 
-        # 4. Label dedup config enforces text-allow-overlap: false everywhere
+        # 3b. Exact 21/21 field parity between emitted GeoJSON properties and manifest rights.fields
+        checked_mf = json.loads((ROADS_PIER_DIR / "manifest.json").read_text(encoding="utf-8"))
+        emitted_keys = {k for feat in features for k in feat["properties"]}
+        self.assertEqual(emitted_keys, set(checked_mf["assets"][0]["rights"]["fields"]))
+
+        # 4. Label dedup config enforces text-allow-overlap: false & text-ignore-placement: false everywhere,
+        # covers both coastal_structures and pier source layers, and aligns z13+ handoff prose
         dedup = json.loads(dedup_path.read_text(encoding="utf-8"))
         self.assertEqual(dedup, build_label_dedup_config())
         self.assertNotIn('"text-allow-overlap":true', dedup_path.read_text(encoding="utf-8").replace(" ", "").lower())
+        source_layers_labeled = {layer_cfg["source-layer"] for layer_cfg in dedup["label_layers"]}
+        self.assertIn("coastal_structures", source_layers_labeled)
+        self.assertIn("pier", source_layers_labeled)
         for layer_cfg in dedup["label_layers"]:
             self.assertIs(layer_cfg["layout"]["text-allow-overlap"], False)
+            self.assertIs(layer_cfg["layout"]["text-ignore-placement"], False)
+        z13_rule = dedup["zoom_handoff_policy"]["handoff_transitions"][1]["suppression_rule"]
+        self.assertIn("z13+", z13_rule)
 
-        # 5. Residual report passes control-point tolerances
+        # 5. Residual report dynamically records active us_noaa_nehpgn.tif & passes CRS + BCE tolerances
         residuals = json.loads(residual_path.read_text(encoding="utf-8"))
+        self.assertEqual(residuals["proj_grid"], EXPECTED_PROJ_GRID)
+        self.assertIs(residuals["proj_grid_active"], True)
+        self.assertTrue(residuals["crs_round_trip"]["within_tolerance"])
+        self.assertLessEqual(residuals["crs_round_trip"]["max_error_ftus"], 0.001)
         self.assertTrue(residuals["bce_pier_control_network"]["within_tolerance"])
         self.assertLessEqual(residuals["bce_pier_control_network"]["max_error_ft"], 0.05)
         self.assertTrue(residuals["pier_alignment"]["macmillan_pier_origin"]["within_tolerance"])
@@ -310,6 +347,84 @@ class RoadsPierCheckedInAndBuilderTests(unittest.TestCase):
             t_layers = decode_mvt_tile(gzip.decompress(t_raw))
             self.assertIn("trails", t_layers)
             self.assertGreater(len(t_layers["trails"]["features"]), 0)
+
+    def test_missing_proj_grid_detected_honestly_and_blocked_when_required(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ptown_nogrid_") as tmp:
+            empty_proj = Path(tmp) / "empty_proj"
+            empty_proj.mkdir()
+            out_dir = Path(tmp) / "out"
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("PROJ_USER_WRITABLE_DIRECTORY", "PROJ_DATA", "PROJ_LIB", "PROJ_NETWORK")
+            }
+            env["PROJ_USER_WRITABLE_DIRECTORY"] = str(empty_proj)
+            env["PROJ_NETWORK"] = "OFF"
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            probe = f"""
+import json
+from pathlib import Path
+from maps.builders.roads_pier import detect_proj_grid, build_roads_pier, UNAVAILABLE_PROJ_GRID_LABEL
+
+active, label, _ = detect_proj_grid()
+assert active is False, (active, label)
+assert label == UNAVAILABLE_PROJ_GRID_LABEL, label
+
+for kwargs in (
+    dict(mode="offline", out_dir=Path({str(out_dir)!r}) / "req", catalog_root=Path({str(ROOT)!r}), require_proj_grid=True),
+    dict(mode="live", out_dir=Path({str(out_dir)!r}) / "live", catalog_root=Path({str(ROOT)!r})),
+):
+    try:
+        build_roads_pier(**kwargs)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError(f"Expected RuntimeError for {{kwargs}}")
+
+res = build_roads_pier(mode="offline", out_dir=Path({str(out_dir)!r}) / "off", catalog_root=Path({str(ROOT)!r}))
+r = res["residuals"]
+assert r["proj_grid"] == UNAVAILABLE_PROJ_GRID_LABEL, r["proj_grid"]
+assert r["proj_grid_active"] is False
+assert r["crs_round_trip"]["within_tolerance"] is False
+print("MISSING_GRID_GATE_OK")
+"""
+            proc = subprocess.run(
+                [sys.executable, "-B", "-c", probe],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"Missing-grid probe failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+            )
+            self.assertIn("MISSING_GRID_GATE_OK", proc.stdout)
+
+    def test_fetch_massdot_roads_pagination_respects_exceeded_transfer_limit(self) -> None:
+        pages = [
+            {
+                "features": [{"attributes": {"OBJECTID": i}} for i in range(500)],
+                "exceededTransferLimit": True,
+            },
+            {
+                "features": [{"attributes": {"OBJECTID": 500 + i}} for i in range(200)],
+                "exceededTransferLimit": False,
+            },
+        ]
+        call_offsets: list[str] = []
+
+        def fake_fetch(_url: str, *, params: dict | None = None, **_kwargs: object) -> dict:
+            assert params is not None
+            call_offsets.append(str(params["resultOffset"]))
+            return pages[len(call_offsets) - 1]
+
+        with mock.patch.object(roads_pier_builder, "_http_fetch_json", side_effect=fake_fetch):
+            rows = roads_pier_builder._fetch_massdot_roads(None)
+        self.assertEqual(len(rows), 700)
+        self.assertEqual(call_offsets, ["0", "500"])
 
 
 if __name__ == "__main__":

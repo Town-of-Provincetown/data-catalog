@@ -323,9 +323,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.elevation \
   - **`6`** coastal structures (`2` breakwaters, `1` dike, `1` wharf, `1`
     boatyard, `1` USCG pier).
 - **Control-Point Residuals (`maps/builders/roads_pier/residual_report.json`)**:
-  - `EPSG:2249 <-> EPSG:4326` round-trip with `us_noaa_nehpgn.tif`: `RMSE =
-    0.000112 ftUS`, max error `0.000183 ftUS` (`<= 0.001 ftUS` tolerance) and
-    `5.312e-10 deg` (`<= 1e-7 deg`).
+  - `EPSG:2249 <-> EPSG:4326` round-trip with dynamically verified
+    `us_noaa_nehpgn.tif` (`proj_grid_active: true`, inspected via active PROJ
+    pipeline / `pyproj.transformer.TransformerGroup`; `--mode live` and
+    `--update-checked-in` fail loudly if the grid is inactive or tolerances
+    fail): `RMSE = 0.000112 ftUS`, max error `0.000183 ftUS` (`<= 0.001 ftUS`
+    tolerance) and `5.312e-10 deg` (`<= 1e-7 deg`).
   - BCE 2018 Pier Control Network (`ctrl_A`–`ctrl_I`): `RMSE = 0.0128 ft`, max
     error `0.0172 ft` (`<= 0.05 ft` tolerance).
   - MacMillan Pier vertex alignment: `9.43 ft` to `macmillan_pier_origin` (`<= 15 ft`
@@ -334,10 +337,13 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.elevation \
 - **Zoom-Gated Label Deduplication (`maps/builders/roads_pier/label_dedup_config.json`)**:
   - Multi-layer MVT PMTiles (`z11`–`z17`, layers `roads`, `trails`, `pier`,
     `coastal_structures`) pairs with regional Protomaps New England tiles:
-    regional street labels suppress above `z13`, while `local.roads-pier`
-    activates Route 6 at `z11`, Commercial St and arterials at `z13`, trails and
-    coastal structures at `z14`, and local streets at `z15`, enforcing
-    `"text-allow-overlap": false` and `symbol-spacing >= 260 px` across all
+    regional street labels suppress at `z13+` (`regional_road_labels_maxzoom:
+    13` / `local_road_labels_minzoom: 13`, MapLibre exclusive `maxzoom`), while
+    `local.roads-pier` activates Route 6 at `z11`, Commercial St and arterials
+    at `z13`, trails and coastal structures (`local-coastal-structures-label`)
+    at `z14`, and local streets plus public pier structures (`local-pier-label`)
+    at `z15`, enforcing `"text-allow-overlap": false`,
+    `"text-ignore-placement": false`, and `symbol-spacing >= 260 px` across line
     layers so segmented streets (`79` Commercial St segments, `38` Route 6
     segments) do not duplicate labels.
 - **Hosted Delivery Artifact**:
@@ -346,9 +352,14 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.elevation \
 - **Known Limitations**:
   - MassDOT and OSM road centerlines carry typical `+/- 10 ft` positional
     accuracy and are not survey-grade right-of-way monuments.
-  - Pier reference geometry is planimetric in `#198`; legacy unverified `4.95 ft`
-    MLW pier drawing offsets remain quarantined (official tidal conversion uses
-    NOAA NWPS `PVHM3` `5.462 ft` NAVD88 above MLLW).
+  - Roads, trails, and pier reference geometry are planimetric in `#198`, while
+    the `6` `coastal_structures` features carry USGS 3DEP crest/toe elevation
+    attributes (`elev_min_navd88_ft`, `elev_median_navd88_ft`,
+    `elev_max_navd88_ft`), declared via `contains_elevation_or_depth: true`,
+    `vertical_datum: NAVD88` (`1988`, `ft`, positive up), and all `21` emitted
+    fields in `manifest.json` `rights.fields`. Legacy unverified `4.95 ft` MLW
+    pier drawing offsets remain quarantined (official tidal conversion uses NOAA
+    NWPS `PVHM3` `5.462 ft` NAVD88 above MLLW).
 
 ### CLI Usage
 

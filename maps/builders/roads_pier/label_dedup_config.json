@@ -132,7 +132,7 @@
         "has",
         "name"
       ],
-      "id": "local-pier-and-structures-label",
+      "id": "local-coastal-structures-label",
       "layout": {
         "symbol-placement": "point",
         "text-allow-overlap": false,
@@ -146,6 +146,47 @@
       "maxzoom": 17,
       "minzoom": 14,
       "source-layer": "coastal_structures"
+    },
+    {
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "category"
+          ],
+          [
+            "literal",
+            [
+              "pier_deck",
+              "finger_pier",
+              "building",
+              "ferry_barge",
+              "wave_attenuator",
+              "marina_float"
+            ]
+          ]
+        ]
+      ],
+      "id": "local-pier-label",
+      "layout": {
+        "symbol-placement": "point",
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-padding": 6
+      },
+      "maxzoom": 17,
+      "minzoom": 15,
+      "source-layer": "pier"
     }
   ],
   "layer_asset_id": "local.roads-pier",
@@ -158,7 +199,7 @@
       },
       {
         "active_source": "local.roads-pier (Route 6, Commercial St, arterials, pier/breakwaters)",
-        "suppression_rule": "Suppress Protomaps NE street labels inside Provincetown bounds at z14+ so Commercial St (79 MassDOT segments) and Route 6 (38 segments) render from one authoritative source with collision deduplication.",
+        "suppression_rule": "Suppress Protomaps NE street labels inside Provincetown bounds at z13+ (matching regional_road_labels_maxzoom=13 / local_road_labels_minzoom=13) so Commercial St (79 MassDOT segments) and Route 6 (38 segments) render from one authoritative source with collision deduplication.",
         "zoom": "z13-z14"
       },
       {

@@ -25,12 +25,14 @@ import re
 import time
 import urllib.parse
 import urllib.request
+import warnings
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from pyproj import Transformer
+from pyproj.transformer import TransformerGroup
 from shapely import STRtree, make_valid
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, mapping, shape
 from shapely.ops import transform as shapely_transform, unary_union
@@ -94,6 +96,34 @@ MASSDOT_PUBLIC_OUT_FIELDS = (
 )
 MASSGIS_BIKE_TRAILS_OUT_FIELDS = (
     "OBJECTID,MDOT_ROUTE_ID,LOCAL_NAME,ALT_NAME,DATA_SOURCE,FAC_TYPE_NAME,SURFACE_TYPE"
+)
+
+EXPECTED_PROJ_GRID = "us_noaa_nehpgn.tif"
+UNAVAILABLE_PROJ_GRID_LABEL = "unavailable (NAD83==WGS84 fallback)"
+
+# Complete allowlisted set of all 21 public properties emitted across the 4 MVT layers
+PUBLIC_ROADS_PIER_FIELDS: tuple[str, ...] = (
+    "id",
+    "feature_id",
+    "layer",
+    "name",
+    "cls",
+    "oneway",
+    "category",
+    "geometry_type",
+    "zone",
+    "bent_num",
+    "station_ft",
+    "x_pier_ft",
+    "dims",
+    "width_ft",
+    "length_ft",
+    "elev_min_navd88_ft",
+    "elev_median_navd88_ft",
+    "elev_max_navd88_ft",
+    "osm_way_ids",
+    "provenance_class",
+    "source",
 )
 
 # Baseline MacMillan parity counts (macmillan@06fc813 + approved V1 catalog records)
@@ -550,8 +580,10 @@ def _fetch_massdot_roads(cache_dir: Path | None) -> list[dict[str, Any]]:
                 timeout=25.0,
             )
             feats = page.get("features") or []
+            if not feats:
+                break
             all_feats.extend(feats)
-            if not page.get("exceededTransferLimit") or len(feats) < page_size:
+            if not page.get("exceededTransferLimit") and len(feats) < page_size:
                 break
             offset += len(feats)
         return all_feats
@@ -968,9 +1000,12 @@ def compute_control_point_residuals(
             }
         )
 
+    proj_grid_active, proj_grid_label, _ = detect_proj_grid(tr_2249_to_4326)
+
     return {
         "crs": "EPSG:2249 <-> EPSG:4326",
-        "proj_grid": "us_noaa_nehpgn.tif",
+        "proj_grid": proj_grid_label,
+        "proj_grid_active": proj_grid_active,
         "horizontal_unit": "ftUS",
         "crs_round_trip": {
             "count": len(crs_checks),
@@ -1046,7 +1081,7 @@ def build_label_dedup_config() -> dict[str, Any]:
                 {
                     "zoom": "z13-z14",
                     "active_source": "local.roads-pier (Route 6, Commercial St, arterials, pier/breakwaters)",
-                    "suppression_rule": "Suppress Protomaps NE street labels inside Provincetown bounds at z14+ so Commercial St (79 MassDOT segments) and Route 6 (38 segments) render from one authoritative source with collision deduplication.",
+                    "suppression_rule": "Suppress Protomaps NE street labels inside Provincetown bounds at z13+ (matching regional_road_labels_maxzoom=13 / local_road_labels_minzoom=13) so Commercial St (79 MassDOT segments) and Route 6 (38 segments) render from one authoritative source with collision deduplication.",
                 },
                 {
                     "zoom": "z15-z17",
@@ -1125,7 +1160,7 @@ def build_label_dedup_config() -> dict[str, Any]:
                 },
             },
             {
-                "id": "local-pier-and-structures-label",
+                "id": "local-coastal-structures-label",
                 "source-layer": "coastal_structures",
                 "filter": ["has", "name"],
                 "minzoom": 14,
@@ -1136,6 +1171,38 @@ def build_label_dedup_config() -> dict[str, Any]:
                     "text-allow-overlap": False,
                     "text-ignore-placement": False,
                     "text-padding": 4,
+                },
+            },
+            {
+                "id": "local-pier-label",
+                "source-layer": "pier",
+                "filter": [
+                    "all",
+                    ["has", "name"],
+                    [
+                        "in",
+                        ["get", "category"],
+                        [
+                            "literal",
+                            [
+                                "pier_deck",
+                                "finger_pier",
+                                "building",
+                                "ferry_barge",
+                                "wave_attenuator",
+                                "marina_float",
+                            ],
+                        ],
+                    ],
+                ],
+                "minzoom": 15,
+                "maxzoom": 17,
+                "layout": {
+                    "symbol-placement": "point",
+                    "text-field": ["get", "name"],
+                    "text-allow-overlap": False,
+                    "text-ignore-placement": False,
+                    "text-padding": 6,
                 },
             },
         ],
@@ -1197,7 +1264,18 @@ def build_roads_pier_manifest(
                 "working_crs": "EPSG:2249",
                 "units": "unitless",
                 "quantity": "transportation_and_coastal_structures",
-                "contains_elevation_or_depth": False,
+                "contains_elevation_or_depth": True,
+                "vertical_datum": {
+                    "datum": "NAVD88",
+                    "epoch": "1988",
+                    "units": "ft",
+                    "positive": "up",
+                    "uncertainty": (
+                        "Applies to coastal_structures crest/toe elevations "
+                        "(elev_min_navd88_ft, elev_median_navd88_ft, elev_max_navd88_ft from USGS 3DEP); "
+                        "roads, trails, and pier geometry are planimetric."
+                    ),
+                },
                 "nodata": None,
                 "data_kind": "static",
                 "synthetic": False,
@@ -1226,27 +1304,12 @@ def build_roads_pier_manifest(
                         "Public transportation, pier engineering reference, and coastal structures "
                         "for planning and mapping only; not for navigation or utility excavation."
                     ),
-                    "fields": [
-                        "id",
-                        "feature_id",
-                        "layer",
-                        "name",
-                        "cls",
-                        "oneway",
-                        "category",
-                        "zone",
-                        "bent_num",
-                        "station_ft",
-                        "width_ft",
-                        "length_ft",
-                        "provenance_class",
-                        "source",
-                    ],
+                    "fields": list(PUBLIC_ROADS_PIER_FIELDS),
                 },
                 "limitations": [
-                    "Planimetric vector geometry only; private operational utilities, withheld floats, and telemetry are strictly excluded.",
-                    "Legacy unverified pier MLW datum offsets are quarantined and excluded from horizontal vector geometry.",
-                    "Zoom-gated z11-z17 label rules suppress regional Protomaps NE street labels at z14+ and enforce text-allow-overlap: false.",
+                    "Roads, trails, and pier geometry are planimetric; coastal_structures carry USGS 3DEP NAVD88 (1988, ft, positive up) crest elevation attributes (elev_min/median/max_navd88_ft). Private operational utilities, withheld floats, and telemetry are strictly excluded.",
+                    "Legacy unverified pier MLW datum offsets are quarantined and excluded from all vector geometry and attributes.",
+                    "Zoom-gated z11-z17 label rules suppress regional Protomaps NE street labels at z13+ and enforce text-allow-overlap: false.",
                 ],
                 "parents": [
                     {"id": "infrastructure.roads", "edition": "2026-12-14.1"},
@@ -1346,6 +1409,35 @@ def _load_offline_roads_and_trails(catalog_root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def detect_proj_grid(
+    tr_2249_to_4326: Transformer | None = None,
+) -> tuple[bool, str, str]:
+    """Inspect active EPSG:2249 -> EPSG:4326 PROJ pipeline for ``us_noaa_nehpgn.tif``.
+
+    Returns ``(proj_grid_active, proj_grid_label, pipeline_definition)``.
+    """
+    pipeline_def = ""
+    if tr_2249_to_4326 is not None:
+        try:
+            tr_2249_to_4326.transform(E0_FTUS, N0_FTUS)
+            last_op = tr_2249_to_4326.get_last_used_operation()
+            if last_op is not None and getattr(last_op, "definition", None):
+                pipeline_def = str(last_op.definition)
+        except Exception:
+            pipeline_def = ""
+
+    if not pipeline_def or "unavailable" in pipeline_def.lower():
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            tg = TransformerGroup("EPSG:2249", "EPSG:4326", always_xy=True)
+        if tg.transformers:
+            pipeline_def = str(tg.transformers[0].definition or "")
+
+    active = EXPECTED_PROJ_GRID in pipeline_def
+    label = EXPECTED_PROJ_GRID if active else UNAVAILABLE_PROJ_GRID_LABEL
+    return (active, label, pipeline_def)
+
+
 def build_roads_pier(
     *,
     mode: str = "offline",
@@ -1357,6 +1449,7 @@ def build_roads_pier(
     catalog_revision: str = DEFAULT_CATALOG_REVISION,
     base_url: str = DEFAULT_BASE_URL,
     update_checked_in: bool = False,
+    require_proj_grid: bool | None = None,
 ) -> dict[str, Any]:
     """Run the #198 roads, trails, MacMillan Pier, and coastal structures build pipeline."""
     if mode not in ("offline", "live"):
@@ -1369,6 +1462,19 @@ def build_roads_pier(
 
     tr_2249_to_4326 = Transformer.from_crs("EPSG:2249", "EPSG:4326", always_xy=True)
     tr_4326_to_2249 = Transformer.from_crs("EPSG:4326", "EPSG:2249", always_xy=True)
+
+    enforce_proj_grid = (
+        (mode == "live" or update_checked_in)
+        if require_proj_grid is None
+        else bool(require_proj_grid)
+    )
+    if enforce_proj_grid:
+        grid_ok, grid_label, _ = detect_proj_grid(tr_2249_to_4326)
+        if not grid_ok:
+            raise RuntimeError(
+                f"Required PROJ grid {EXPECTED_PROJ_GRID!r} is not active (detected {grid_label!r}); "
+                "stage us_noaa_nehpgn.tif in PROJ_USER_WRITABLE_DIRECTORY before live/checked-in builds."
+            )
 
     # 1. Load & filter approved local pier reference (93 features) and coastal structures (6 features)
     pier_raw = json.loads((root / "products" / "pier" / "data" / "pier_reference.geojson").read_text(encoding="utf-8"))
@@ -1479,6 +1585,18 @@ def build_roads_pier(
         tr_2249_to_4326=tr_2249_to_4326,
         tr_4326_to_2249=tr_4326_to_2249,
     )
+    if enforce_proj_grid:
+        if (
+            not residual_doc["proj_grid_active"]
+            or not residual_doc["crs_round_trip"]["within_tolerance"]
+            or not residual_doc["bce_pier_control_network"]["within_tolerance"]
+        ):
+            raise RuntimeError(
+                "Control-point CRS/BCE tolerance gate failed "
+                f"(proj_grid={residual_doc['proj_grid']!r}, "
+                f"crs_max_ftus={residual_doc['crs_round_trip']['max_error_ftus']}, "
+                f"bce_max_ft={residual_doc['bce_pier_control_network']['max_error_ft']})"
+            )
     label_dedup_doc = build_label_dedup_config()
 
     manifest_doc = build_roads_pier_manifest(

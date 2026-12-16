@@ -33,6 +33,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also write UTF-8 manifest/GeoJSON/summary/residual/label JSON artifacts into maps/builders/roads_pier/",
     )
+    parser.add_argument(
+        "--require-proj-grid",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Require us_noaa_nehpgn.tif and control-point tolerances (default: true for --mode live or --update-checked-in).",
+    )
     args = parser.parse_args(argv)
 
     res = build_roads_pier(
@@ -45,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         catalog_revision=args.catalog_revision,
         base_url=args.base_url,
         update_checked_in=args.update_checked_in,
+        require_proj_grid=args.require_proj_grid,
     )
     print(
         json.dumps(
@@ -58,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
                 "pier_bents": res["pier_bents"],
                 "coastal_structures": res["coastal_structures"],
                 "count_parity_exact": res["summary"]["count_parity_exact"],
+                "proj_grid": res["residuals"]["proj_grid"],
+                "proj_grid_active": res["residuals"]["proj_grid_active"],
                 "crs_within_tolerance": res["residuals"]["crs_round_trip"]["within_tolerance"],
                 "bce_within_tolerance": res["residuals"]["bce_pier_control_network"]["within_tolerance"],
                 "pier_origin_vertex_ft": res["residuals"]["pier_alignment"]["macmillan_pier_origin"]["nearest_vertex_ft"],

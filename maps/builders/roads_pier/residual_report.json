@@ -194,6 +194,7 @@
     }
   },
   "proj_grid": "us_noaa_nehpgn.tif",
+  "proj_grid_active": true,
   "summary": {
     "expected_precision": "<= 0.001 ftUS CRS round-trip with us_noaa_nehpgn.tif; <= 0.05 ft on BCE 2018 pier control points A-I; <= 15 ft pier origin vertex alignment; <= 50 ft T-head vertex alignment; +/- 10 ft typical MassDOT/OSM street centerline positional accuracy",
     "max_error": 0.0172,

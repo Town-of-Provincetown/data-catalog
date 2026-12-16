@@ -7,7 +7,7 @@
         -70.146988,
         42.079287
       ],
-      "contains_elevation_or_depth": false,
+      "contains_elevation_or_depth": true,
       "crs": "EPSG:3857",
       "data_kind": "static",
       "delivery_mode": "hosted",
@@ -19,9 +19,9 @@
       "id": "local.roads-pier",
       "kind": "vector",
       "limitations": [
-        "Planimetric vector geometry only; private operational utilities, withheld floats, and telemetry are strictly excluded.",
-        "Legacy unverified pier MLW datum offsets are quarantined and excluded from horizontal vector geometry.",
-        "Zoom-gated z11-z17 label rules suppress regional Protomaps NE street labels at z14+ and enforce text-allow-overlap: false."
+        "Roads, trails, and pier geometry are planimetric; coastal_structures carry USGS 3DEP NAVD88 (1988, ft, positive up) crest elevation attributes (elev_min/median/max_navd88_ft). Private operational utilities, withheld floats, and telemetry are strictly excluded.",
+        "Legacy unverified pier MLW datum offsets are quarantined and excluded from all vector geometry and attributes.",
+        "Zoom-gated z11-z17 label rules suppress regional Protomaps NE street labels at z13+ and enforce text-allow-overlap: false."
       ],
       "maxzoom": 17,
       "minzoom": 11,
@@ -56,11 +56,18 @@
           "cls",
           "oneway",
           "category",
+          "geometry_type",
           "zone",
           "bent_num",
           "station_ft",
+          "x_pier_ft",
+          "dims",
           "width_ft",
           "length_ft",
+          "elev_min_navd88_ft",
+          "elev_median_navd88_ft",
+          "elev_max_navd88_ft",
+          "osm_way_ids",
           "provenance_class",
           "source"
         ],
@@ -103,6 +110,13 @@
       "title": "Provincetown Roads, Trails, Public Pier Geometry, and Coastal Structures (MVT PMTiles z11-z17)",
       "units": "unitless",
       "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/local.roads-pier/2026-12-16.1/roads-pier.pmtiles",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "Applies to coastal_structures crest/toe elevations (elev_min_navd88_ft, elev_median_navd88_ft, elev_max_navd88_ft from USGS 3DEP); roads, trails, and pier geometry are planimetric.",
+        "units": "ft"
+      },
       "working_crs": "EPSG:2249"
     }
   ],

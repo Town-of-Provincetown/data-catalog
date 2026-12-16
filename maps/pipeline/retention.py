@@ -258,6 +258,24 @@ def apply_retention(
     any_v1_manifest = any(
         ("assets" in m_doc or "schema_version" in m_doc) for _, _, m_doc in parsed_retained
     )
+    if not is_v1_pointer and not any_v1_manifest:
+        for old_ed in prunable_editions:
+            old_mkey = published_manifest_key(old_ed)
+            try:
+                raw_old = read_bytes_safe(pub_root, old_mkey)
+                parsed_old = parse_json_strict(raw_old.decode("utf-8"), source=old_mkey)
+            except (
+                FileNotFoundError,
+                UnicodeDecodeError,
+                ManifestLoadError,
+                PipelineRejectionError,
+            ):
+                continue
+            if isinstance(parsed_old, Mapping) and (
+                "assets" in parsed_old or "schema_version" in parsed_old
+            ):
+                any_v1_manifest = True
+                break
     allow_legacy_stub = (not is_v1_pointer) and (not any_v1_manifest)
     for ret_ed, m_key, parsed_m in parsed_retained:
         protected_asset_keys.update(

@@ -30,9 +30,15 @@ from maps.pipeline.io import (
     resolve_hosted_asset_storage_key,
     utc_now_iso,
     verify_pmtiles_v3_local_file,
+    verify_pmtiles_v3_s3_object,
 )
 from maps.pipeline.publish import check_pierkeeper_runtime_urls, validate_manifest_with_catalog
-from maps.server.pmtiles import PMTilesError, PMTilesHeader, PMTilesHttpReader
+from maps.server.pmtiles import (
+    ROOT_DIRECTORY_PROBE_BYTES,
+    PMTilesError,
+    PMTilesHeader,
+    PMTilesHttpReader,
+)
 from maps.storage.cost import (
     BYTES_PER_GB,
     CostScenario,
@@ -414,7 +420,18 @@ def verify_published(
                 mbytes = read_bytes_safe(pub_root, mkey)
                 verified_bytes += len(mbytes)
                 parsed_local = parse_json_strict(mbytes.decode("utf-8"), source=mkey)
-                if isinstance(parsed_local, dict):
+                if not isinstance(parsed_local, dict) or parsed_local.get("edition") != resolved_edition:
+                    checks.setdefault(
+                        "edition_manifest",
+                        {"ok": False, "edition": resolved_edition},
+                    )
+                    failures.append(
+                        {
+                            "check": "edition_manifest",
+                            "error": "Edition manifest JSON invalid or edition mismatch",
+                        }
+                    )
+                else:
                     manifest_doc = parsed_local
                     local_sha = sha256_hex(mbytes)
                     mismatched_ptr_sha = _pointer_sha_mismatch(local_sha)
@@ -450,7 +467,18 @@ def verify_published(
                 mresp = published_store.get_object(mkey)
                 verified_bytes += len(mresp.body)
                 parsed_s3 = parse_json_strict(mresp.body.decode("utf-8"), source=mkey)
-                if isinstance(parsed_s3, dict):
+                if not isinstance(parsed_s3, dict) or parsed_s3.get("edition") != resolved_edition:
+                    checks.setdefault(
+                        "edition_manifest",
+                        {"ok": False, "edition": resolved_edition},
+                    )
+                    failures.append(
+                        {
+                            "check": "edition_manifest",
+                            "error": "Edition manifest JSON invalid or edition mismatch",
+                        }
+                    )
+                else:
                     manifest_doc = parsed_s3
                     s3_sha = sha256_hex(mresp.body)
                     mismatched_ptr_sha = _pointer_sha_mismatch(s3_sha)
@@ -635,10 +663,19 @@ def verify_published(
                             }
                         )
                     if is_pmtiles_asset(asset, filename):
-                        r_resp = published_store.get_object(storage_key, byte_range=(0, 126))
-                        verified_bytes += len(r_resp.body)
-                        PMTilesHeader.unpack(r_resp.body)
-                except (StorageError, PMTilesError) as exc:
+                        hdr = verify_pmtiles_v3_s3_object(
+                            published_store,
+                            storage_key,
+                            head.size,
+                            label=storage_key,
+                        )
+                        verified_bytes += min(head.size, ROOT_DIRECTORY_PROBE_BYTES)
+                        if hdr.leaf_dirs_length > 0 and (
+                            hdr.leaf_dirs_offset + hdr.leaf_dirs_length
+                            > ROOT_DIRECTORY_PROBE_BYTES
+                        ):
+                            verified_bytes += hdr.leaf_dirs_length
+                except (StorageError, PMTilesError, PipelineRejectionError) as exc:
                     probe_entry["ok"] = False
                     failures.append(
                         {"check": f"s3_asset:{asset_id}", "error": redact_pipeline_text(str(exc))}

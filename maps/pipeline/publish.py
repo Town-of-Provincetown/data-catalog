@@ -29,8 +29,10 @@ from maps.pipeline.io import (
     ensure_safe_directory,
     hash_local_file_safe,
     is_pmtiles_asset,
+    is_valid_strong_etag,
     local_pointer_lock,
     path_is_inside_directory,
+    preflight_local_pointer_lock,
     put_immutable_or_verify_existing_s3,
     read_bytes_safe,
     read_current_pointer_local,
@@ -148,12 +150,46 @@ _FORBIDDEN_RUNTIME_URL_RE = re.compile(
 )
 
 
+_XN_LABEL_RE = re.compile(r"(?i)\bxn--[a-z0-9-]+\b", re.ASCII)
+
+
+def _is_invisible_ignorable(ch: str) -> bool:
+    code = ord(ch)
+    if code < 128:
+        return False
+    if (
+        code == 0x034F
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+    ):
+        return True
+    return unicodedata.category(ch) == "Cf"
+
+
 def _fold_confusables(text: str) -> str:
-    """Fold targeted Cyrillic/Greek homoglyphs to ASCII and strip invisible format characters."""
+    """Fold targeted Cyrillic/Greek homoglyphs to ASCII and strip invisible ignorable characters."""
     translated = text.translate(_CONFUSABLE_TRANS)
     if all(ord(ch) < 128 for ch in translated):
         return translated
-    return "".join(ch for ch in translated if unicodedata.category(ch) != "Cf")
+    return "".join(ch for ch in translated if not _is_invisible_ignorable(ch))
+
+
+def _decode_idna_host(host: str) -> str:
+    """Decode xn-- punycode labels via IDNA and fold confusables before hostname matching."""
+    if "xn--" not in host:
+        return host
+    decoded_labels: list[str] = []
+    for label in host.split("."):
+        if label.startswith("xn--"):
+            try:
+                decoded = label.encode("ascii").decode("idna")
+            except UnicodeError:
+                decoded = label
+            decoded = _fold_confusables(unicodedata.normalize("NFKC", decoded)).lower()
+            decoded_labels.append(decoded)
+        else:
+            decoded_labels.append(label)
+    return ".".join(decoded_labels)
 
 
 def _iter_percent_decoded_variants(raw_url: str) -> list[str]:
@@ -201,18 +237,65 @@ def _expand_tile_template_variants(candidate: str) -> list[str]:
     return expanded
 
 
+def _matches_forbidden_runtime_candidate(candidate: str) -> bool:
+    if _FORBIDDEN_RUNTIME_URL_RE.search(candidate) is not None:
+        return True
+    try:
+        parsed = urlsplit(candidate)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host:
+        if _FORBIDDEN_RUNTIME_TOKEN in host:
+            return True
+        if "xn--" in host and _FORBIDDEN_RUNTIME_TOKEN in _decode_idna_host(host):
+            return True
+    elif "xn--" in candidate.lower():
+        decoded_cand = _XN_LABEL_RE.sub(
+            lambda m: _decode_idna_host(m.group(0).lower()), candidate
+        )
+        if decoded_cand != candidate and _FORBIDDEN_RUNTIME_URL_RE.search(decoded_cand) is not None:
+            return True
+    return False
+
+
+def _iter_post_expand_variants(candidate: str, *, already_decoded: bool) -> list[str]:
+    if already_decoded or ("%" not in candidate and all(ord(ch) < 128 for ch in candidate)):
+        return [candidate]
+    return _iter_percent_decoded_variants(candidate)
+
+
 def _url_targets_forbidden_runtime(raw_url: str) -> bool:
+    checked: set[str] = set()
+    expanded_once: set[str] = set()
+
+    def _check_form(form: str) -> bool:
+        if form in checked:
+            return False
+        checked.add(form)
+        return _matches_forbidden_runtime_candidate(form)
+
     for variant in _iter_percent_decoded_variants(raw_url):
         for candidate in _expand_tile_template_variants(variant):
-            if _FORBIDDEN_RUNTIME_URL_RE.search(candidate) is not None:
-                return True
-            try:
-                parsed = urlsplit(candidate)
-                host = (parsed.hostname or "").lower()
-            except ValueError:
-                host = ""
-            if _FORBIDDEN_RUNTIME_TOKEN in host:
-                return True
+            post_forms = _iter_post_expand_variants(
+                candidate, already_decoded=(candidate == variant)
+            )
+            for expanded in post_forms:
+                if _check_form(expanded):
+                    return True
+                # Handle one additional bounded template expansion if post-decoding
+                # revealed a newly decoded tile placeholder (e.g. %{r}7bs%7d -> {s}).
+                if expanded not in expanded_once and (
+                    _TILE_RATIO_TOKEN_RE.search(expanded) is not None
+                    or _TILE_SUBDOMAIN_TOKEN_RE.search(expanded) is not None
+                ):
+                    expanded_once.add(expanded)
+                    for nested in _expand_tile_template_variants(expanded):
+                        for nested_decoded in _iter_post_expand_variants(
+                            nested, already_decoded=(nested == expanded)
+                        ):
+                            if _check_form(nested_decoded):
+                                return True
     return False
 
 
@@ -406,16 +489,33 @@ def publish_edition(
 ) -> dict[str, Any]:
     """Verify all 7 pre-publish gates and atomically promote a staged candidate edition in O(1) RAM."""
     started = time.monotonic()
-    cand_root = ensure_safe_directory(candidate_dir, label="candidate_dir", create=False)
-    pub_root = ensure_safe_directory(published_dir, label="published_dir", create=True)
-
     # Local mode deliberately ignores restricted_dir / MAPS_RESTRICTED_DIR (never reading/writing it),
-    # while blocking candidate_dir, published_dir, or manifest_path located inside restricted_dir.
+    # while blocking candidate_dir, published_dir, or manifest_path located inside restricted_dir
+    # BEFORE any directory creation (create=True) occurs.
     restricted_guard = (
         restricted_dir
         or os.environ.get("MAPS_RESTRICTED_DIR")
         or os.environ.get("RESTRICTED_DIR")
     )
+    if path_is_inside_directory(candidate_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing candidate_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
+    if path_is_inside_directory(published_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing published_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
+    if manifest_path is not None and path_is_inside_directory(manifest_path, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing candidate manifest located inside restricted directory",
+            code="restricted_path_denied",
+        )
+
+    cand_root = ensure_safe_directory(candidate_dir, label="candidate_dir", create=False)
+    pub_root = ensure_safe_directory(published_dir, label="published_dir", create=True)
+
     if path_is_inside_directory(cand_root, restricted_guard):
         raise PipelineRejectionError(
             "Refusing candidate_dir located inside restricted directory",
@@ -424,11 +524,6 @@ def publish_edition(
     if path_is_inside_directory(pub_root, restricted_guard):
         raise PipelineRejectionError(
             "Refusing published_dir located inside restricted directory",
-            code="restricted_path_denied",
-        )
-    if manifest_path is not None and path_is_inside_directory(manifest_path, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing candidate manifest located inside restricted directory",
             code="restricted_path_denied",
         )
 
@@ -642,9 +737,10 @@ def publish_edition(
                     details={"storage_key": storage_key},
                 )
 
-    # Gate 6: Monotonic / stale-writer guard (#137).
+    # Gate 6: Monotonic / stale-writer guard (#137) + lockfile preflight (prevent orphaned writes).
     current_doc = read_current_pointer_local(pub_root)
     previous_edition = _enforce_monotonic_edition(manifest_edition, current_doc)
+    preflight_local_pointer_lock(pub_root)
 
     # Gate 7: Atomic promotion order (streaming one hosted asset at a time):
     #   (1) immutable hosted assets -> (2) immutable edition manifest ->
@@ -948,11 +1044,7 @@ def publish_candidate_s3(
         rollback_edition=previous_edition,
         updated_by=actor,
     )
-    if current_doc is not None and (
-        not isinstance(current_etag, str)
-        or not current_etag.strip()
-        or current_etag.strip().startswith(("W/", "w/"))
-    ):
+    if current_doc is not None and not is_valid_strong_etag(current_etag):
         raise PipelineRejectionError(
             "Missing or weak ETag on manifests/current.json; refusing unconditional pointer overwrite",
             code="missing_current_etag",

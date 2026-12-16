@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -57,10 +58,12 @@ from maps.pipeline.io import (
     build_current_pointer,
     build_monitor_s3_store,
     build_verification_record,
+    copy_file_immutable_local,
     read_local_directory_bytes,
     verify_pmtiles_v3_bytes,
     verify_pmtiles_v3_s3_object,
     verify_pmtiles_v3_stream,
+    write_bytes_immutable_local,
     write_current_pointer_local,
     write_verification_records_local,
 )
@@ -70,6 +73,7 @@ from maps.server.config import DeliveryConfig
 from maps.server.http_server import create_server
 from maps.server.pmtiles import (
     HEADER_FORMAT,
+    HEADER_SIZE,
     PMTILES_MAGIC,
     Compression,
     DirectoryEntry,
@@ -77,6 +81,7 @@ from maps.server.pmtiles import (
     TileType,
     build_provincetown_fixture_pmtiles,
     encode_directory,
+    encode_varint,
 )
 from maps.storage.keys import BucketZone, candidate_tmp_key, published_manifest_key
 from maps.storage.local_s3 import LocalS3V4Server
@@ -2672,6 +2677,790 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
             ret = apply_retention(pub, retain=2, dry_run=False)
             self.assertTrue(ret["ok"])
             self.assertNotIn("manifests/.current.lock", ret["deleted_published_keys"])
+
+    def test_r5_b1_pierkeeper_template_split_percent_encoding_idna_and_invisible_mn(self) -> None:
+        tok_p = "pier"
+        tok_k = "keeper"
+        idna_label = ("\u0440ier" + tok_k).encode("idna").decode("ascii")
+        self.assertTrue(idna_label.startswith("xn--"))
+
+        bypass_urls = [
+            # All 6 B-R5-1 template-split percent-encoding bypass vectors:
+            f"https://tiles.example.com/%{{r}}70ier{tok_k}/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/{tok_p}%{{ratio}}6beeper/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/{tok_p}%6{{s}}eeper/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/%7{{r}}0ier{tok_k}/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/%25{{r}}70ier{tok_k}/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/\uff05{{r}}70ier{tok_k}/{{z}}/{{x}}/{{y}}.png",
+            # Nested template-inside-percent-encoding:
+            f"https://tiles.example.com/{tok_p}%6%{{r}}7bs%7deeper/{{z}}/{{x}}/{{y}}.png",
+            # NB-R5-2: IDNA punycode + invisible Mn CGJ (U+034F) + Variation Selectors:
+            f"https://{idna_label}.example.com/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/{tok_p}\u034f{tok_k}/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/{tok_p}\ufe00{tok_k}/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/{tok_p}\U000e0100{tok_k}/{{z}}/{{x}}/{{y}}.png",
+        ]
+
+        with tempfile.TemporaryDirectory(prefix="test_pipe_r5_b1_") as tmp:
+            root = Path(tmp)
+            cand, pub = root / "cand", root / "pub"
+            cand.mkdir()
+            pub.mkdir()
+
+            for idx, bad_url in enumerate(bypass_urls, 1):
+                with self.subTest(vector_idx=idx):
+                    direct_asset = _make_direct_imagery_asset(f"2026-12-16.{idx}")
+                    direct_asset["url"] = bad_url
+                    m = _make_manifest(
+                        edition=f"2026-12-16.{idx}",
+                        payload=self.pm1,
+                        extra_assets=[direct_asset],
+                    )
+                    staged = stage_candidate(cand, manifest=m, artifacts={"nautical.chart": self.pm1})
+                    with self.assertRaises(PipelineRejectionError) as ctx:
+                        publish_edition(
+                            cand,
+                            pub,
+                            manifest_path=cand / staged["manifest_key"],
+                            catalog_root=REPO_ROOT,
+                        )
+                    self.assertEqual(ctx.exception.code, "pierkeeper_runtime_url")
+
+            # Also verify verify_published(catalog_root=REPO_ROOT) catches a tampered published manifest.
+            pub_ver = root / "pub_ver"
+            pub_ver.mkdir()
+            _seed_local_published(pub_ver, edition="2026-12-16.1", payload=self.pm1)
+            for idx, bad_url in enumerate(
+                (bypass_urls[0], bypass_urls[2], bypass_urls[7], bypass_urls[8]), 1
+            ):
+                with self.subTest(verify_idx=idx):
+                    m_path = pub_ver / "manifests" / "2026-12-16.1" / "manifest.json"
+                    doc = json.loads(m_path.read_text(encoding="utf-8"))
+                    direct_asset = _make_direct_imagery_asset("2026-12-16.1")
+                    direct_asset["url"] = bad_url
+                    doc["assets"] = [doc["assets"][0], direct_asset]
+                    new_bytes = serialize_manifest(doc).encode("utf-8")
+                    m_path.write_bytes(new_bytes)
+                    ptr_path = pub_ver / "manifests" / "current.json"
+                    ptr = json.loads(ptr_path.read_text(encoding="utf-8"))
+                    ptr["manifest_sha256"] = sha256_hex(new_bytes)
+                    ptr_path.write_text(json.dumps(ptr), encoding="utf-8")
+
+                    rep = verify_published(published_dir=pub_ver, catalog_root=REPO_ROOT)
+                    self.assertFalse(rep["ok"])
+                    self.assertTrue(rep["catalog_root_checked"])
+                    self.assertEqual(rep["checks"]["manifest_validation"]["code"], "pierkeeper_runtime_url")
+
+            # Benign controls including valid IDNA domain produce zero false positives.
+            benign_idna = "b\u00fccher".encode("idna").decode("ascii")
+            for good_url in (
+                "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/MapServer/tile/{z}/{y}/{x}",
+                "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}{r}.png",
+                f"https://{benign_idna}.example.com/tiles/{{z}}/{{x}}/{{y}}.png",
+                "https://maps.provincetown-ma.gov/macmillan-pier/{z}/{x}/{y}.png",
+                "https://maps.provincetown-ma.gov/timekeeper/{z}/{x}/{y}.png",
+            ):
+                direct_ok = _make_direct_imagery_asset("2026-12-16.99")
+                direct_ok["url"] = good_url
+                m_ok = _make_manifest(
+                    edition="2026-12-16.99", payload=self.pm1, extra_assets=[direct_ok]
+                )
+                check_pierkeeper_runtime_urls(m_ok)
+
+    def test_r5_b2_pmtiles_dag_bomb_cumulative_decompressed_and_entry_caps(self) -> None:
+        from maps.pipeline import io as pipe_io
+
+        # 1. Exact 979-byte leaf-directory DAG bomb (10 root pointers to same 817B gzipped 200k-entry leaf)
+        # MUST be rejected in < 1.0s with ZERO leaf reads!
+        n = 200_000
+        raw_leaf = encode_varint(n) + b"\x01" * n + b"\x01" * n + b"\x01" * n + b"\x01" + b"\x00" * (n - 1)
+        leaf_gz = gzip.compress(raw_leaf, mtime=0)
+        root_gz = encode_directory(
+            [DirectoryEntry(i * n, 0, len(leaf_gz), 0) for i in range(10)],
+            compression=Compression.GZIP,
+        )
+        lo = HEADER_SIZE + len(root_gz)
+        to = lo + len(leaf_gz)
+        hdr = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_gz),
+            0,
+            0,
+            lo,
+            len(leaf_gz),
+            to,
+            n,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            12,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        prefix = hdr + root_gz + leaf_gz
+        t0 = time.monotonic()
+        with self.assertRaises(PipelineRejectionError) as ctx_dag:
+            verify_pmtiles_v3_stream(to + n, lambda off, ln: prefix[off : off + ln], label="dag-bomb.pmtiles")
+        elapsed = time.monotonic() - t0
+        self.assertEqual(ctx_dag.exception.code, "invalid_pmtiles")
+        self.assertLess(elapsed, 1.0, f"DAG bomb took too long: {elapsed:.3f}s")
+
+        # 2. Cross-branch 2-level DAG (root -> A, B; both A and B -> shared leaf C) rejected.
+        leaf_c = encode_directory([DirectoryEntry(10, 0, 8, 1)], compression=Compression.NONE)
+        leaf_a = encode_directory([DirectoryEntry(10, 0, len(leaf_c), 0)], compression=Compression.NONE)
+        leaf_b = encode_directory([DirectoryEntry(20, 0, len(leaf_c), 0)], compression=Compression.NONE)
+        leaf_blob = leaf_c + leaf_a + leaf_b
+        root_2lvl = encode_directory(
+            [
+                DirectoryEntry(10, len(leaf_c), len(leaf_a), 0),
+                DirectoryEntry(20, len(leaf_c) + len(leaf_a), len(leaf_b), 0),
+            ],
+            compression=Compression.NONE,
+        )
+        lo2 = HEADER_SIZE + len(root_2lvl)
+        to2 = lo2 + len(leaf_blob)
+        hdr2 = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_2lvl),
+            0,
+            0,
+            lo2,
+            len(leaf_blob),
+            to2,
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.NONE),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            12,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        with self.assertRaises(PipelineRejectionError) as ctx_2lvl:
+            verify_pmtiles_v3_bytes(hdr2 + root_2lvl + leaf_blob + b"T" * 16, label="dag-2lvl.pmtiles")
+        self.assertEqual(ctx_2lvl.exception.code, "invalid_pmtiles")
+
+        # 3. Cumulative decompressed directory byte cap across distinct valid leaves.
+        # Each valid 400-entry leaf is ~1,600 B uncompressed (tiny gzipped); 5 leaves (~8,000 B total)
+        # exceed a 5,000 B cumulative decompressed budget while every single leaf is well below 4 MiB.
+        distinct_leaves = [
+            encode_directory(
+                [DirectoryEntry(i * 1000 + j + 1, 0, 4, 1) for j in range(400)],
+                compression=Compression.GZIP,
+            )
+            for i in range(5)
+        ]
+        all_leaves = b"".join(distinct_leaves)
+        root_entries = []
+        cursor = 0
+        for i, chunk in enumerate(distinct_leaves):
+            root_entries.append(DirectoryEntry(i * 1000 + 1, cursor, len(chunk), 0))
+            cursor += len(chunk)
+        root_5 = encode_directory(root_entries, compression=Compression.GZIP)
+        lo3 = HEADER_SIZE + len(root_5)
+        to3 = lo3 + len(all_leaves)
+        hdr3 = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_5),
+            0,
+            0,
+            lo3,
+            len(all_leaves),
+            to3,
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            12,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        # Valid archive passes under production 16 MiB cap:
+        self.assertEqual(
+            verify_pmtiles_v3_bytes(hdr3 + root_5 + all_leaves + b"T" * 16, label="multi-leaf-ok.pmtiles").spec_version,
+            3,
+        )
+        # Fails cleanly when cumulative decompressed bytes exceed _MAX_PMTILES_TOTAL_DECOMPRESSED_DIR_BYTES:
+        with mock.patch.object(pipe_io, "_MAX_PMTILES_TOTAL_DECOMPRESSED_DIR_BYTES", 5_000):
+            with self.assertRaises(PipelineRejectionError) as ctx_decomp:
+                verify_pmtiles_v3_bytes(
+                    hdr3 + root_5 + all_leaves + b"T" * 16, label="multi-decomp-bomb.pmtiles"
+                )
+            self.assertEqual(ctx_decomp.exception.code, "invalid_pmtiles")
+            self.assertIn("exceeds limit", ctx_decomp.exception.reason)
+
+        # 4. Cumulative decoded directory entry cap enforced BEFORE decode_directory / iteration.
+        huge_declared_leaf = encode_varint(pipe_io._MAX_PMTILES_TOTAL_ENTRIES + 5) + b"\x01" * 16
+        root_huge = encode_directory([DirectoryEntry(1, 0, len(huge_declared_leaf), 0)], compression=Compression.NONE)
+        lo4 = HEADER_SIZE + len(root_huge)
+        to4 = lo4 + len(huge_declared_leaf)
+        hdr4 = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_huge),
+            0,
+            0,
+            lo4,
+            len(huge_declared_leaf),
+            to4,
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.NONE),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            12,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        with self.assertRaises(PipelineRejectionError) as ctx_entries:
+            verify_pmtiles_v3_bytes(hdr4 + root_huge + huge_declared_leaf + b"T" * 16, label="entry-cap.pmtiles")
+        self.assertEqual(ctx_entries.exception.code, "invalid_pmtiles")
+
+        # Also test cumulative sum across multiple valid distinct leaves exceeding entry cap.
+        l1 = encode_directory([DirectoryEntry(i, 0, 4, 1) for i in range(1, 21)], compression=Compression.NONE)
+        l2 = encode_directory([DirectoryEntry(i, 0, 4, 1) for i in range(21, 41)], compression=Compression.NONE)
+        l3 = encode_directory([DirectoryEntry(i, 0, 4, 1) for i in range(41, 61)], compression=Compression.NONE)
+        l_all = l1 + l2 + l3
+        r_sum = encode_directory(
+            [
+                DirectoryEntry(1, 0, len(l1), 0),
+                DirectoryEntry(21, len(l1), len(l2), 0),
+                DirectoryEntry(41, len(l1) + len(l2), len(l3), 0),
+            ],
+            compression=Compression.NONE,
+        )
+        lo5 = HEADER_SIZE + len(r_sum)
+        to5 = lo5 + len(l_all)
+        hdr5 = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(r_sum),
+            0,
+            0,
+            lo5,
+            len(l_all),
+            to5,
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.NONE),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            12,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        with mock.patch.object(pipe_io, "_MAX_PMTILES_TOTAL_ENTRIES", 50):
+            with self.assertRaises(PipelineRejectionError) as ctx_sum:
+                verify_pmtiles_v3_bytes(hdr5 + r_sum + l_all + b"T" * 16, label="entry-sum-cap.pmtiles")
+            self.assertEqual(ctx_sum.exception.code, "invalid_pmtiles")
+
+    def test_r5_b3_restricted_dir_guard_before_mkdir_and_stage_candidate_containment(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="test_pipe_r5_b3_") as tmp:
+            root = Path(tmp)
+            cand = root / "cand"
+            pub = root / "pub"
+            restricted = root / "restricted"
+            clean_src = root / "clean_src"
+            for d in (cand, pub, restricted, clean_src):
+                d.mkdir()
+            secret_pm = restricted / "secret.pmtiles"
+            secret_pm.write_bytes(self.pm1)
+            evil_link = root / "evil_link"
+            evil_link.symlink_to(restricted)
+
+            m = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+            restricted_manifest = restricted / "manifest.json"
+            restricted_manifest.write_text(json.dumps(m), encoding="utf-8")
+
+            # 1. publish_edition rejects non-existent subdir inside restricted_dir WITHOUT creating it!
+            new_sub = restricted / "created_before_check_subdir"
+            with self.assertRaises(PipelineRejectionError) as ctx_pub:
+                publish_edition(cand, new_sub, manifest=m, catalog_root=REPO_ROOT, restricted_dir=restricted)
+            self.assertEqual(ctx_pub.exception.code, "restricted_path_denied")
+            self.assertFalse(new_sub.exists(), "publish_edition must NOT create subdir inside restricted_dir")
+
+            # 2. stage_candidate rejects restricted candidate_dir (without creating!), artifacts, symlinked
+            # artifacts, files, source_dir, and manifest_path when MAPS_RESTRICTED_DIR is set.
+            with mock.patch.dict(os.environ, {"MAPS_RESTRICTED_DIR": str(restricted)}, clear=False):
+                new_cand_sub = restricted / "new_cand_subdir"
+                with self.assertRaises(PipelineRejectionError) as ctx_sc1:
+                    stage_candidate(new_cand_sub, manifest=m, artifacts={"nautical.chart": self.pm1})
+                self.assertEqual(ctx_sc1.exception.code, "restricted_path_denied")
+                self.assertFalse(new_cand_sub.exists())
+
+                with self.assertRaises(PipelineRejectionError) as ctx_sc2:
+                    stage_candidate(cand, manifest=m, artifacts={"nautical.chart": secret_pm})
+                self.assertEqual(ctx_sc2.exception.code, "restricted_path_denied")
+
+                with self.assertRaises(PipelineRejectionError) as ctx_sc3:
+                    stage_candidate(cand, manifest=m, artifacts={"nautical.chart": evil_link / "secret.pmtiles"})
+                self.assertEqual(ctx_sc3.exception.code, "restricted_path_denied")
+
+                with self.assertRaises(PipelineRejectionError) as ctx_sc4:
+                    stage_candidate(
+                        cand,
+                        manifest=m,
+                        files={"editions/nautical.chart/2026-12-16.1/chart.pmtiles": secret_pm},
+                    )
+                self.assertEqual(ctx_sc4.exception.code, "restricted_path_denied")
+
+                with self.assertRaises(PipelineRejectionError) as ctx_sc5:
+                    stage_candidate(cand, manifest=m, source_dir=restricted)
+                self.assertEqual(ctx_sc5.exception.code, "restricted_path_denied")
+
+                with self.assertRaises(PipelineRejectionError) as ctx_sc6:
+                    stage_candidate(cand, manifest=m, source_dir=evil_link)
+                self.assertEqual(ctx_sc6.exception.code, "restricted_path_denied")
+
+                with self.assertRaises(PipelineRejectionError) as ctx_sc7:
+                    stage_candidate(cand, manifest_path=restricted_manifest, artifacts={"nautical.chart": self.pm1})
+                self.assertEqual(ctx_sc7.exception.code, "restricted_path_denied")
+
+                # 3. stage_candidate_s3 also rejects artifacts inside restricted_dir / symlinked restricted_dir.
+                s3, cfg = self._start_s3_pair(root)
+                try:
+                    cand_store, _ = build_builder_s3_stores(cfg)
+                    with self.assertRaises(PipelineRejectionError) as ctx_s3r:
+                        stage_candidate_s3(
+                            cand_store,
+                            build_id="r5-b3-s3",
+                            manifest=m,
+                            artifacts={"nautical.chart": evil_link / "secret.pmtiles"},
+                        )
+                    self.assertEqual(ctx_s3r.exception.code, "restricted_path_denied")
+                    self.assertEqual(cand_store.list_objects("builds/r5-b3-s3/").keys, ())
+                finally:
+                    s3.stop()
+
+                # 4. chmod 000 MAPS_RESTRICTED_DIR: restricted subdir STILL yields restricted_path_denied
+                # (never directory_io_error), while clean non-restricted stage + publish succeed!
+                clean_pm = clean_src / "chart.pmtiles"
+                clean_pm.write_bytes(self.pm1)
+                os.chmod(restricted, 0o000)
+                try:
+                    with self.assertRaises(PipelineRejectionError) as ctx_000:
+                        publish_edition(cand, restricted / "blocked_000", manifest=m, catalog_root=REPO_ROOT)
+                    self.assertEqual(ctx_000.exception.code, "restricted_path_denied")
+
+                    staged_ok = stage_candidate(
+                        cand,
+                        manifest=m,
+                        artifacts={"nautical.chart": clean_pm},
+                        build_id="clean-000",
+                    )
+                    pub_ok = publish_edition(
+                        cand,
+                        pub,
+                        manifest_path=cand / staged_ok["manifest_key"],
+                        catalog_root=REPO_ROOT,
+                        build_id="clean-000",
+                    )
+                    self.assertTrue(pub_ok["ok"])
+                    self.assertEqual(pub_ok["edition"], "2026-12-16.1")
+                finally:
+                    os.chmod(restricted, 0o700)
+
+    def test_r5_b4_local_atomic_os_link_same_edition_race_and_lock_preflight(self) -> None:
+        from maps.pipeline import publish as publish_mod
+
+        with tempfile.TemporaryDirectory(prefix="test_pipe_r5_b4_") as tmp:
+            root = Path(tmp)
+
+            # 1. Deterministic 2-thread barrier race for SAME edition 2026-12-16.1 with differing payloads:
+            # atomic os.link MUST preserve winner's manifest.json & asset bytes matching current.json!
+            cand_a, cand_b, pub1 = root / "cand_a", root / "cand_b", root / "pub1"
+            for d in (cand_a, cand_b, pub1):
+                d.mkdir()
+            m_a = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+            m_b = _make_manifest(edition="2026-12-16.1", payload=self.pm2)
+            st_a = stage_candidate(cand_a, manifest=m_a, artifacts={"nautical.chart": self.pm1}, build_id="race-a")
+            st_b = stage_candidate(cand_b, manifest=m_b, artifacts={"nautical.chart": self.pm2}, build_id="race-b")
+
+            barrier1 = threading.Barrier(2, timeout=10.0)
+            orig_copy = publish_mod.copy_file_immutable_local
+
+            def _sync_copy(*args: Any, **kwargs: Any):
+                barrier1.wait()
+                return orig_copy(*args, **kwargs)
+
+            results1: dict[str, dict[str, Any]] = {}
+
+            def _worker1(tag: str, cdir: Path, mkey: str, bid: str) -> None:
+                try:
+                    res = publish_edition(
+                        cdir, pub1, manifest_path=cdir / mkey, catalog_root=REPO_ROOT, build_id=bid
+                    )
+                    results1[tag] = {"ok": True, "manifest_sha256": res["manifest_sha256"]}
+                except PipelineRejectionError as exc:
+                    results1[tag] = {"ok": False, "code": exc.code}
+
+            with mock.patch.object(publish_mod, "copy_file_immutable_local", side_effect=_sync_copy):
+                ta = threading.Thread(target=_worker1, args=("a", cand_a, st_a["manifest_key"], "race-a"))
+                tb = threading.Thread(target=_worker1, args=("b", cand_b, st_b["manifest_key"], "race-b"))
+                ta.start()
+                tb.start()
+                ta.join(timeout=15.0)
+                tb.join(timeout=15.0)
+
+            winners = [k for k, v in results1.items() if v["ok"]]
+            losers = [k for k, v in results1.items() if not v["ok"]]
+            self.assertEqual(len(winners), 1, f"Expected exactly 1 winner: {results1}")
+            self.assertEqual(len(losers), 1, f"Expected exactly 1 loser: {results1}")
+            self.assertIn(results1[losers[0]]["code"], ("immutability_violation", "stale_edition"))
+
+            ptr1 = json.loads((pub1 / "manifests" / "current.json").read_text(encoding="utf-8"))
+            disk_m1_sha = sha256_hex((pub1 / "manifests" / "2026-12-16.1" / "manifest.json").read_bytes())
+            self.assertEqual(disk_m1_sha, ptr1["manifest_sha256"])
+            self.assertEqual(disk_m1_sha, results1[winners[0]]["manifest_sha256"])
+            self.assertTrue(verify_published(published_dir=pub1, catalog_root=REPO_ROOT)["ok"])
+
+            # 2. Same-edition barrier race with IDENTICAL asset bytes & DIFFERING manifest metadata
+            # synchronized right at write_bytes_immutable_local for manifests/2026-12-16.1/manifest.json.
+            cand_c, cand_d, pub2 = root / "cand_c", root / "cand_d", root / "pub2"
+            for d in (cand_c, cand_d, pub2):
+                d.mkdir()
+            m_c = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+            m_d = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+            m_c["assets"][0]["title"] = "Chart Variant C"
+            m_d["assets"][0]["title"] = "Chart Variant D"
+            st_c = stage_candidate(cand_c, manifest=m_c, artifacts={"nautical.chart": self.pm1}, build_id="race-c")
+            st_d = stage_candidate(cand_d, manifest=m_d, artifacts={"nautical.chart": self.pm1}, build_id="race-d")
+
+            barrier2 = threading.Barrier(2, timeout=10.0)
+            orig_write = publish_mod.write_bytes_immutable_local
+
+            def _sync_write(*args: Any, **kwargs: Any):
+                barrier2.wait()
+                return orig_write(*args, **kwargs)
+
+            results2: dict[str, dict[str, Any]] = {}
+
+            def _worker2(tag: str, cdir: Path, mkey: str, bid: str) -> None:
+                try:
+                    res = publish_edition(
+                        cdir, pub2, manifest_path=cdir / mkey, catalog_root=REPO_ROOT, build_id=bid
+                    )
+                    results2[tag] = {"ok": True, "manifest_sha256": res["manifest_sha256"]}
+                except PipelineRejectionError as exc:
+                    results2[tag] = {"ok": False, "code": exc.code}
+
+            with mock.patch.object(publish_mod, "write_bytes_immutable_local", side_effect=_sync_write):
+                tc = threading.Thread(target=_worker2, args=("c", cand_c, st_c["manifest_key"], "race-c"))
+                td = threading.Thread(target=_worker2, args=("d", cand_d, st_d["manifest_key"], "race-d"))
+                tc.start()
+                td.start()
+                tc.join(timeout=15.0)
+                td.join(timeout=15.0)
+
+            winners2 = [k for k, v in results2.items() if v["ok"]]
+            losers2 = [k for k, v in results2.items() if not v["ok"]]
+            self.assertEqual(len(winners2), 1, f"Expected 1 winner: {results2}")
+            self.assertEqual(results2[losers2[0]]["code"], "immutability_violation")
+            ptr2 = json.loads((pub2 / "manifests" / "current.json").read_text(encoding="utf-8"))
+            disk_m2_sha = sha256_hex((pub2 / "manifests" / "2026-12-16.1" / "manifest.json").read_bytes())
+            self.assertEqual(disk_m2_sha, ptr2["manifest_sha256"])
+            self.assertTrue(verify_published(published_dir=pub2, catalog_root=REPO_ROOT)["ok"])
+            # Zero leftover .tmp.* files anywhere in pub1 or pub2.
+            leftovers = [p.name for p in list(pub1.rglob(".tmp.*")) + list(pub2.rglob(".tmp.*"))]
+            self.assertEqual(leftovers, [])
+
+            # 3. Direct unit check of write_bytes_immutable_local & copy_file_immutable_local reuse vs collision.
+            unit_src, unit_dst = root / "unit_src", root / "unit_dst"
+            unit_src.mkdir()
+            unit_dst.mkdir()
+            (unit_src / "a.bin").write_bytes(b"hello-world")
+            _, written_1, _ = copy_file_immutable_local(
+                unit_src, "a.bin", unit_dst, "editions/a/2026-12-16.1/a.bin",
+                expected_size=11, expected_sha=sha256_hex(b"hello-world"), allow_identical_reuse=True,
+            )
+            self.assertTrue(written_1)
+            _, written_2, _ = copy_file_immutable_local(
+                unit_src, "a.bin", unit_dst, "editions/a/2026-12-16.1/a.bin",
+                expected_size=11, expected_sha=sha256_hex(b"hello-world"), allow_identical_reuse=True,
+            )
+            self.assertFalse(written_2)
+            _, wb_1 = write_bytes_immutable_local(unit_dst, "manifests/2026-12-16.1/m.json", b'{"a":1}', allow_identical_reuse=False)
+            self.assertTrue(wb_1)
+            with self.assertRaises(PipelineRejectionError) as ctx_wb:
+                write_bytes_immutable_local(unit_dst, "manifests/2026-12-16.1/m.json", b'{"a":2}', allow_identical_reuse=False)
+            self.assertEqual(ctx_wb.exception.code, "immutability_violation")
+            self.assertEqual((unit_dst / "manifests" / "2026-12-16.1" / "m.json").read_bytes(), b'{"a":1}')
+
+            # 4. NB-R5-3: Tampered symlink .current.lock fails preflight BEFORE Gate 7 writes ANY edition files!
+            pub3 = root / "pub3"
+            pub3.mkdir()
+            _seed_local_published(pub3, edition="2026-12-16.1", payload=self.pm1)
+            outside_target = root / "outside_lock_target"
+            outside_target.write_text("decoy", encoding="utf-8")
+            lock_path = pub3 / "manifests" / ".current.lock"
+            lock_path.unlink(missing_ok=True)
+            lock_path.symlink_to(outside_target)
+
+            m2 = _make_manifest(edition="2026-12-16.2", payload=self.pm2)
+            cand3 = root / "cand3"
+            cand3.mkdir()
+            st3 = stage_candidate(cand3, manifest=m2, artifacts={"nautical.chart": self.pm2}, build_id="lock-sym")
+            with self.assertRaises(PipelineRejectionError) as ctx_lock:
+                publish_edition(cand3, pub3, manifest_path=cand3 / st3["manifest_key"], catalog_root=REPO_ROOT, build_id="lock-sym")
+            self.assertEqual(ctx_lock.exception.code, "symlink_rejected")
+            self.assertFalse((pub3 / "manifests" / "2026-12-16.2").exists(), "Orphaned manifest dir written!")
+            self.assertFalse((pub3 / "editions" / "nautical.chart" / "2026-12-16.2").exists(), "Orphaned asset dir written!")
+
+    def test_r5_polish_redaction_retention_etag_s3_verify_and_malformed_ipv6_webhook(self) -> None:
+        # 1. NB-R5-1 + OBS-4: compound secrets, doubled Bearer, and camelCase sensitive keys.
+        compound_secret = "AK" + "IA" + "IOSFODNN7EXAMPLE_" + "ghp_" + "0123456789abcdef0123456789"
+        scrubbed_compound = redact_pipeline_text(f"Invalid --edition {compound_secret!r}")
+        self.assertNotIn("IOSFODNN7EXAMPLE", scrubbed_compound)
+        self.assertNotIn("0123456789abcdef", scrubbed_compound)
+
+        doubled = redact_pipeline_text("auth header: bearer Bearer topsecret_token_999")
+        self.assertNotIn("topsecret_token_999", doubled)
+        self.assertIn("[REDACTED]", doubled)
+
+        hyphen_bearer = redact_pipeline_text("Bearer bearer-secret-12345")
+        self.assertNotIn("bearer-secret-12345", hyphen_bearer)
+        self.assertEqual(hyphen_bearer, "Bearer [REDACTED]")
+
+        camel_redacted = redact_obj(
+            {
+                "apiToken": "raw_tok_1",
+                "secretKey": "raw_sec_2",
+                "accessToken": "raw_acc_3",
+                "APIKey": "raw_ak_4",
+                "xApiKey": "raw_xak_5",
+                "clientSecret": "raw_cs_6",
+                "setCookie": "sid=abc",
+                "storageKey": "editions/a/2026-12-16.1/a.pmtiles",
+                "storage_key": "editions/a/2026-12-16.1/a.pmtiles",
+                "manifestKey": "manifests/2026-12-16.1/manifest.json",
+                "continuationToken": "next-page-1",
+                "continuation_token": "next-page-2",
+                "writtenKeys": ["a"],
+                "manifestSha256": "0" * 64,
+            }
+        )
+        for sk in ("apiToken", "secretKey", "accessToken", "APIKey", "xApiKey", "clientSecret", "setCookie"):
+            self.assertEqual(camel_redacted[sk], "[REDACTED]", f"Expected {sk} redacted")
+        self.assertEqual(camel_redacted["storageKey"], "editions/a/2026-12-16.1/a.pmtiles")
+        self.assertEqual(camel_redacted["storage_key"], "editions/a/2026-12-16.1/a.pmtiles")
+        self.assertEqual(camel_redacted["manifestKey"], "manifests/2026-12-16.1/manifest.json")
+        self.assertEqual(camel_redacted["continuationToken"], "next-page-1")
+        self.assertEqual(camel_redacted["continuation_token"], "next-page-2")
+        self.assertEqual(camel_redacted["writtenKeys"], ["a"])
+        self.assertEqual(camel_redacted["manifestSha256"], "0" * 64)
+
+        # CLI verify --edition <compound_secret> MUST NOT echo the compound secret on stderr.
+        with tempfile.TemporaryDirectory(prefix="test_pipe_r5_pol_") as tmp:
+            root = Path(tmp)
+            pub_cli = root / "pub_cli"
+            pub_cli.mkdir()
+            _seed_local_published(pub_cli, edition="2026-12-16.1", payload=self.pm1)
+            proc = self._run_cli(
+                "verify",
+                "--published-dir",
+                str(pub_cli),
+                "--edition",
+                compound_secret,
+                clear_maps_env=True,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertNotIn("IOSFODNN7EXAMPLE", proc.stderr)
+            self.assertNotIn("0123456789abcdef", proc.stderr)
+            self.assertIsInstance(json.loads(proc.stderr.strip().splitlines()[-1]), dict)
+
+            # 2. OBS-1: Triple-fault local retention corner case fails closed; genuine all-stub legacy fixture passes.
+            pub_tf = root / "pub_tf"
+            pub_tf.mkdir()
+            _seed_local_published(
+                pub_tf,
+                edition="2026-01-01.1",
+                asset_id="basemap.shared",
+                filename="shared.pmtiles",
+                payload=self.pm1,
+                set_current=False,
+            )
+            _seed_local_published(pub_tf, edition="2026-12-16.1", payload=self.pm2, set_current=False)
+            # Strip pointer to minimal {"edition": ...} and corrupt retained manifest to edition-only stub:
+            (pub_tf / "manifests" / "current.json").write_text(json.dumps({"edition": "2026-12-16.1"}), encoding="utf-8")
+            (pub_tf / "manifests" / "2026-12-16.1" / "manifest.json").write_text(
+                json.dumps({"edition": "2026-12-16.1"}), encoding="utf-8"
+            )
+            with self.assertRaises(PipelineRejectionError) as ctx_tf:
+                apply_retention(pub_tf, retain=1, dry_run=False)
+            self.assertEqual(ctx_tf.exception.code, "unreadable_retained_manifest")
+            self.assertTrue((pub_tf / "editions" / "basemap.shared" / "2026-01-01.1" / "shared.pmtiles").is_file())
+
+            # Genuine legacy all-stub fixture remains backward compatible.
+            pub_stub = root / "pub_stub"
+            for ed in ("2026-01-01.1", "2026-01-02.1"):
+                (pub_stub / "manifests" / ed).mkdir(parents=True)
+                (pub_stub / "manifests" / ed / "manifest.json").write_text(json.dumps({"edition": ed}), encoding="utf-8")
+            (pub_stub / "manifests" / "current.json").write_text(json.dumps({"edition": "2026-01-02.1"}), encoding="utf-8")
+            ret_stub = apply_retention(pub_stub, retain=1, dry_run=False)
+            self.assertTrue(ret_stub["ok"])
+            self.assertIn("2026-01-01.1", ret_stub["prunable_editions"])
+
+            # 3. OBS-2 & OBS-3: Empty-quoted ETag '""' rejected BEFORE S3 PUT; S3-only verify rejects
+            # Compression.UNKNOWN PMTiles; local & S3 verify reject manifest edition mismatch with catalog_root=None.
+            s3, cfg = self._start_s3_pair(root)
+            try:
+                cand_store, pub_store = build_builder_s3_stores(cfg)
+                for ed, data in (("2026-12-15.1", self.pm1), ("2026-12-16.1", self.pm2)):
+                    m = _make_manifest(edition=ed, payload=data)
+                    bid = f"pol-{ed.replace('.', '-')}"
+                    stage_candidate_s3(cand_store, build_id=bid, manifest=m, artifacts={"nautical.chart": data})
+                    publish_candidate_s3(cand_store, pub_store, build_id=bid, edition=ed, catalog_root=REPO_ROOT)
+
+                for bad_et in ('""', '"   "', "*"):
+                    with self.subTest(bad_etag=bad_et):
+                        with mock.patch.object(pub_store, "put_object", side_effect=AssertionError("Should not PUT")):
+                            with self.assertRaises(PipelineRejectionError) as ctx_rb:
+                                rollback_published_s3(
+                                    pub_store,
+                                    "2026-12-15.1",
+                                    expected_current="2026-12-16.1",
+                                    expected_etag=bad_et,
+                                    catalog_root=REPO_ROOT,
+                                )
+                            self.assertEqual(ctx_rb.exception.code, "missing_current_etag")
+
+                # publish_candidate_s3 also rejects '""' ETag eagerly before S3 pointer PUT.
+                m3 = _make_manifest(edition="2026-12-16.2", payload=self.pm3)
+                stage_candidate_s3(cand_store, build_id="pol-et", manifest=m3, artifacts={"nautical.chart": self.pm3})
+                cur_doc_s3 = json.loads(pub_store.get_object("manifests/current.json").body.decode("utf-8"))
+                with mock.patch("maps.pipeline.publish.read_current_pointer_s3", return_value=(cur_doc_s3, '""')):
+                    with self.assertRaises(PipelineRejectionError) as ctx_pet:
+                        publish_candidate_s3(
+                            cand_store, pub_store, build_id="pol-et", edition="2026-12-16.2", catalog_root=REPO_ROOT
+                        )
+                    self.assertEqual(ctx_pet.exception.code, "missing_current_etag")
+
+                # OBS-3a: S3-only verify_published rejects Compression.UNKNOWN PMTiles asset.
+                raw_pub_client = pub_store._backend  # noqa: SLF001
+                forged_pm_hdr = struct.pack(
+                    HEADER_FORMAT,
+                    PMTILES_MAGIC,
+                    3,
+                    127,
+                    64,
+                    191,
+                    0,
+                    0,
+                    0,
+                    191,
+                    16,
+                    1,
+                    1,
+                    1,
+                    1,
+                    int(Compression.UNKNOWN),
+                    int(Compression.NONE),
+                    int(TileType.MVT),
+                    0,
+                    12,
+                    -702500000,
+                    420000000,
+                    -701000000,
+                    421000000,
+                    12,
+                    -701840000,
+                    420500000,
+                )
+                forged_bytes = (forged_pm_hdr + b"\x00" * 100).ljust(len(self.pm2), b"\x00")
+                raw_pub_client.put_object(
+                    "editions/nautical.chart/2026-12-16.1/chart.pmtiles",
+                    forged_bytes,
+                    content_type="application/vnd.pmtiles",
+                )
+                rep_s3_bad_pm = verify_published(published_store=pub_store, catalog_root=None)
+                self.assertFalse(rep_s3_bad_pm["ok"])
+                self.assertTrue(any(f["check"].startswith("s3_asset:") for f in rep_s3_bad_pm["failures"]))
+
+                # OBS-3b: S3 & local verify_published with catalog_root=None reject manifest edition mismatch.
+                raw_pub_client.put_object(
+                    "manifests/2026-12-16.1/manifest.json",
+                    json.dumps({"edition": "2026-12-15.1", "assets": []}).encode("utf-8"),
+                    content_type="application/json",
+                )
+                rep_s3_mm = verify_published(published_store=pub_store, catalog_root=None)
+                self.assertFalse(rep_s3_mm["ok"])
+                self.assertFalse(rep_s3_mm["checks"]["edition_manifest"]["ok"])
+
+                (pub_cli / "manifests" / "2026-12-16.1" / "manifest.json").write_text(
+                    json.dumps({"edition": "2026-12-15.1", "assets": []}), encoding="utf-8"
+                )
+                rep_loc_mm = verify_published(published_dir=pub_cli, catalog_root=None)
+                self.assertFalse(rep_loc_mm["ok"])
+                self.assertFalse(rep_loc_mm["checks"]["edition_manifest"]["ok"])
+            finally:
+                s3.stop()
+
+        # 4. rev2 Note 1: Malformed IPv6 bracket URLs raise PipelineConfigError(code="invalid_webhook_url").
+        for bad_ipv6 in ("https://[::1/alert", "https://[invalid-ipv6/hook", "https://::1]/hook"):
+            with self.subTest(bad_ipv6=bad_ipv6):
+                with self.assertRaises(PipelineConfigError) as ctx_v6:
+                    validate_alert_webhook_url(bad_ipv6)
+                self.assertEqual(ctx_v6.exception.code, "invalid_webhook_url")
 
 
 if __name__ == "__main__":

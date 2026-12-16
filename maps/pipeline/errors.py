@@ -9,9 +9,17 @@ from typing import Any
 from maps.storage.errors import redact_secrets
 
 _STANDALONE_AUTH_SCHEME_RE = re.compile(
-    r"(?i)\b(Bearer|Basic)\s+(?!\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}",
+    r"(?i)\b(Bearer|Basic)\s+(?!(?:Bearer|Basic)(?:\s|$)|\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}",
     re.ASCII,
 )
+
+_COMPOUND_SECRET_PREFIX_RE = re.compile(
+    r"(^|[^A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16}|(?:gh[pousr]_|github_pat_|tsec_|tid_|sk-)[A-Za-z0-9_-]{12,})",
+    re.ASCII,
+)
+
+_CAMEL_ACRONYM_RE = re.compile(r"([A-Z]+)([A-Z][a-z])", re.ASCII)
+_CAMEL_BOUNDARY_RE = re.compile(r"([a-z0-9])([A-Z])", re.ASCII)
 
 _SENSITIVE_KEY_EXACT: frozenset[str] = frozenset(
     {
@@ -67,18 +75,21 @@ _NON_SENSITIVE_TOKEN_KEYS: frozenset[str] = frozenset(
 
 
 def _is_sensitive_key(key: str) -> bool:
-    norm = re.sub(r"[^a-z0-9]+", "_", str(key).strip().lower()).strip("_")
+    split = _CAMEL_ACRONYM_RE.sub(r"\1_\2", str(key).strip())
+    split = _CAMEL_BOUNDARY_RE.sub(r"\1_\2", split)
+    norm = re.sub(r"[^a-z0-9]+", "_", split.lower()).strip("_")
     if not norm or norm in _NON_SENSITIVE_TOKEN_KEYS:
         return False
     return norm in _SENSITIVE_KEY_EXACT or _SENSITIVE_KEY_RE.search(norm) is not None
 
 
 def redact_pipeline_text(text: str, *, extra_secrets: Iterable[str] = ()) -> str:
-    """Scrub storage credentials, standalone Bearer/Basic tokens, and local user paths."""
+    """Scrub storage credentials, compound/standalone tokens, Bearer/Basic auth, and local user paths."""
     if not text:
         return ""
     extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
     scrubbed = redact_secrets(str(text), extra_secrets=extras)
+    scrubbed = _COMPOUND_SECRET_PREFIX_RE.sub(r"\1[REDACTED]", scrubbed)
     return _STANDALONE_AUTH_SCHEME_RE.sub(r"\1 [REDACTED]", scrubbed)
 
 

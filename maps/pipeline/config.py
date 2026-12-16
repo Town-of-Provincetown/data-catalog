@@ -268,14 +268,20 @@ def validate_alert_webhook_url(
             "Alert webhook URL contains forbidden whitespace, backslash, or control characters",
             code="invalid_webhook_url",
         )
-    parsed = urlsplit(raw)
+    try:
+        parsed = urlsplit(raw)
+        host = parsed.hostname
+    except ValueError as exc:
+        raise PipelineConfigError(
+            "Alert webhook URL is malformed",
+            code="invalid_webhook_url",
+        ) from exc
     scheme = parsed.scheme.lower()
     if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
         raise PipelineConfigError(
             "Alert webhook URL must not contain embedded userinfo credentials",
             code="invalid_webhook_url",
         )
-    host = parsed.hostname
     if not host:
         raise PipelineConfigError(
             "Alert webhook URL is missing a hostname",

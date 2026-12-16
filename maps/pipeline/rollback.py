@@ -16,6 +16,7 @@ from maps.pipeline.io import (
     ensure_safe_directory,
     hash_local_file_safe,
     is_pmtiles_asset,
+    is_valid_strong_etag,
     local_pointer_lock,
     read_bytes_safe,
     read_current_pointer_local,
@@ -460,11 +461,7 @@ def rollback_published_s3(
         rolled_back_from=current_edition,
     )
     cas_etag = expected_etag if expected_etag is not None else current_etag
-    if (
-        not isinstance(cas_etag, str)
-        or not cas_etag.strip()
-        or cas_etag.strip().startswith(("W/", "w/"))
-    ):
+    if not is_valid_strong_etag(cas_etag):
         raise PipelineRejectionError(
             "Rollback refused (Town CI/CD Condition #3): missing or weak ETag on manifests/current.json; "
             "cannot execute atomic If-Match swap",

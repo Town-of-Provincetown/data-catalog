@@ -33,6 +33,7 @@ from maps.server.pmtiles import (
     PMTilesError,
     PMTilesHeader,
     decode_directory,
+    decode_varint,
 )
 from maps.storage.errors import (
     ObjectNotFoundError,
@@ -65,6 +66,8 @@ _MAX_METADATA_JSON_BYTES = 5 * 1024 * 1024
 _STREAM_CHUNK_BYTES = 65536
 _MAX_PMTILES_METADATA_BYTES = 4 * 1024 * 1024
 _MAX_PMTILES_DIRECTORY_BYTES = 4 * 1024 * 1024
+_MAX_PMTILES_TOTAL_DECOMPRESSED_DIR_BYTES = 16 * 1024 * 1024
+_MAX_PMTILES_TOTAL_ENTRIES = 1_000_000
 _MAX_PMTILES_LEAF_SLICE_BYTES = 1 * 1024 * 1024
 _MAX_PMTILES_TOTAL_LEAF_BYTES = 4 * 1024 * 1024
 _MAX_PMTILES_LEAF_ENTRIES = 4096
@@ -206,12 +209,23 @@ def path_is_inside_directory(path: Path | str, forbidden_dir: Path | str | None)
         return False
     if isinstance(forbidden_dir, str) and not forbidden_dir.strip():
         return False
-    try:
-        target = Path(path).resolve(strict=False)
-        restricted = Path(forbidden_dir).resolve(strict=False)
-    except (OSError, ValueError, RuntimeError):
+    if _has_nul(path) or _has_nul(forbidden_dir):
         return False
-    return target == restricted or target.is_relative_to(restricted)
+    try:
+        lex_target = Path(os.path.normpath(os.path.abspath(str(path))))
+        lex_restricted = Path(os.path.normpath(os.path.abspath(str(forbidden_dir))))
+        if lex_target == lex_restricted or lex_target.is_relative_to(lex_restricted):
+            return True
+    except (OSError, ValueError):
+        pass
+    try:
+        target = Path(os.path.realpath(str(path)))
+        restricted = Path(os.path.realpath(str(forbidden_dir)))
+        if target == restricted or target.is_relative_to(restricted):
+            return True
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return False
 
 
 def read_bytes_safe(
@@ -509,7 +523,7 @@ def copy_file_immutable_local(
     expected_sha: str,
     allow_identical_reuse: bool = True,
 ) -> tuple[Path, bool, int]:
-    """Stream-copy an immutable local file in O(1) RAM, verifying exact size & SHA-256."""
+    """Stream-copy an immutable local file in O(1) RAM using POSIX atomic create-only os.link."""
     dest = safe_join_relative(dst_root, dst_rel_key)
     try:
         st = os.lstat(dest)
@@ -535,19 +549,118 @@ def copy_file_immutable_local(
         return dest, False, existing_size
 
     src_path = safe_join_relative(src_root, src_rel_key)
-    written_path, copied_size, copied_sha = copy_file_atomic(
-        src_path, dst_root, dst_rel_key, label=src_rel_key
-    )
-    if copied_size != expected_size or copied_sha != expected_sha:
+    try:
+        src_st = os.lstat(src_path)
+    except FileNotFoundError as exc:
+        raise PipelineRejectionError(f"Missing {src_rel_key}", code="missing_file") from exc
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect {src_rel_key}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    if stat.S_ISLNK(src_st.st_mode):
+        raise PipelineRejectionError(f"Refusing symlink for {src_rel_key}", code="symlink_rejected")
+    if not stat.S_ISREG(src_st.st_mode):
+        raise PipelineRejectionError(
+            f"{src_rel_key} is not a regular file", code="invalid_file_type"
+        )
+
+    parent = dest.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    safe_join_relative(dst_root, dst_rel_key)
+
+    tmp_name = f".tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(8)}"
+    tmp_path = parent / tmp_name
+    src_fd = -1
+    dst_fd = -1
+    hasher = hashlib.sha256()
+    copied_size = 0
+    try:
         try:
-            written_path.unlink(missing_ok=True)
+            src_fd = os.open(src_path, os.O_RDONLY | _O_NOFOLLOW)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise PipelineRejectionError(
+                    f"Refusing symlink for {src_rel_key}", code="symlink_rejected"
+                ) from exc
+            raise PipelineRejectionError(
+                f"Unable to read {src_rel_key}: {exc.strerror or type(exc).__name__}",
+                code="io_error",
+            ) from exc
+        if not stat.S_ISREG(os.fstat(src_fd).st_mode):
+            raise PipelineRejectionError(
+                f"{src_rel_key} is not a regular file", code="invalid_file_type"
+            )
+
+        dst_fd = os.open(tmp_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | _O_NOFOLLOW, 0o644)
+        with os.fdopen(src_fd, "rb") as src_fh, os.fdopen(dst_fd, "wb") as dst_fh:
+            src_fd = -1
+            dst_fd = -1
+            while True:
+                chunk = src_fh.read(_STREAM_CHUNK_BYTES)
+                if not chunk:
+                    break
+                dst_fh.write(chunk)
+                hasher.update(chunk)
+                copied_size += len(chunk)
+            dst_fh.flush()
+            os.fsync(dst_fh.fileno())
+
+        copied_sha = hasher.hexdigest()
+        if copied_size != expected_size or copied_sha != expected_sha:
+            raise PipelineRejectionError(
+                f"Candidate asset {src_rel_key!r} changed during streaming promotion copy",
+                code="checksum_mismatch",
+            )
+
+        try:
+            os.link(tmp_path, dest)
+        except FileExistsError:
+            try:
+                race_st = os.lstat(dest)
+            except OSError as exc:
+                raise PipelineRejectionError(
+                    f"Immutability violation: unable to verify concurrent target {dst_rel_key!r}",
+                    code="immutability_violation",
+                ) from exc
+            if stat.S_ISLNK(race_st.st_mode):
+                raise PipelineRejectionError(
+                    f"Refusing symlink at immutable target {dst_rel_key!r}",
+                    code="symlink_rejected",
+                )
+            if not allow_identical_reuse:
+                raise PipelineRejectionError(
+                    f"Immutability violation: {dst_rel_key!r} already exists in published storage",
+                    code="immutability_violation",
+                )
+            existing_size, existing_sha = hash_local_file_safe(dst_root, dst_rel_key)
+            if existing_size != expected_size or existing_sha != expected_sha:
+                raise PipelineRejectionError(
+                    f"Immutability violation: published object {dst_rel_key!r} already exists with different bytes",
+                    code="immutability_violation",
+                )
+            return dest, False, existing_size
+
+        try:
+            dir_fd = os.open(parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
         except OSError:
             pass
-        raise PipelineRejectionError(
-            f"Candidate asset {src_rel_key!r} changed during streaming promotion copy",
-            code="checksum_mismatch",
-        )
-    return written_path, True, copied_size
+    finally:
+        for open_fd in (src_fd, dst_fd):
+            if open_fd != -1:
+                try:
+                    os.close(open_fd)
+                except OSError:
+                    pass
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return dest, True, copied_size
 
 
 def write_bytes_immutable_local(
@@ -557,8 +670,10 @@ def write_bytes_immutable_local(
     *,
     allow_identical_reuse: bool = True,
 ) -> tuple[Path, bool]:
-    """Write an immutable local file; fail closed on collision with differing bytes."""
+    """Write an immutable local file via POSIX atomic create-only os.link; never overwrites dest."""
     dest = safe_join_relative(root, rel_key)
+    expected_sha = sha256_hex(data)
+    expected_size = len(data)
     try:
         st = os.lstat(dest)
     except FileNotFoundError:
@@ -575,15 +690,76 @@ def write_bytes_immutable_local(
                 code="immutability_violation",
             )
         existing_size, existing_sha = hash_local_file_safe(root, rel_key)
-        if existing_size != len(data) or existing_sha != sha256_hex(data):
+        if existing_size != expected_size or existing_sha != expected_sha:
             raise PipelineRejectionError(
                 f"Immutability violation: published object {rel_key!r} already exists with different bytes",
                 code="immutability_violation",
             )
         return dest, False
 
-    written = write_bytes_atomic(root, rel_key, data)
-    return written, True
+    parent = dest.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    safe_join_relative(root, rel_key)
+
+    tmp_name = f".tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(8)}"
+    tmp_path = parent / tmp_name
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | _O_NOFOLLOW
+    fd = -1
+    try:
+        fd = os.open(tmp_path, flags, 0o644)
+        with os.fdopen(fd, "wb") as handle:
+            fd = -1
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        try:
+            os.link(tmp_path, dest)
+        except FileExistsError:
+            try:
+                race_st = os.lstat(dest)
+            except OSError as exc:
+                raise PipelineRejectionError(
+                    f"Immutability violation: unable to verify concurrent target {rel_key!r}",
+                    code="immutability_violation",
+                ) from exc
+            if stat.S_ISLNK(race_st.st_mode):
+                raise PipelineRejectionError(
+                    f"Refusing symlink at immutable target {rel_key!r}",
+                    code="symlink_rejected",
+                )
+            if not allow_identical_reuse:
+                raise PipelineRejectionError(
+                    f"Immutability violation: {rel_key!r} already exists in published storage",
+                    code="immutability_violation",
+                )
+            existing_size, existing_sha = hash_local_file_safe(root, rel_key)
+            if existing_size != expected_size or existing_sha != expected_sha:
+                raise PipelineRejectionError(
+                    f"Immutability violation: published object {rel_key!r} already exists with different bytes",
+                    code="immutability_violation",
+                )
+            return dest, False
+
+        try:
+            dir_fd = os.open(parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return dest, True
 
 
 # --- S3 Client Builders & Helpers ---
@@ -666,22 +842,22 @@ def iter_all_objects(
     max_keys: int = 1000,
 ) -> Iterator[ObjectMetadata]:
     """Paginate ListObjectsV2 completely across all pages for prefix."""
-    token: str | None = None
-    seen_tokens: set[str] = set()
+    cursor: str | None = None
+    seen_cursors: set[str] = set()
     while True:
         page = store.list_objects(
             prefix=prefix,
             max_keys=max_keys,
-            continuation_token=token,
+            continuation_token=cursor,
         )
         yield from page.keys
         if not page.is_truncated:
             break
-        next_tok = page.next_continuation_token
-        if not next_tok or next_tok in seen_tokens:
+        next_cursor = page.next_continuation_token
+        if not next_cursor or next_cursor in seen_cursors:
             break
-        seen_tokens.add(next_tok)
-        token = next_tok
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
 
 
 def put_immutable_or_verify_existing_s3(
@@ -806,6 +982,46 @@ def read_current_pointer_local(published_root: Path) -> dict[str, Any] | None:
     return doc
 
 
+def preflight_local_pointer_lock(published_root: Path) -> None:
+    """Verify manifests/ and manifests/.current.lock (if present) are non-symlinks before Gate 7 writes."""
+    manifests_dir = published_root / "manifests"
+    try:
+        st_dir = os.lstat(manifests_dir)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect manifests directory: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    if stat.S_ISLNK(st_dir.st_mode) or not stat.S_ISDIR(st_dir.st_mode):
+        raise PipelineRejectionError(
+            "Refusing symlink or non-directory for manifests/",
+            code="symlink_rejected",
+        )
+
+    lock_path = manifests_dir / ".current.lock"
+    try:
+        st_lock = os.lstat(lock_path)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect local pointer lock file: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    if stat.S_ISLNK(st_lock.st_mode):
+        raise PipelineRejectionError(
+            "Refusing symlink for local pointer lock file",
+            code="symlink_rejected",
+        )
+    if not stat.S_ISREG(st_lock.st_mode):
+        raise PipelineRejectionError(
+            "Local pointer lock file is not a regular file",
+            code="invalid_file_type",
+        )
+
+
 @contextlib.contextmanager
 def local_pointer_lock(published_root: Path) -> Iterator[None]:
     """Acquire an exclusive advisory flock on published_root/manifests/.current.lock.
@@ -900,6 +1116,17 @@ def read_current_pointer_s3(
     return doc, resp.metadata.etag
 
 
+def is_valid_strong_etag(etag: object) -> bool:
+    """Return True iff etag is a non-empty, non-wildcard, strong RFC 9110 ETag."""
+    if not isinstance(etag, str):
+        return False
+    stripped = etag.strip()
+    if not stripped or stripped == "*" or stripped.startswith(("W/", "w/")):
+        return False
+    normalized = normalize_strong_etag(stripped)
+    return bool(normalized and normalized.strip('"').strip())
+
+
 def write_current_pointer_s3(
     published_store: ScopedObjectStore,
     pointer_doc: Mapping[str, Any],
@@ -911,13 +1138,12 @@ def write_current_pointer_s3(
     if_match: str | None = None
     if_none_match: str | None = None
     if expected_etag is not None:
-        raw_expected = str(expected_etag).strip()
-        if raw_expected.startswith(("W/", "w/")) or not raw_expected:
+        if not is_valid_strong_etag(expected_etag):
             raise PipelineRejectionError(
                 "Strong ETag is required for conditional pointer update",
                 code="invalid_etag",
             )
-        if_match = normalize_strong_etag(raw_expected)
+        if_match = normalize_strong_etag(str(expected_etag).strip())
     elif require_absent:
         if_none_match = "*"
 
@@ -1363,21 +1589,54 @@ def verify_pmtiles_v3_stream(
                 code="invalid_pmtiles",
             )
 
+    total_decompressed_dir_bytes = 0
+    total_decoded_entries = 0
+
+    def _decode_pmtiles_directory_bounded(uncompressed: bytes, *, section: str) -> list[Any]:
+        nonlocal total_decoded_entries
+        try:
+            declared_count, _ = decode_varint(uncompressed, 0)
+        except PMTilesError as exc:
+            raise PipelineRejectionError(
+                f"Corrupted PMTiles {section} in {label!r}: {exc}",
+                code="invalid_pmtiles",
+            ) from exc
+        if total_decoded_entries + declared_count > _MAX_PMTILES_TOTAL_ENTRIES:
+            raise PipelineRejectionError(
+                f"PMTiles cumulative directory entry count exceeds safety limit ({_MAX_PMTILES_TOTAL_ENTRIES}) in {label!r}",
+                code="invalid_pmtiles",
+            )
+        try:
+            decoded = decode_directory(uncompressed, compression=Compression.NONE)
+        except (PMTilesError, OSError, EOFError, zlib.error) as exc:
+            raise PipelineRejectionError(
+                f"Corrupted PMTiles {section} in {label!r}: {exc}",
+                code="invalid_pmtiles",
+            ) from exc
+        if total_decoded_entries + len(decoded) > _MAX_PMTILES_TOTAL_ENTRIES:
+            raise PipelineRejectionError(
+                f"PMTiles cumulative directory entry count exceeds safety limit ({_MAX_PMTILES_TOTAL_ENTRIES}) in {label!r}",
+                code="invalid_pmtiles",
+            )
+        total_decoded_entries += len(decoded)
+        return decoded
+
     root_bytes = probe[header.root_dir_offset : root_end]
+    root_budget = min(
+        _MAX_PMTILES_DIRECTORY_BYTES,
+        _MAX_PMTILES_TOTAL_DECOMPRESSED_DIR_BYTES - total_decompressed_dir_bytes,
+    )
     uncompressed_root = _decompress_pmtiles_bounded(
         root_bytes,
         header.internal_compression,
-        max_bytes=_MAX_PMTILES_DIRECTORY_BYTES,
+        max_bytes=root_budget,
         label=label,
         section="root directory",
     )
-    try:
-        root_entries = decode_directory(uncompressed_root, compression=Compression.NONE)
-    except (PMTilesError, OSError, EOFError, zlib.error) as exc:
-        raise PipelineRejectionError(
-            f"Corrupted PMTiles root directory in {label!r}: {exc}",
-            code="invalid_pmtiles",
-        ) from exc
+    total_decompressed_dir_bytes += len(uncompressed_root)
+    root_entries = _decode_pmtiles_directory_bounded(
+        uncompressed_root, section="root directory"
+    )
     if not root_entries:
         raise PipelineRejectionError(
             f"PMTiles root directory is empty in {label!r}",
@@ -1408,14 +1667,17 @@ def verify_pmtiles_v3_stream(
 
     leaf_entries_visited = 0
     total_leaf_bytes_read = 0
+    seen_leaf_spans: set[tuple[int, int]] = set()
     leaf_section_buf: bytes | None = None
 
-    # Iterative DFS preserving ancestor chain for cycle rejection and enforcing MAX_LEAF_DEPTH.
+    # Iterative DFS enforcing cycle rejection, unique leaf spans (anti-DAG bomb),
+    # MAX_LEAF_DEPTH, cumulative decompressed bytes, and cumulative decoded entries.
     stack: list[tuple[list[Any], int, frozenset[tuple[int, int]]]] = [
         (root_entries, 0, frozenset())
     ]
     while stack:
         entries, depth, active_chain = stack.pop()
+        pending_leaves: list[tuple[Any, int, int, int, tuple[int, int]]] = []
         for entry in entries:
             if entry.run_length > 0:
                 _validate_tile_pointer(entry.offset, entry.length)
@@ -1453,6 +1715,11 @@ def verify_pmtiles_v3_stream(
                     f"Cycle detected in PMTiles leaf directory pointers in {label!r}",
                     code="invalid_pmtiles",
                 )
+            if span in seen_leaf_spans:
+                raise PipelineRejectionError(
+                    f"Duplicate or shared PMTiles leaf directory span detected in {label!r}",
+                    code="invalid_pmtiles",
+                )
             if entry.length > _MAX_PMTILES_LEAF_SLICE_BYTES:
                 raise PipelineRejectionError(
                     f"PMTiles leaf directory slice ({entry.length} bytes) exceeds safety limit ({_MAX_PMTILES_LEAF_SLICE_BYTES}) in {label!r}",
@@ -1468,6 +1735,18 @@ def verify_pmtiles_v3_stream(
             if total_leaf_bytes_read > _MAX_PMTILES_TOTAL_LEAF_BYTES:
                 raise PipelineRejectionError(
                     f"PMTiles cumulative leaf directory bytes ({total_leaf_bytes_read}) exceed safety limit ({_MAX_PMTILES_TOTAL_LEAF_BYTES}) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            seen_leaf_spans.add(span)
+            pending_leaves.append((entry, next_depth, l_start, l_end, span))
+
+        for entry, next_depth, l_start, l_end, span in pending_leaves:
+            remaining_decompressed_budget = (
+                _MAX_PMTILES_TOTAL_DECOMPRESSED_DIR_BYTES - total_decompressed_dir_bytes
+            )
+            if remaining_decompressed_budget <= 0:
+                raise PipelineRejectionError(
+                    f"PMTiles cumulative decompressed directory bytes exceed safety limit ({_MAX_PMTILES_TOTAL_DECOMPRESSED_DIR_BYTES}) in {label!r}",
                     code="invalid_pmtiles",
                 )
 
@@ -1495,22 +1774,18 @@ def verify_pmtiles_v3_stream(
                         code="invalid_pmtiles",
                     )
 
+            leaf_budget = min(_MAX_PMTILES_DIRECTORY_BYTES, remaining_decompressed_budget)
             uncompressed_leaf = _decompress_pmtiles_bounded(
                 leaf_raw,
                 header.internal_compression,
-                max_bytes=_MAX_PMTILES_DIRECTORY_BYTES,
+                max_bytes=leaf_budget,
                 label=label,
                 section="leaf directory",
             )
-            try:
-                leaf_entries = decode_directory(
-                    uncompressed_leaf, compression=Compression.NONE
-                )
-            except (PMTilesError, OSError, EOFError, zlib.error) as exc:
-                raise PipelineRejectionError(
-                    f"Corrupted PMTiles leaf directory in {label!r}: {exc}",
-                    code="invalid_pmtiles",
-                ) from exc
+            total_decompressed_dir_bytes += len(uncompressed_leaf)
+            leaf_entries = _decode_pmtiles_directory_bounded(
+                uncompressed_leaf, section="leaf directory"
+            )
             if not leaf_entries:
                 raise PipelineRejectionError(
                     f"PMTiles leaf directory is empty in {label!r}",

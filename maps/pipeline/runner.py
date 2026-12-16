@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
@@ -22,6 +23,7 @@ from maps.pipeline.io import (
     build_builder_s3_stores,
     build_monitor_s3_store,
     ensure_safe_directory,
+    path_is_inside_directory,
     read_bytes_safe,
     read_current_pointer_local,
     read_current_pointer_s3,
@@ -164,6 +166,14 @@ def run_worker_build(
             stage_report: dict[str, Any] | None = None
             target_ed = edition
             if manifest_path is not None:
+                restricted_guard = (
+                    os.environ.get("MAPS_RESTRICTED_DIR") or os.environ.get("RESTRICTED_DIR")
+                )
+                if path_is_inside_directory(manifest_path, restricted_guard):
+                    raise PipelineRejectionError(
+                        "Refusing candidate manifest located inside restricted directory",
+                        code="restricted_path_denied",
+                    )
                 try:
                     manifest_obj = load_manifest_file(manifest_path)
                 except ManifestLoadError as exc:
@@ -287,6 +297,17 @@ def run_worker_build(
         raise PipelineConfigError(
             "Local worker build requires candidate_dir and published_dir",
             code="missing_directories",
+        )
+    restricted_guard = os.environ.get("MAPS_RESTRICTED_DIR") or os.environ.get("RESTRICTED_DIR")
+    if path_is_inside_directory(cfg.candidate_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing candidate_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
+    if path_is_inside_directory(cfg.published_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing published_dir located inside restricted directory",
+            code="restricted_path_denied",
         )
     cand_root = ensure_safe_directory(cfg.candidate_dir, label="candidate_dir", create=True)
     pub_root = ensure_safe_directory(cfg.published_dir, label="published_dir", create=True)

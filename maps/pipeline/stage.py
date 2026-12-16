@@ -15,6 +15,7 @@ from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
 from maps.pipeline.io import (
     copy_file_atomic,
     ensure_safe_directory,
+    path_is_inside_directory,
     read_external_file_no_symlink,
     resolve_hosted_asset_storage_key,
     safe_join_relative,
@@ -49,6 +50,29 @@ VALID_FAILURE_MODES: frozenset[str] = frozenset(
 
 # Built via concatenated literals to avoid embedding any forbidden runtime URL verbatim.
 _DRILL_FORBIDDEN_HOST = "pier" + "keeper" + ".provincetown-ma.gov"
+
+
+def _resolve_restricted_guard(restricted_dir: Path | str | None) -> Path | str | None:
+    return (
+        restricted_dir
+        or os.environ.get("MAPS_RESTRICTED_DIR")
+        or os.environ.get("RESTRICTED_DIR")
+    )
+
+
+def _reject_if_restricted(
+    path_val: Path | str | bytes,
+    restricted_guard: Path | str | None,
+    *,
+    label: str,
+) -> None:
+    if restricted_guard is None or isinstance(path_val, (bytes, bytearray)):
+        return
+    if path_is_inside_directory(path_val, restricted_guard):
+        raise PipelineRejectionError(
+            f"Refusing {label} located inside restricted directory",
+            code="restricted_path_denied",
+        )
 
 
 def _load_source_bytes(value: Path | str | bytes, *, label: str) -> bytes:
@@ -185,12 +209,29 @@ def stage_candidate(
     artifacts: Mapping[str, Path | str | bytes] | None = None,
     files: Mapping[str, Path | str | bytes] | None = None,
     source_dir: Path | str | None = None,
+    restricted_dir: Path | str | None = None,
     build_id: str | None = None,
     inject_failure: str | None = None,
 ) -> dict[str, Any]:
     """Stage candidate artifacts one asset at a time strictly inside candidate_dir."""
     started = time.monotonic()
+    restricted_guard = _resolve_restricted_guard(restricted_dir)
+
+    # Enforce restricted-directory containment BEFORE any create=True or filesystem reads.
+    _reject_if_restricted(candidate_dir, restricted_guard, label="candidate_dir")
+    if manifest_path is not None:
+        _reject_if_restricted(manifest_path, restricted_guard, label="candidate manifest")
+    if source_dir is not None:
+        _reject_if_restricted(source_dir, restricted_guard, label="source_dir")
+    if files:
+        for rel_key, src in files.items():
+            _reject_if_restricted(src, restricted_guard, label=f"file {rel_key!r}")
+    if artifacts:
+        for art_key, src in artifacts.items():
+            _reject_if_restricted(src, restricted_guard, label=f"artifact {art_key!r}")
+
     cand_root = ensure_safe_directory(candidate_dir, label="candidate_dir", create=True)
+    _reject_if_restricted(cand_root, restricted_guard, label="candidate_dir")
 
     if inject_failure is not None and inject_failure not in VALID_FAILURE_MODES:
         raise PipelineConfigError(
@@ -254,6 +295,8 @@ def stage_candidate(
         if source_dir is not None
         else None
     )
+    if source_root is not None:
+        _reject_if_restricted(source_root, restricted_guard, label="source_dir")
 
     # Map storage_key -> source descriptor (Path | str | bytes) without reading all files at once.
     sources_by_key: dict[str, Path | str | bytes] = {}
@@ -277,6 +320,9 @@ def stage_candidate(
                 found_src = _find_source_dir_asset(source_root, storage_key, filename)
                 if found_src is not None:
                     sources_by_key[storage_key] = found_src
+
+    for skey, src_val in sources_by_key.items():
+        _reject_if_restricted(src_val, restricted_guard, label=f"source {skey!r}")
 
     loaded_manifest, first_idx, first_key = _prepare_manifest_for_fault(
         loaded_manifest, inject_failure
@@ -347,10 +393,18 @@ def stage_candidate_s3(
     manifest: dict[str, Any],
     artifacts: Mapping[str, Path | str | bytes] | None = None,
     source_dir: Path | str | None = None,
+    restricted_dir: Path | str | None = None,
     inject_failure: str | None = None,
 ) -> dict[str, Any]:
     """Stage candidate artifacts one asset at a time into isolated map-candidates S3 bucket."""
     started = time.monotonic()
+    restricted_guard = _resolve_restricted_guard(restricted_dir)
+    if source_dir is not None:
+        _reject_if_restricted(source_dir, restricted_guard, label="source_dir")
+    if artifacts:
+        for art_key, src in artifacts.items():
+            _reject_if_restricted(src, restricted_guard, label=f"artifact {art_key!r}")
+
     if candidates_store.zone is not BucketZone.CANDIDATES:
         raise PipelineConfigError(
             f"stage_candidate_s3 requires a {BucketZone.CANDIDATES.value!r} store",
@@ -403,6 +457,8 @@ def stage_candidate_s3(
         if source_dir is not None
         else None
     )
+    if source_root is not None:
+        _reject_if_restricted(source_root, restricted_guard, label="source_dir")
     artifacts_map = artifacts or {}
 
     sources_by_key: dict[str, Path | str | bytes] = {}
@@ -422,6 +478,9 @@ def stage_candidate_s3(
                 found_src = _find_source_dir_asset(source_root, storage_key, filename)
                 if found_src is not None:
                     sources_by_key[storage_key] = found_src
+
+    for skey, src_val in sources_by_key.items():
+        _reject_if_restricted(src_val, restricted_guard, label=f"source {skey!r}")
 
     loaded_manifest, first_idx, first_key = _prepare_manifest_for_fault(
         loaded_manifest, inject_failure

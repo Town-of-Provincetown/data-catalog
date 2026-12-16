@@ -1,0 +1,31 @@
+services:
+  maps-delivery:
+    build:
+      context: ../../..
+      dockerfile: deploy/railway/maps/Dockerfile
+    environment:
+      PORT: "8080"
+      MAPS_HOST: "0.0.0.0"
+      MAPS_ENV: "development"
+      MAPS_ALLOWED_ORIGINS: "https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*"
+      MAPS_LOCAL_PUBLISHED_DIR: "/data/published"
+      MAPS_SOCKET_TIMEOUT_SECONDS: "30.0"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - "${MAPS_LOCAL_FIXTURES_DIR:-./local-published}:/data/published:ro"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-B",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3

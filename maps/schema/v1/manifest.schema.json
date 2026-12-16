@@ -110,6 +110,7 @@
         "water_level",
         "inundation",
         "reach",
+        "flood",
         "flood_reach",
         "flood_depth",
         "wave_height",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -19,6 +20,18 @@ UNKNOWN_TOKENS: frozenset[str] = frozenset(
     {"", "unknown", "pending", "tbd", "n/a", "unverified", "none"}
 )
 
+# Exact parity with scripts/catalog/checks.py:181-188.
+PRIVATE = re.compile(
+    r"(?i)(?:/Users/|/home/|/Volumes/|[a-z]:[\\/]+Users[\\/]|\\\\[a-z0-9.-]+\\|"
+    r"(?:file|smb)://|https?://(?:localhost|127\.|10\.|192\.168\.|[^/\s]+\.internal\b)|"
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:github_pat_|gh[pousr]_)[\w]{20,}|"
+    r"(?:token|password|api[_-]?key|signature)\s*[\x22']?\s*[:=]\s*[\x22']?[\w-]{6,}|"
+    r"\b\d{3}-\d{2}-\d{4}\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|"
+    r"\b(?:ssn|social_security_number|owner_name|home_phone|personal_email)\b)"
+)
+
+SAFE_DUP_KEY_RE = re.compile(r"\A[A-Za-z0-9_.-]{1,64}\Z")
+
 HEIGHT_QUANTITIES: frozenset[str] = frozenset(
     {
         "elevation",
@@ -29,6 +42,7 @@ HEIGHT_QUANTITIES: frozenset[str] = frozenset(
         "water_level",
         "inundation",
         "reach",
+        "flood",
         "flood_reach",
         "flood_depth",
         "wave_height",
@@ -39,6 +53,20 @@ HEIGHT_QUANTITIES: frozenset[str] = frozenset(
 )
 
 LENGTH_UNITS: frozenset[str] = frozenset({"m", "ft", "ftUS"})
+
+LENGTH_UNIT_ALIASES: dict[str, str] = {
+    "m": "m",
+    "meter": "m",
+    "meters": "m",
+    "metre": "m",
+    "metres": "m",
+    "ft": "ft",
+    "foot": "ft",
+    "feet": "ft",
+    "ftus": "ftUS",
+    "us_survey_foot": "ftUS",
+    "us_survey_feet": "ftUS",
+}
 
 INTEGER_DTYPE_RANGES: dict[str, tuple[int, int]] = {
     "int8": (-128, 127),
@@ -58,7 +86,9 @@ def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise ManifestLoadError(f"Duplicate JSON object key: {key!r}")
+            if SAFE_DUP_KEY_RE.fullmatch(key) and not PRIVATE.search(key):
+                raise ManifestLoadError(f"Duplicate JSON object key: {key!r}")
+            raise ManifestLoadError("Duplicate JSON object key detected (redacted)")
         result[key] = value
     return result
 
@@ -88,11 +118,19 @@ def parse_json_strict(text: str, source: str = "<string>") -> Any:
     except ManifestLoadError:
         raise
     except json.JSONDecodeError as exc:
-        raise ManifestLoadError(f"{source}: invalid JSON ({exc.msg} at line {exc.lineno}, col {exc.colno})") from exc
+        raise ManifestLoadError(
+            f"{source}: invalid JSON ({exc.msg} at line {exc.lineno}, col {exc.colno})"
+        ) from exc
+    except RecursionError as exc:
+        raise ManifestLoadError(f"{source}: JSON nesting depth exceeds safe limit") from exc
+    except ValueError as exc:
+        raise ManifestLoadError(f"{source}: invalid JSON value ({exc})") from exc
 
 
 def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> str:
     """Read a regular, non-symlink UTF-8 file up to max_bytes without NUL bytes."""
+    if isinstance(path, str) and not path.strip():
+        raise ManifestLoadError("<file>: file path cannot be empty")
     file_path = Path(path)
     label = file_path.name or "<file>"
     if file_path.is_symlink():
@@ -189,6 +227,8 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
 
     Never falls back to another directory if the provided catalog_root is missing or invalid.
     """
+    if isinstance(catalog_root, str) and not catalog_root.strip():
+        raise ManifestLoadError("Catalog root path cannot be empty or whitespace")
     root = Path(catalog_root)
     root_label = root.name or "<catalog_root>"
     if not root.is_dir():
@@ -230,7 +270,12 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
             rec_edition = record.get("edition")
             if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
                 raise ManifestLoadError(f"releases/v1/index.json: records[{idx}] missing id/edition")
-            records[(rec_id, rec_edition)] = record
+            key = (rec_id, rec_edition)
+            if key in records:
+                raise ManifestLoadError(
+                    f"releases/v1/index.json: duplicate catalog record {rec_id}@{rec_edition}"
+                )
+            records[key] = record
         return records
 
     raise ManifestLoadError(

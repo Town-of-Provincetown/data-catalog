@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import SplitResult, unquote, urlsplit
 
 from jsonschema import Draft202012Validator, FormatChecker
 from pyproj import CRS
@@ -21,9 +21,11 @@ from pyproj.exceptions import CRSError
 from .manifest import (
     HEIGHT_QUANTITIES,
     INTEGER_DTYPE_RANGES,
+    LENGTH_UNIT_ALIASES,
     LENGTH_UNITS,
     MANIFEST_SCHEMA_PATH,
     MAX_MANIFEST_BYTES,
+    PRIVATE,
     SCHEMA_VERSION,
     UNKNOWN_TOKENS,
     ManifestLoadError,
@@ -34,27 +36,34 @@ from .manifest import (
     read_utf8_file_strict,
 )
 
-# Exact parity with scripts/catalog/checks.py:181-188.
-PRIVATE = re.compile(
-    r"(?i)(?:/Users/|/home/|/Volumes/|[a-z]:[\\/]+Users[\\/]|\\\\[a-z0-9.-]+\\|"
-    r"(?:file|smb)://|https?://(?:localhost|127\.|10\.|192\.168\.|[^/\s]+\.internal\b)|"
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:github_pat_|gh[pousr]_)[\w]{20,}|"
-    r"(?:token|password|api[_-]?key|signature)\s*[\x22']?\s*[:=]\s*[\x22']?[\w-]{6,}|"
-    r"\b\d{3}-\d{2}-\d{4}\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|"
-    r"\b(?:ssn|social_security_number|owner_name|home_phone|personal_email)\b)"
-)
-
-EDITION_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})\.(\d+)$")
+MANIFEST_ID_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]{1,63}\Z")
+ASSET_ID_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]{1,80}\Z")
+EDITION_RE = re.compile(r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})\.([0-9]+)\Z")
 UTC_TIMESTAMP_RE = re.compile(
-    r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z$"
+    r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?Z\Z"
 )
-SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-EPSG_RE = re.compile(r"^EPSG:([1-9][0-9]*)$")
+SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+CRS_RE = re.compile(r"\AEPSG:([1-9][0-9]*)\Z")
+EPSG_RE = CRS_RE
+PARENT_ID_RE = re.compile(r"\A[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\Z")
+PARENT_EDITION_RE = re.compile(r"\A[a-z0-9]+(?:[.-][a-z0-9]+)*\Z")
+DNS_LABEL_RE = re.compile(r"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+DNS_TLD_RE = re.compile(r"\A(?:[a-z]{2,}|xn--[a-z0-9-]{2,})\Z")
+SAFE_TOKEN_RE = re.compile(r"\A[A-Za-z0-9_.-]{1,32}\Z")
 TEMPLATE_TOKEN_RE = re.compile(r"\{([^{}]*)\}")
 
+MAX_PERCENT_DECODE_ROUNDS = 16
 ALLOWED_TEMPLATE_TOKENS: frozenset[str] = frozenset({"z", "x", "y", "-y", "r", "ratio", "s"})
+FORBIDDEN_HOST_SUFFIXES: tuple[str, ...] = (".localhost", ".local", ".internal", ".lan")
+FORBIDDEN_HOSTED_HOST_LABELS: frozenset[str] = frozenset({"map-candidates", "map-restricted"})
 FORBIDDEN_HOSTED_SEGMENTS: frozenset[str] = frozenset(
     {"candidate", "candidates", "map-candidates", "restricted", "map-restricted"}
+)
+FORBIDDEN_IPV6_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
+    ipaddress.IPv6Network("64:ff9b::/96"),
+    ipaddress.IPv6Network("64:ff9b:1::/48"),
+    ipaddress.IPv6Network("::ffff:0:0/96"),
+    ipaddress.IPv6Network("::ffff:0:0:0/96"),
 )
 ALLOWED_FORMATS_BY_KIND: dict[str, frozenset[str]] = {
     "vector": frozenset({"pmtiles", "xyz"}),
@@ -99,15 +108,27 @@ PII_FIELD_NAMES: frozenset[str] = frozenset(
     {
         "owner" + "_name",
         "owner",
+        "owner1",
         "owner" + "_addr",
+        "own_addr",
+        "own_co",
+        "own_city",
         "mailing_address",
         "mailing_addr",
         "mail_addr",
         "mail_address",
+        "mail_zip",
         "s" + "sn",
         "social_security" + "_number",
         "home" + "_phone",
         "personal" + "_email",
+        "mooring_holder",
+        "vessel_owner",
+        "licensee",
+        "permittee",
+        "applicant_name",
+        "issued_to",
+        "holder",
     }
 )
 
@@ -117,17 +138,64 @@ def _is_strict_int(value: Any) -> bool:
 
 
 def _is_finite_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def _is_known(value: Any) -> bool:
     return isinstance(value, str) and value.strip().lower() not in UNKNOWN_TOKENS
 
 
+def _has_private_content(text: str) -> bool:
+    candidates = [text]
+    unescaped = text.replace("\\'", "'").replace('\\"', '"')
+    if unescaped != text:
+        candidates.append(unescaped)
+    if "%" in text:
+        decoded, _ = _decode_path_fully(text)
+        if decoded != text:
+            candidates.append(decoded)
+            decoded_unesc = decoded.replace("\\'", "'").replace('\\"', '"')
+            if decoded_unesc != decoded:
+                candidates.append(decoded_unesc)
+    return any(PRIVATE.search(candidate) is not None for candidate in candidates)
+
+
 def _scrub(message: str) -> str:
-    if PRIVATE.search(message):
+    if _has_private_content(message):
         return "privacy: possible private path, credential, or PII detected (redacted)"
     return message
+
+
+def _safe_repr(value: Any) -> str:
+    if isinstance(value, str):
+        if "\0" in value or _has_private_content(value):
+            return "'<redacted>'"
+        rendered = repr(value)
+        if _has_private_content(rendered):
+            return "'<redacted>'"
+        return rendered
+    rendered = repr(value)
+    if _has_private_content(rendered):
+        return "'<redacted>'"
+    return rendered
+
+
+def _canonical_length_unit(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    norm = re.sub(r"[\s-]+", "_", value.strip().lower())
+    return LENGTH_UNIT_ALIASES.get(norm)
+
+
+def _normalize_quantity(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    return re.sub(r"[\s-]+", "_", value.strip().lower())
 
 
 def _format_json_path(parts: list[Any] | tuple[Any, ...]) -> str:
@@ -177,18 +245,26 @@ def _is_valid_edition_date(value: Any) -> bool:
     return True
 
 
-def _decode_path_fully(raw_path: str) -> str:
-    decoded = raw_path
-    for _ in range(3):
-        nxt = unquote(decoded)
-        if nxt == decoded:
-            break
-        decoded = nxt
-    return decoded
+def _decode_path_fully(
+    raw_path: str, max_rounds: int = MAX_PERCENT_DECODE_ROUNDS
+) -> tuple[str, bool]:
+    """Iteratively percent-decode until convergence or max_rounds.
+
+    Returns (decoded_text, converged).
+    """
+    cur = raw_path
+    for _ in range(max_rounds):
+        nxt = unquote(cur)
+        if nxt == cur:
+            return cur, True
+        cur = nxt
+    return cur, unquote(cur) == cur
 
 
-def _has_path_traversal(raw_path: str) -> bool:
-    for candidate in (raw_path, _decode_path_fully(raw_path)):
+def _has_path_traversal(raw_path: str, decoded_path: str | None = None) -> bool:
+    if decoded_path is None:
+        decoded_path, _ = _decode_path_fully(raw_path)
+    for candidate in (raw_path, decoded_path):
         if "\\" in candidate:
             return True
         segments = candidate.split("/")
@@ -203,49 +279,101 @@ def _validate_public_url(
     errors: list[str],
     *,
     allow_tile_templates: bool = False,
-) -> None:
+) -> SplitResult | None:
     if not isinstance(url, str) or not url:
         errors.append(f"{path_prefix}: url: must be a non-empty https:// string")
-        return
-    if any(ch.isspace() for ch in url) or "\\" in url or "\0" in url:
-        errors.append(f"{path_prefix}: url: contains forbidden whitespace, backslash, or NUL")
-        return
+        return None
+    if (
+        any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url)
+        or "\\" in url
+        or "\0" in url
+    ):
+        errors.append(
+            f"{path_prefix}: url: contains forbidden whitespace, control character, backslash, or NUL"
+        )
+        return None
     try:
         parsed = urlsplit(url)
     except ValueError:
         errors.append(f"{path_prefix}: url: malformed URL")
-        return
+        return None
 
     if parsed.scheme != "https":
         errors.append(f"{path_prefix}: url: must use https:// scheme")
     if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
         errors.append(f"{path_prefix}: url: embedded credentials are forbidden")
 
+    try:
+        port = parsed.port
+    except ValueError:
+        errors.append(f"{path_prefix}: url: malformed or out-of-range port")
+    else:
+        if port is not None and not (1 <= port <= 65535):
+            errors.append(f"{path_prefix}: url: port must be between 1 and 65535")
+
     host = parsed.hostname or ""
-    host_norm = host.rstrip(".").lower()
+    host_lower = host.lower()
+    host_norm = host_lower[:-1] if host_lower.endswith(".") else host_lower
     if not host_norm or host_norm == "localhost":
         errors.append(f"{path_prefix}: url: must use a public fully qualified domain name")
-    elif host_norm.endswith((".local", ".internal", ".lan")):
+    elif host_norm.endswith(FORBIDDEN_HOST_SUFFIXES):
         errors.append(f"{path_prefix}: url: internal/local hostnames are forbidden")
     else:
         try:
             address = ipaddress.ip_address(host_norm)
         except ValueError:
-            if "." not in host_norm:
+            labels = host_norm.split(".")
+            if len(labels) < 2 or len(host_norm) > 253 or any(not lbl for lbl in labels):
                 errors.append(
                     f"{path_prefix}: url: must use a public fully qualified domain name"
                 )
+            else:
+                tld = labels[-1]
+                non_tld = labels[:-1]
+                labels_valid = bool(DNS_TLD_RE.fullmatch(tld)) and bool(DNS_LABEL_RE.fullmatch(tld))
+                for lbl in non_tld:
+                    check_lbl = lbl.replace("{s}", "s") if allow_tile_templates else lbl
+                    if not DNS_LABEL_RE.fullmatch(check_lbl):
+                        labels_valid = False
+                        break
+                if not labels_valid:
+                    errors.append(
+                        f"{path_prefix}: url: must use a valid public DNS hostname"
+                    )
         else:
-            if not address.is_global:
+            is_forbidden_ip = not address.is_global
+            if isinstance(address, ipaddress.IPv6Address):
+                if (
+                    address.scope_id is not None
+                    or any(address in net for net in FORBIDDEN_IPV6_NETWORKS)
+                    or (address.ipv4_mapped is not None and not address.ipv4_mapped.is_global)
+                    or (address.sixtofour is not None and not address.sixtofour.is_global)
+                    or address.teredo is not None
+                ):
+                    is_forbidden_ip = True
+            if is_forbidden_ip:
                 errors.append(f"{path_prefix}: url: non-global IP addresses are forbidden")
 
-    if _has_path_traversal(parsed.path):
+    decoded_path, path_converged = _decode_path_fully(parsed.path)
+    decoded_url, url_converged = _decode_path_fully(url)
+    if not path_converged or not url_converged:
+        errors.append(
+            f"{path_prefix}: url: excessive nested percent-encoding is forbidden"
+        )
+
+    if _has_path_traversal(parsed.path, decoded_path):
         errors.append(f"{path_prefix}: url: path traversal segments ('..') are forbidden")
 
+    if _has_private_content(decoded_url):
+        errors.append(
+            f"{path_prefix}: privacy: possible private path, credential, or PII detected in URL"
+        )
+
     if not allow_tile_templates:
-        decoded_url = _decode_path_fully(url)
         if "{" in url or "}" in url or "{" in decoded_url or "}" in decoded_url:
             errors.append(f"{path_prefix}: url: template placeholders are not allowed here")
+
+    return parsed
 
 
 def _validate_wgs84_bounds(bounds: Any, path_prefix: str, errors: list[str]) -> None:
@@ -272,49 +400,77 @@ def _validate_crs_code(code: Any, path_prefix: str, errors: list[str]) -> None:
     if not isinstance(code, str):
         errors.append(f"{path_prefix}: crs: must be an EPSG code string")
         return
-    match = EPSG_RE.fullmatch(code)
+    match = CRS_RE.fullmatch(code)
     if not match:
-        errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>', got {code!r}")
+        errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>', got {_safe_repr(code)}")
         return
     epsg_int = int(match.group(1))
     try:
         crs = CRS.from_epsg(epsg_int)
     except CRSError:
-        errors.append(f"{path_prefix}: crs: unknown EPSG code {code!r}")
+        errors.append(f"{path_prefix}: crs: unknown EPSG code {_safe_repr(code)}")
         return
     if not (crs.is_geographic or crs.is_projected):
         errors.append(
-            f"{path_prefix}: crs: {code!r} must be a horizontal geographic or projected CRS"
+            f"{path_prefix}: crs: {_safe_repr(code)} must be a horizontal geographic or projected CRS"
         )
 
 
-def _pre_schema_walk(node: Any, path: list[Any], errors: list[str]) -> None:
-    path_str = _format_json_path(path)
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if not isinstance(key, str):
-                errors.append(f"{path_str}: type: object keys must be strings")
-                continue
-            if "\0" in key:
-                errors.append(f"{path_str}: privacy: NUL byte detected in object key")
-            elif PRIVATE.search(key):
+def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
+    """Iterative walk checking privacy, NUL bytes, non-str keys, and finite numeric range.
+
+    Returns any detected privacy errors separately so validate_manifest() can fail closed
+    without running jsonschema or repr()-interpolating checks on privacy-tainted input.
+    """
+    privacy_errors: list[str] = []
+    stack: list[tuple[Any, list[Any]]] = [(root, [])]
+    while stack:
+        node, path = stack.pop()
+        path_str = _format_json_path(path)
+        if isinstance(node, dict):
+            children: list[tuple[Any, list[Any]]] = []
+            for key, value in node.items():
+                if not isinstance(key, str):
+                    errors.append(f"{path_str}: type: object keys must be strings")
+                    children.append((value, [*path, "<non-str-key>"]))
+                    continue
+                if "\0" in key:
+                    privacy_errors.append(f"{path_str}: privacy: NUL byte detected in object key")
+                    children.append((value, [*path, "<redacted>"]))
+                elif _has_private_content(key):
+                    privacy_errors.append(
+                        f"{path_str}: privacy: possible private path, credential, or PII detected in key"
+                    )
+                    children.append((value, [*path, "<redacted>"]))
+                else:
+                    children.append((value, [*path, key]))
+            for child in reversed(children):
+                stack.append(child)
+        elif isinstance(node, list):
+            for idx in range(len(node) - 1, -1, -1):
+                stack.append((node[idx], [*path, idx]))
+        elif isinstance(node, bool):
+            continue
+        elif isinstance(node, float):
+            if not math.isfinite(node):
+                errors.append(f"{path_str}: number: non-finite float (NaN/Infinity) is forbidden")
+        elif isinstance(node, int):
+            try:
+                finite = math.isfinite(float(node))
+            except OverflowError:
+                finite = False
+            if not finite:
                 errors.append(
-                    f"{path_str}: privacy: possible private path, credential, or PII detected in key"
+                    f"{path_str}: number: numeric value out of finite IEEE-754 range"
                 )
-            _pre_schema_walk(value, [*path, key], errors)
-    elif isinstance(node, list):
-        for idx, item in enumerate(node):
-            _pre_schema_walk(item, [*path, idx], errors)
-    elif isinstance(node, float):
-        if not math.isfinite(node):
-            errors.append(f"{path_str}: number: non-finite float (NaN/Infinity) is forbidden")
-    elif isinstance(node, str):
-        if "\0" in node:
-            errors.append(f"{path_str}: privacy: NUL byte detected in string value")
-        elif PRIVATE.search(node):
-            errors.append(
-                f"{path_str}: privacy: possible private path, credential, or PII detected"
-            )
+        elif isinstance(node, str):
+            if "\0" in node:
+                privacy_errors.append(f"{path_str}: privacy: NUL byte detected in string value")
+            elif _has_private_content(node):
+                privacy_errors.append(
+                    f"{path_str}: privacy: possible private path, credential, or PII detected"
+                )
+    return privacy_errors
 
 
 @functools.lru_cache(maxsize=4)
@@ -350,6 +506,16 @@ def _validate_resolution(res: Any, path_prefix: str, errors: list[str]) -> None:
             val = res["value"]
             if not _is_finite_number(val) or float(val) <= 0:
                 errors.append(f"{path_prefix}.resolution.value: must be a positive finite number")
+        if "units" in res:
+            res_units = res["units"]
+            if not _is_known(res_units):
+                errors.append(
+                    f"{path_prefix}.resolution.units: must be a known, non-placeholder unit string"
+                )
+            elif res_units != res_units.strip():
+                errors.append(
+                    f"{path_prefix}.resolution.units: leading or trailing whitespace is not allowed"
+                )
         if "degrees" in res:
             deg = res["degrees"]
             if not _is_finite_number(deg) or float(deg) <= 0:
@@ -402,11 +568,13 @@ def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -
     expected_dtype = FORMAT_TO_DTYPE.get(fmt) if isinstance(fmt, str) else None
     if expected_dtype is not None and dtype != expected_dtype:
         errors.append(
-            f"{path_prefix}.grid.dtype: format {fmt!r} requires dtype {expected_dtype!r}, got {dtype!r}"
+            f"{path_prefix}.grid.dtype: format {_safe_repr(fmt)} requires dtype {expected_dtype!r}, "
+            f"got {_safe_repr(dtype)}"
         )
-    if dtype in MULTI_BYTE_DTYPES and byte_order == "none":
+    if fmt not in ("json", "terrarium") and dtype in MULTI_BYTE_DTYPES and byte_order == "none":
         errors.append(
-            f"{path_prefix}.grid.byte_order: multi-byte dtype {dtype!r} cannot use byte_order 'none'"
+            f"{path_prefix}.grid.byte_order: multi-byte binary dtype {_safe_repr(dtype)} "
+            f"cannot use byte_order 'none'"
         )
 
     if "nodata" in asset:
@@ -414,7 +582,7 @@ def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -
         if isinstance(nodata, bool):
             errors.append(f"{path_prefix}.nodata: boolean values are not valid numeric nodata")
         elif isinstance(nodata, (int, float)):
-            if not math.isfinite(nodata):
+            if not _is_finite_number(nodata):
                 errors.append(f"{path_prefix}.nodata: must be finite")
             elif isinstance(dtype, str) and dtype in INTEGER_DTYPE_RANGES:
                 lo, hi = INTEGER_DTYPE_RANGES[dtype]
@@ -496,17 +664,21 @@ def _validate_asset(
 
     asset_id = asset.get("id")
     if isinstance(asset_id, str):
+        if not ASSET_ID_RE.fullmatch(asset_id):
+            errors.append(
+                f"{prefix}.id: must match ^[a-z0-9][a-z0-9._-]{{1,80}}$ without trailing newline"
+            )
         if ".." in asset_id:
             errors.append(f"{prefix}.id: '..' path traversal sequence is forbidden in asset ID")
         if asset_id in seen_ids:
-            errors.append(f"{prefix}.id: duplicate asset id {asset_id!r}")
+            errors.append(f"{prefix}.id: duplicate asset id {_safe_repr(asset_id)}")
         else:
             seen_ids.add(asset_id)
 
     edition = asset.get("edition")
     if isinstance(edition, str) and not _is_valid_edition_date(edition):
         errors.append(
-            f"{prefix}.edition: invalid calendar date or format in edition {edition!r}"
+            f"{prefix}.edition: invalid calendar date or format in edition {_safe_repr(edition)}"
         )
 
     kind = asset.get("kind")
@@ -518,7 +690,7 @@ def _validate_asset(
         allowed_formats = ALLOWED_FORMATS_BY_KIND.get(kind)
         if allowed_formats is not None and fmt not in allowed_formats:
             errors.append(
-                f"{prefix}.format: format {fmt!r} is incompatible with kind {kind!r}"
+                f"{prefix}.format: format {_safe_repr(fmt)} is incompatible with kind {_safe_repr(kind)}"
             )
 
     # Bounds
@@ -542,8 +714,12 @@ def _validate_asset(
                 f"{prefix}: zoom: require 0 <= minzoom ({minz}) <= maxzoom ({maxz}) <= 24"
             )
 
-    if "tile_size" in asset and isinstance(asset["tile_size"], bool):
-        errors.append(f"{prefix}.tile_size: must be an integer (256 or 512), not bool")
+    if "tile_size" in asset:
+        ts = asset["tile_size"]
+        if not _is_strict_int(ts) or ts not in (256, 512):
+            errors.append(
+                f"{prefix}.tile_size: must be strict integer 256 or 512 (not float or bool)"
+            )
 
     if "resolution" in asset:
         _validate_resolution(asset["resolution"], prefix, errors)
@@ -551,38 +727,74 @@ def _validate_asset(
     # URL & delivery mode checks
     url = asset.get("url")
     is_direct_tile = delivery_mode == "direct" and fmt in ("xyz", "terrarium")
-    _validate_public_url(url, prefix, errors, allow_tile_templates=is_direct_tile)
+    parsed_url = _validate_public_url(url, prefix, errors, allow_tile_templates=is_direct_tile)
 
-    if isinstance(url, str):
-        parsed_url = urlsplit(url)
-        decoded_segments = [
-            seg.lower() for seg in _decode_path_fully(parsed_url.path).split("/") if seg
-        ]
+    if isinstance(url, str) and parsed_url is not None:
+        decoded_path, _ = _decode_path_fully(parsed_url.path)
+        raw_segments = [seg.lower() for seg in parsed_url.path.split("/") if seg]
+        decoded_segments = [seg.lower() for seg in decoded_path.split("/") if seg]
         if delivery_mode == "hosted":
-            for seg in decoded_segments:
-                if seg in FORBIDDEN_HOSTED_SEGMENTS:
+            host_raw = (parsed_url.hostname or "").lower()
+            host_norm = host_raw[:-1] if host_raw.endswith(".") else host_raw
+            host_labels = [lbl for lbl in host_norm.split(".") if lbl]
+            for lbl in host_labels:
+                if (
+                    lbl in FORBIDDEN_HOSTED_HOST_LABELS
+                    or "map-candidates" in lbl
+                    or "map-restricted" in lbl
+                ):
                     errors.append(
-                        f"{prefix}.url: hosted URLs cannot reference restricted or candidate zone segment {seg!r}"
+                        f"{prefix}.url: hosted URLs cannot reference restricted or candidate storage hostname"
                     )
                     break
+            seen_bad_seg = False
+            for seg_list in (raw_segments, decoded_segments):
+                if seen_bad_seg:
+                    break
+                for seg in seg_list:
+                    if seg in FORBIDDEN_HOSTED_SEGMENTS:
+                        errors.append(
+                            f"{prefix}.url: hosted URLs cannot reference restricted or candidate zone segment {seg!r}"
+                        )
+                        seen_bad_seg = True
+                        break
         elif is_direct_tile:
-            # Verify balanced braces and allowed tokens
-            stripped = TEMPLATE_TOKEN_RE.sub("", url)
-            if "{" in stripped or "}" in stripped:
+            decoded_url, _ = _decode_path_fully(url)
+            # Verify balanced braces and allowed tokens on BOTH raw and converged decoded URL
+            unbalanced = False
+            unknown_tokens_set: set[str] = set()
+            for candidate_url in (url, decoded_url):
+                stripped = TEMPLATE_TOKEN_RE.sub("", candidate_url)
+                if "{" in stripped or "}" in stripped:
+                    unbalanced = True
+                for tok in TEMPLATE_TOKEN_RE.findall(candidate_url):
+                    if tok not in ALLOWED_TEMPLATE_TOKENS:
+                        unknown_tokens_set.add(tok)
+            if unbalanced:
                 errors.append(f"{prefix}.url: unbalanced or nested braces in tile template")
-            tokens = TEMPLATE_TOKEN_RE.findall(url)
-            token_set = set(tokens)
-            unknown_tokens = sorted(t for t in token_set if t not in ALLOWED_TEMPLATE_TOKENS)
-            if unknown_tokens:
-                errors.append(
-                    f"{prefix}.url: unsupported tile template placeholder(s): {unknown_tokens}"
+            if unknown_tokens_set:
+                safe_tokens = sorted(
+                    {
+                        t
+                        if (SAFE_TOKEN_RE.fullmatch(t) and not _has_private_content(t))
+                        else "<redacted>"
+                        for t in unknown_tokens_set
+                    }
                 )
-            if not ("z" in token_set and "x" in token_set and ("y" in token_set or "-y" in token_set)):
                 errors.append(
-                    f"{prefix}.url: direct {fmt!r} tile URL must include {{z}}, {{x}}, and {{y}} (or {{-y}})"
+                    f"{prefix}.url: unsupported tile template placeholder(s): {safe_tokens}"
+                )
+            raw_token_set = set(TEMPLATE_TOKEN_RE.findall(url))
+            if not (
+                "z" in raw_token_set
+                and "x" in raw_token_set
+                and ("y" in raw_token_set or "-y" in raw_token_set)
+            ):
+                errors.append(
+                    f"{prefix}.url: direct {_safe_repr(fmt)} tile URL must include {{z}}, {{x}}, and {{y}} (or {{-y}})"
                 )
 
-    # Hosted integrity checks
+    # Hosted & direct integrity checks
     if delivery_mode == "hosted":
         sha = asset.get("sha256")
         if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
@@ -595,6 +807,12 @@ def _validate_asset(
                 f"{prefix}.size_bytes: delivery_mode 'hosted' requires a non-negative integer size_bytes"
             )
     else:
+        if "sha256" in asset and asset["sha256"] is not None:
+            sha = asset["sha256"]
+            if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
+                errors.append(
+                    f"{prefix}.sha256: must be a 64-character lowercase hex sha256 or null"
+                )
         if "size_bytes" in asset and asset["size_bytes"] is not None:
             if not _is_strict_int(asset["size_bytes"]) or asset["size_bytes"] < 0:
                 errors.append(f"{prefix}.size_bytes: must be a non-negative integer or null")
@@ -615,10 +833,16 @@ def _validate_asset(
     if "nodata" in asset and isinstance(asset["nodata"], bool):
         errors.append(f"{prefix}.nodata: boolean values are not allowed")
 
-    # Units & Rights checks
+    # Units, Quantity & Rights checks
     units = asset.get("units")
     if not _is_known(units):
         errors.append(f"{prefix}.units: must be a known, non-placeholder unit string")
+    elif isinstance(units, str) and units != units.strip():
+        errors.append(f"{prefix}.units: leading or trailing whitespace is not allowed")
+
+    quantity = asset.get("quantity")
+    if isinstance(quantity, str) and quantity != quantity.strip():
+        errors.append(f"{prefix}.quantity: leading or trailing whitespace is not allowed")
 
     rights = asset.get("rights")
     if isinstance(rights, dict):
@@ -674,6 +898,12 @@ def _validate_asset(
             p_ed = parent.get("edition")
             if not isinstance(p_id, str) or not isinstance(p_ed, str):
                 continue
+            if not PARENT_ID_RE.fullmatch(p_id):
+                errors.append(f"{prefix}.parents[{p_idx}].id: invalid catalog parent ID format")
+            if not PARENT_EDITION_RE.fullmatch(p_ed):
+                errors.append(
+                    f"{prefix}.parents[{p_idx}].edition: invalid catalog parent edition format"
+                )
             key = (p_id, p_ed)
             if key in seen_parents:
                 errors.append(
@@ -703,38 +933,46 @@ def _validate_asset(
             if p_access != "public":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: restricted or non-public catalog parent "
-                    f"{p_id}@{p_ed} (rights.access={p_access!r}) is forbidden in public manifests"
+                    f"{p_id}@{p_ed} (rights.access={_safe_repr(p_access)}) is forbidden in public manifests"
                 )
             if p_status != "approved":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: catalog parent {p_id}@{p_ed} has status="
-                    f"{p_status!r}; only 'approved' parents are allowed in public manifests"
+                    f"{_safe_repr(p_status)}; only 'approved' parents are allowed in public manifests"
                 )
             if p_review != "approved":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: catalog parent {p_id}@{p_ed} has rights.review="
-                    f"{p_review!r}; only 'approved' parents are allowed"
+                    f"{_safe_repr(p_review)}; only 'approved' parents are allowed"
                 )
             if p_dist_kind == "metadata":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: metadata-only catalog parent {p_id}@{p_ed} "
                     f"cannot back a public map asset"
                 )
+            if p_redist not in ALLOWED_REDISTRIBUTION:
+                errors.append(
+                    f"{prefix}.parents[{p_idx}]: catalog parent {p_id}@{p_ed} has unresolved "
+                    f"rights.redistribution={_safe_repr(p_redist)}; cannot publish public map asset"
+                )
             if delivery_mode == "hosted" and p_redist != "permitted":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: delivery_mode 'hosted' is forbidden for catalog "
-                    f"parent {p_id}@{p_ed} with rights.redistribution={p_redist!r}"
+                    f"parent {p_id}@{p_ed} with rights.redistribution={_safe_repr(p_redist)}"
                 )
-            if (
-                delivery_mode == "direct"
-                and p_redist == "prohibited"
-                and isinstance(rights, dict)
-                and rights.get("redistribution") != "prohibited"
-            ):
-                errors.append(
-                    f"{prefix}.rights.redistribution: direct asset referencing prohibited parent "
-                    f"{p_id}@{p_ed} must declare rights.redistribution == 'prohibited'"
-                )
+            if delivery_mode == "direct" and isinstance(rights, dict):
+                asset_redist = rights.get("redistribution")
+                if p_redist == "prohibited" and asset_redist != "prohibited":
+                    errors.append(
+                        f"{prefix}.rights.redistribution: direct asset referencing prohibited parent "
+                        f"{p_id}@{p_ed} must declare rights.redistribution == 'prohibited'"
+                    )
+                elif p_redist == "conditional" and asset_redist == "permitted":
+                    errors.append(
+                        f"{prefix}.rights.redistribution: direct asset referencing conditional parent "
+                        f"{p_id}@{p_ed} cannot declare rights.redistribution == 'permitted' "
+                        f"(must be 'conditional' or 'prohibited')"
+                    )
             if rec.get("synthetic") is True:
                 if asset.get("synthetic") is not True:
                     errors.append(
@@ -747,34 +985,43 @@ def _validate_asset(
                         f"{p_id}@{p_ed} must include a non-empty rights.display_warning"
                     )
 
+    if asset.get("synthetic") is True:
+        if not isinstance(rights, dict) or not _is_known(rights.get("display_warning")):
+            errors.append(
+                f"{prefix}.rights.display_warning: synthetic assets (synthetic: true) "
+                f"must include a non-empty rights.display_warning"
+            )
+
     # Vertical datum & height semantics
     contains_height = asset.get("contains_elevation_or_depth")
-    quantity = asset.get("quantity")
-    quantity_is_height = isinstance(quantity, str) and quantity in HEIGHT_QUANTITIES
+    normalized_quantity = _normalize_quantity(quantity)
+    quantity_is_height = normalized_quantity in HEIGHT_QUANTITIES
     parent_has_vertical = any(_has_structured_vertical(rec) for _, _, rec in resolved_parents)
-    units_is_length = isinstance(units, str) and units in LENGTH_UNITS
+    canonical_unit = _canonical_length_unit(units)
+    units_is_length = canonical_unit is not None
     id_has_height_kw = isinstance(asset_id, str) and _asset_id_has_height_keyword(asset_id)
 
-    if contains_height is False and (fmt == "terrarium" or quantity_is_height):
+    numeric_grid_is_height = kind == "numeric_grid" and (
+        "quantity" not in asset
+        or quantity_is_height
+        or units_is_length
+        or parent_has_vertical
+        or id_has_height_kw
+    )
+
+    if contains_height is False and (
+        fmt == "terrarium" or quantity_is_height or numeric_grid_is_height
+    ):
         errors.append(
-            f"{prefix}.contains_elevation_or_depth: cannot be false when format is 'terrarium' "
-            f"or quantity ({quantity!r}) is an elevation/depth quantity"
+            f"{prefix}.contains_elevation_or_depth: cannot be false on a terrarium, "
+            f"height/depth quantity ({_safe_repr(quantity)}), or height/elevation numeric_grid asset"
         )
 
     height_triggered = (
         contains_height is True
         or quantity_is_height
         or fmt == "terrarium"
-        or (
-            kind == "numeric_grid"
-            and contains_height is not False
-            and (
-                "quantity" not in asset
-                or quantity_is_height
-                or units_is_length
-                or parent_has_vertical
-            )
-        )
+        or numeric_grid_is_height
         or (
             contains_height is not False
             and parent_has_vertical
@@ -796,7 +1043,9 @@ def _validate_asset(
 
     if isinstance(vdatum, dict):
         if vdatum.get("datum") not in ALLOWED_VERTICAL_DATUMS:
-            errors.append(f"{prefix}.vertical_datum.datum: unsupported datum {vdatum.get('datum')!r}")
+            errors.append(
+                f"{prefix}.vertical_datum.datum: unsupported datum {_safe_repr(vdatum.get('datum'))}"
+            )
         if not _is_known(vdatum.get("epoch")):
             errors.append(f"{prefix}.vertical_datum.epoch: epoch must be a known, non-placeholder string")
         vd_units = vdatum.get("units")
@@ -804,9 +1053,9 @@ def _validate_asset(
             errors.append(f"{prefix}.vertical_datum.units: must be one of m, ft, ftUS")
         if vdatum.get("positive") not in ALLOWED_VERTICAL_POSITIVE:
             errors.append(f"{prefix}.vertical_datum.positive: must be 'up' or 'down'")
-        if units_is_length and vd_units in LENGTH_UNITS and units != vd_units:
+        if units_is_length and vd_units in LENGTH_UNITS and canonical_unit != vd_units:
             errors.append(
-                f"{prefix}.vertical_datum.units: asset units ({units!r}) must match "
+                f"{prefix}.vertical_datum.units: asset units ({_safe_repr(units)}) must match "
                 f"vertical_datum.units ({vd_units!r})"
             )
 
@@ -821,8 +1070,17 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
     if not isinstance(data, dict):
         return ["$: type: manifest root must be a JSON object"]
 
-    # 1. Pre-schema deep walk (non-finite floats, NUL bytes, PRIVATE leaks, non-str keys)
-    _pre_schema_walk(data, [], errors)
+    # 1. Pre-schema iterative deep walk (privacy, NUL bytes, non-str keys, non-finite numbers)
+    privacy_errors = _pre_schema_walk(data, errors)
+    if privacy_errors:
+        deduped_privacy: list[str] = []
+        seen_privacy: set[str] = set()
+        for err in privacy_errors:
+            clean = _scrub(err)
+            if clean not in seen_privacy:
+                seen_privacy.add(clean)
+                deduped_privacy.append(clean)
+        return deduped_privacy
 
     # 2. JSON Schema Draft 2020-12 validation
     try:
@@ -830,14 +1088,18 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
     except Exception as exc:
         errors.append(f"$: schema: failed to load manifest schema ({type(exc).__name__}: {_scrub(str(exc))})")
     else:
-        schema_errors = sorted(
-            validator.iter_errors(data),
-            key=lambda err: ([str(p) for p in err.path], err.validator, err.message),
-        )
-        for err in schema_errors:
-            jpath = _format_json_path(list(err.path))
-            msg = _scrub(err.message)
-            errors.append(f"{jpath}: schema.{err.validator}: {msg}")
+        try:
+            schema_errors = sorted(
+                validator.iter_errors(data),
+                key=lambda err: ([str(p) for p in err.path], err.validator, err.message),
+            )
+        except RecursionError:
+            errors.append("$: schema: manifest nesting depth exceeds safe limit")
+        else:
+            for err in schema_errors:
+                jpath = _format_json_path(list(err.path))
+                msg = _scrub(err.message)
+                errors.append(f"{jpath}: schema.{err.validator}: {msg}")
 
     # 3. Top-level strict Python type, ID, date, and timestamp checks
     sv = data.get("schema_version")
@@ -847,12 +1109,17 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
         )
 
     manifest_id = data.get("manifest_id")
-    if isinstance(manifest_id, str) and ".." in manifest_id:
-        errors.append("$.manifest_id: '..' path traversal sequence is forbidden")
+    if isinstance(manifest_id, str):
+        if not MANIFEST_ID_RE.fullmatch(manifest_id):
+            errors.append(
+                "$.manifest_id: must match ^[a-z0-9][a-z0-9._-]{1,63}$ without trailing newline"
+            )
+        if ".." in manifest_id:
+            errors.append("$.manifest_id: '..' path traversal sequence is forbidden")
 
     edition = data.get("edition")
     if isinstance(edition, str) and not _is_valid_edition_date(edition):
-        errors.append(f"$.edition: invalid calendar date or format in edition {edition!r}")
+        errors.append(f"$.edition: invalid calendar date or format in edition {_safe_repr(edition)}")
 
     published_at = data.get("published_at")
     if isinstance(published_at, str) and _parse_utc_timestamp(published_at) is None:
@@ -861,21 +1128,35 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
     supersedes = data.get("supersedes")
     if isinstance(supersedes, dict):
         sup_id = supersedes.get("manifest_id")
-        if isinstance(sup_id, str) and ".." in sup_id:
-            errors.append("$.supersedes.manifest_id: '..' path traversal sequence is forbidden")
+        if isinstance(sup_id, str):
+            if not MANIFEST_ID_RE.fullmatch(sup_id):
+                errors.append(
+                    "$.supersedes.manifest_id: must match ^[a-z0-9][a-z0-9._-]{1,63}$ without trailing newline"
+                )
+            if ".." in sup_id:
+                errors.append("$.supersedes.manifest_id: '..' path traversal sequence is forbidden")
         sup_ed = supersedes.get("edition")
         if isinstance(sup_ed, str) and not _is_valid_edition_date(sup_ed):
             errors.append(
-                f"$.supersedes.edition: invalid calendar date or format in edition {sup_ed!r}"
+                f"$.supersedes.edition: invalid calendar date or format in edition {_safe_repr(sup_ed)}"
             )
+        if "sha256" in supersedes and supersedes["sha256"] is not None:
+            sup_sha = supersedes["sha256"]
+            if not isinstance(sup_sha, str) or not SHA256_RE.fullmatch(sup_sha):
+                errors.append(
+                    "$.supersedes.sha256: must be a 64-character lowercase hex sha256"
+                )
 
     # 4. Catalog parent records loading
     catalog_records: dict[tuple[str, str], dict[str, Any]] | None = None
     if catalog_root is not None:
-        try:
-            catalog_records = load_catalog_records(catalog_root)
-        except ManifestLoadError as exc:
-            errors.append(f"$: catalog: {_scrub(str(exc))}")
+        if isinstance(catalog_root, str) and not catalog_root.strip():
+            errors.append("$: catalog: Catalog root path cannot be empty or whitespace")
+        else:
+            try:
+                catalog_records = load_catalog_records(catalog_root)
+            except ManifestLoadError as exc:
+                errors.append(f"$: catalog: {_scrub(str(exc))}")
     else:
         discovered = find_catalog_root()
         if discovered is None:
@@ -904,29 +1185,47 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
     return deduped
 
 
-def validate_manifest_file(
+def _validate_manifest_file_with_count(
     path: Path | str, catalog_root: Path | str | None = None
-) -> list[str]:
-    """Validate a map manifest JSON file on disk (including raw UTF-8, size, symlink, and privacy checks)."""
+) -> tuple[list[str], int | None]:
+    """Validate a manifest file once and also return its asset count when valid."""
+    if isinstance(path, str) and not path.strip():
+        return ["$: load: <file>: file path cannot be empty"], None
     file_path = Path(path)
     try:
         raw_text = read_utf8_file_strict(file_path, max_bytes=MAX_MANIFEST_BYTES)
     except ManifestLoadError as exc:
-        return [f"$: load: {_scrub(str(exc))}"]
+        return [f"$: load: {_scrub(str(exc))}"], None
 
-    if PRIVATE.search(raw_text):
-        return ["$: privacy: possible private path, credential, or PII detected in manifest file"]
+    if _has_private_content(raw_text):
+        return ["$: privacy: possible private path, credential, or PII detected in manifest file"], None
 
     try:
         data = parse_json_strict(raw_text, source=file_path.name or "<file>")
     except ManifestLoadError as exc:
-        return [f"$: load: {_scrub(str(exc))}"]
+        return [f"$: load: {_scrub(str(exc))}"], None
 
     resolved_root: Path | str | None = catalog_root
     if resolved_root is None:
         resolved_root = find_catalog_root(start=file_path.resolve().parent)
 
-    return validate_manifest(data, catalog_root=resolved_root)
+    errors = validate_manifest(data, catalog_root=resolved_root)
+    if errors:
+        return errors, None
+    asset_count = (
+        len(data["assets"])
+        if isinstance(data, dict) and isinstance(data.get("assets"), list)
+        else None
+    )
+    return [], asset_count
+
+
+def validate_manifest_file(
+    path: Path | str, catalog_root: Path | str | None = None
+) -> list[str]:
+    """Validate a map manifest JSON file on disk (including raw UTF-8, size, symlink, and privacy checks)."""
+    errors, _ = _validate_manifest_file_with_count(path, catalog_root=catalog_root)
+    return errors
 
 
 def assert_valid_manifest(data: Any, catalog_root: Path | str | None = None) -> None:
@@ -968,18 +1267,12 @@ def main(argv: list[str] | None = None) -> int:
     all_valid = True
 
     for raw_path in args.manifests:
-        errors = validate_manifest_file(raw_path, catalog_root=args.catalog_root)
+        errors, asset_count = _validate_manifest_file_with_count(
+            raw_path, catalog_root=args.catalog_root
+        )
         valid = not errors
         if not valid:
             all_valid = False
-        asset_count: int | None = None
-        if valid:
-            try:
-                loaded = parse_json_strict(read_utf8_file_strict(raw_path))
-                if isinstance(loaded, dict) and isinstance(loaded.get("assets"), list):
-                    asset_count = len(loaded["assets"])
-            except ManifestLoadError:
-                asset_count = None
         results.append(
             {
                 "path": raw_path,

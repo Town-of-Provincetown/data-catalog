@@ -38,14 +38,14 @@ Version 1 map manifests describe immutable public map layers — vector tiles, r
 | `kind` | Yes | `"vector"`, `"raster"`, `"numeric_grid"`, or `"geojson"`. |
 | `format` | Yes | Must match `kind`: `vector` → `pmtiles \| xyz`; `raster` → `pmtiles \| xyz \| terrarium`; `numeric_grid` → `int16-grid \| uint8-grid \| float32-grid \| json \| terrarium`; `geojson` → `geojson`. |
 | `delivery_mode` | Yes | `"hosted"` (served from Town immutable storage) or `"direct"` (client fetches upstream provider directly). |
-| `url` | Yes | Public `https://` URL with a globally routable FQDN, no credentials, no backslashes, no `..` traversal (raw or percent-decoded), and no local or internal hostnames. |
+| `url` | Yes | Public `https://` URL with a valid globally routable DNS hostname (or global IP), valid port (`1..65535` if set), no credentials, no control characters or backslashes, no `..` traversal (raw or iteratively percent-decoded), and no local, loopback, NAT64, or internal hostnames. |
 | `sha256` | Hosted | 64-character lowercase hex digest; required and non-null when `delivery_mode == "hosted"`. |
 | `size_bytes` | Hosted | Non-negative integer; required and non-null when `delivery_mode == "hosted"`. |
 
 #### Delivery Mode URL Rules
 
-- **`hosted`**: URLs must be concrete archive/file endpoints with no `{...}` template braces and no `candidate`, `candidates`, `map-candidates`, `restricted`, or `map-restricted` path segments. `rights.redistribution` cannot be `"prohibited"`, and every catalog parent must have `rights.redistribution == "permitted"`.
-- **`direct`**: Required for public upstream providers whose catalog parent sets `rights.redistribution == "prohibited"` (such as MassGIS Spring 2023 orthoimagery, NASA GIBS, and EOxCloudless). When `format` is `"xyz"` or `"terrarium"`, the URL must include `{z}`, `{x}`, and either `{y}` or `{-y}` in any order — supporting both XYZ `{z}/{x}/{y}` and WMTS/ArcGIS `{z}/{y}/{x}` templates — and may only use standard placeholders (`{z}`, `{x}`, `{y}`, `{-y}`, `{r}`, `{ratio}`, `{s}`). Unexpanded custom tokens such as `{tx}` or `{ty}` are rejected.
+- **`hosted`**: URLs must be concrete archive/file endpoints with no `{...}` template braces, no `map-candidates` or `map-restricted` hostname labels, and no `candidate`, `candidates`, `map-candidates`, `restricted`, or `map-restricted` path segments (checked raw and iteratively percent-decoded). `rights.redistribution` cannot be `"prohibited"`, and every catalog parent must have `rights.redistribution == "permitted"`.
+- **`direct`**: Required for public upstream providers whose catalog parent sets `rights.redistribution == "prohibited"` (such as MassGIS Spring 2023 orthoimagery, NASA GIBS, and EOxCloudless). When `format` is `"xyz"` or `"terrarium"`, the URL must include `{z}`, `{x}`, and either `{y}` or `{-y}` in any order — supporting both XYZ `{z}/{x}/{y}` and WMTS/ArcGIS `{z}/{y}/{x}` templates — and may only use standard placeholders (`{z}`, `{x}`, `{y}`, `{-y}`, `{r}`, `{ratio}`, `{s}`) across both raw and percent-decoded forms. Unexpanded custom tokens such as `{tx}` or `{ty}` are rejected.
 
 ### Spatial Extent, Zoom, CRS, Resolution, and Numeric Grids
 
@@ -56,8 +56,8 @@ Version 1 map manifests describe immutable public map layers — vector tiles, r
 - **`grid`** (required for `kind == "numeric_grid"`):
   - Required fields: `width` (`>= 1`), `height` (`>= 1`), `cell_size` (positive number or 2-element `[dx, dy]`), `origin_x`, `origin_y`, `scale` (`> 0`), `offset`, `dtype` (`int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `float32`, `float64`), `byte_order` (`little`, `big`, `none`).
   - Optional orientation/registration fields: `cell_size_y`, `row_order` (`north_to_south` or `south_to_north`), `pixel_registration` (`cell_center` or `grid_node`), `origin_convention` (`top_left`, `bottom_left`, `center`, `town_frame_xz`), `row_major`, `units`, `axes`.
-  - Consistency rules: `int16-grid` requires `dtype: "int16"`, `uint8-grid` requires `dtype: "uint8"`, `float32-grid` requires `dtype: "float32"`; multi-byte dtypes forbid `byte_order: "none"`; numeric `nodata` on integer dtypes must be an integer within the dtype's representable range (for example `[-32768, 32767]` for `int16`).
-- **`units`** (required): Non-placeholder unit string (for example `"m"`, `"ft"`, `"ftUS"`, `"kt"`, `"hPa"`, `"unitless"`).
+  - Consistency rules: `int16-grid` requires `dtype: "int16"`, `uint8-grid` requires `dtype: "uint8"`, `float32-grid` requires `dtype: "float32"`; multi-byte binary grid dtypes (`int16-grid`, `float32-grid`) forbid `byte_order: "none"`, while `json` and `terrarium` numeric grids may use `byte_order: "none"`; numeric `nodata` on integer dtypes must be an integer within the dtype's representable range (for example `[-32768, 32767]` for `int16`).
+- **`units`** (required): Non-placeholder unit string without leading or trailing whitespace (for example `"m"`, `"ft"`, `"ftUS"`, `"kt"`, `"hPa"`, `"unitless"`).
 - **`nodata`**: `number | string | null`. Required on `numeric_grid` assets and elevation/depth rasters (including `terrarium`). Optional on non-height layers (`null` is standard for vector layers).
 
 ### Vertical Datum and Height Semantics
@@ -68,13 +68,13 @@ A non-null `vertical_datum` is **mandatory** whenever any of the following hold:
 
 1. `contains_elevation_or_depth` is `true`;
 2. `format` is `"terrarium"`;
-3. `quantity` is a height/depth quantity (`elevation`, `depth`, `bathymetry`, `topobathymetry`, `topobathy`, `water_level`, `inundation`, `reach`, `flood_reach`, `flood_depth`, `wave_height`, `sounding`, `surge`, `height`);
-4. `kind` is `"numeric_grid"` (unless `contains_elevation_or_depth` is explicitly `false` and the layer is non-height) and either `quantity` is omitted, `units` is a length unit (`m`, `ft`, `ftUS`), or a catalog parent defines a structured `spatial.vertical` datum;
+3. `quantity` (normalized case-insensitively with spaces/hyphens collapsed to `_`) is a height/depth quantity (`elevation`, `depth`, `bathymetry`, `topobathymetry`, `topobathy`, `water_level`, `inundation`, `reach`, `flood`, `flood_reach`, `flood_depth`, `wave_height`, `sounding`, `surge`, `height`);
+4. `kind` is `"numeric_grid"` and either `quantity` is omitted, `quantity` is a height/depth quantity, `units` is a length unit (including aliases such as `m`/`meters`, `ft`/`feet`, `ftUS`/`us_survey_foot`), the asset ID contains a height/depth keyword, or a catalog parent defines a structured `spatial.vertical` datum;
 5. A catalog parent defines a structured `spatial.vertical` datum and the asset uses length units or a height/depth asset identifier (unless `contains_elevation_or_depth` is explicitly `false`).
 
 Additional checks:
-- Setting `contains_elevation_or_depth: false` on a `terrarium` asset or height `quantity` is rejected as a contradiction.
-- When `asset.units` is a length unit (`m`, `ft`, `ftUS`), it must match `vertical_datum.units`.
+- Setting `contains_elevation_or_depth: false` on a `terrarium` asset, height `quantity`, or height/elevation `numeric_grid` is rejected as a contradiction.
+- When `asset.units` resolves to a length unit (`m`, `ft`, `ftUS`, or common unit aliases), its canonical unit must match `vertical_datum.units`.
 - Never bake unverified local tidal offsets (such as legacy `4.95 ft` or `5.28 ft` approximations) silently into stored numeric grid values; declare the actual stored vertical datum (for example `NAVD88`, epoch `1988`, `ft`, `up`).
 
 ### Rights, Attribution, Catalog Parents, and Downstream Metadata
@@ -88,14 +88,14 @@ Additional checks:
 
 `maps.validate` accumulates all failures deterministically and rejects:
 
-1. **Invalid JSON & numeric hazards**: Symlinks, files larger than 5 MiB, invalid UTF-8, NUL bytes, duplicate JSON object keys, non-finite numbers (`NaN`, `Infinity`, `-Infinity`), and Python `bool` values passed in integer/numeric fields.
+1. **Invalid JSON & numeric hazards**: Symlinks, files larger than 5 MiB, invalid UTF-8, NUL bytes, duplicate JSON object keys, excessive JSON nesting, non-finite or out-of-IEEE-754-range numbers (`NaN`, `Infinity`, `-Infinity`, oversized integers), and Python `bool` or float values passed in strict integer fields (such as `tile_size`).
 2. **Invalid bounds & coordinates**: `west >= east`, `south >= north`, coordinates outside WGS84 limits, unknown or vertical-only EPSG codes, or invalid zoom ranges.
 3. **Missing vertical datum on height/depth layers**: Any elevation, bathymetry, topobathy, water-level, flood/reach, or Terrarium asset without a complete `vertical_datum` object, or with mismatched vertical length units.
 4. **Restricted, candidate, excluded, or reference-only catalog parents**: Any parent whose catalog record is missing, has `rights.access != "public"`, `status != "approved"`, `rights.review != "approved"`, or `distribution.kind == "metadata"`.
-5. **Illegal re-hosting or redistribution laundering**: Any `hosted` asset referencing a catalog parent whose `rights.redistribution != "permitted"`, or any `direct` asset referencing a `prohibited` parent without declaring `rights.redistribution: "prohibited"`.
-6. **Hosted integrity & storage-zone leaks**: Missing `sha256` or `size_bytes`, template braces, or candidate/restricted zone segments in `hosted` URLs.
-7. **Synthetic lineage stripping**: Any asset referencing a catalog parent with `synthetic: true` that fails to set `synthetic: true` and provide a non-empty `rights.display_warning`.
-8. **Private paths, credentials, and PII**: Any key, string, or raw manifest text matching the catalog privacy scanner (matching `scripts/catalog/checks.py` `PRIVATE`) or prohibited owner/personal field names in `rights.fields`. Privacy errors are emitted in redacted form and never echo matched values.
+5. **Illegal re-hosting or redistribution laundering**: Any `hosted` asset referencing a catalog parent whose `rights.redistribution != "permitted"`, any `direct` asset referencing a `prohibited` parent without declaring `rights.redistribution: "prohibited"` or a `conditional` parent while claiming `"permitted"`, or any asset referencing a parent with unresolved (`unknown`) redistribution rights.
+6. **Hosted integrity & storage-zone leaks**: Missing `sha256` or `size_bytes`, template braces, or candidate/restricted hostname labels or path segments in `hosted` URLs.
+7. **Synthetic lineage stripping**: Any asset referencing a catalog parent with `synthetic: true` that fails to set `synthetic: true`, or any `synthetic: true` asset without a non-empty `rights.display_warning`.
+8. **Private paths, credentials, and PII**: Any key, string, or raw manifest text matching the catalog privacy scanner (matching `scripts/catalog/checks.py` `PRIVATE`) or prohibited holder/personal field names in `rights.fields`. Privacy-tainted payloads fail closed immediately with redacted diagnostics and never echo matched values.
 9. **Temporal inconsistencies**: Non-UTC timestamps, invalid calendar dates, `expires_at <= issued_at`, `valid_from > valid_to`, or non-increasing `valid_times`.
 
 ## CLI and Programmatic Usage

@@ -29,7 +29,7 @@ from maps.storage import (
     PrincipalRole,
     ScopedObjectStore,
 )
-from maps.validate import validate_manifest_with_catalog
+from maps.validate import validate_manifest
 from releases.v1.test_deep_privacy import (
     CONTACT_SECRET_RE,
     LOCAL_PATH_RE,
@@ -177,7 +177,7 @@ class BasemapsReleaseContractTests(unittest.TestCase):
         self.assertNotIn(_FORBIDDEN_SUBSTRING, raw_text.lower())
 
         manifest = json.loads(raw_text)
-        errors = validate_manifest_with_catalog(manifest, catalog_root=REPO_ROOT)
+        errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
         self.assertEqual(errors, [], f"Preview manifest validation failed: {errors}")
 
         self.assertEqual(manifest["schema_version"], 1)
@@ -484,7 +484,11 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
                     )
 
             fs_store = FilesystemObjectStore(store_root, zone=BucketZone.PUBLISHED)
-            scoped_store = ScopedObjectStore(fs_store, role=PrincipalRole.DELIVERY)
+            scoped_store = ScopedObjectStore(
+                fs_store,
+                role=PrincipalRole.DELIVERY,
+                zone=BucketZone.PUBLISHED,
+            )
             config = DeliveryConfig(host="127.0.0.1", port=8080, env="development")
             app = MapsDeliveryApp(scoped_store, config)
             delivery_server = MapsDeliveryHTTPServer(app, host="127.0.0.1", port=0)
@@ -720,14 +724,14 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
                 try:
                     page_errors: list[str] = []
                     page.on("pageerror", lambda err: page_errors.append(str(err)))
-                    page.route(
-                        "**/noaa-enc-new-england.pmtiles*",
-                        lambda route, code=status_code: route.fulfill(
-                            status=code,
+                    def _fulfill_outage(route: Any) -> None:
+                        route.fulfill(
+                            status=status_code,
                             headers={"Access-Control-Allow-Origin": "*"},
-                            body=f"Simulated HTTP {code}",
-                        ),
-                    )
+                            body=f"Simulated HTTP {status_code}",
+                        )
+
+                    page.route("**/noaa-enc-new-england.pmtiles*", _fulfill_outage)
                     page.goto(f"{self._preview_base_url}/index.html", wait_until="networkidle", timeout=45000)
                     page.locator("[data-testid='tile-degraded-notice']").wait_for(state="visible", timeout=20000)
                     notice_text = page.locator("[data-testid='tile-degraded-notice']").inner_text()

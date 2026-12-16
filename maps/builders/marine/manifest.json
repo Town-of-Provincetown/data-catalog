@@ -7,7 +7,7 @@
         -70.1529,
         42.06232
       ],
-      "contains_elevation_or_depth": false,
+      "contains_elevation_or_depth": true,
       "crs": "EPSG:3857",
       "data_kind": "static",
       "delivery_mode": "hosted",
@@ -55,7 +55,10 @@
           "characteristic",
           "color",
           "uscg_ll_nr",
+          "focal_navd88_ft",
+          "seabed_navd88_ft",
           "floating",
+          "massdep_object_id",
           "acres",
           "area_sq_ft",
           "survey_year",
@@ -63,7 +66,10 @@
           "datum_indicator",
           "planning_only",
           "source_date",
-          "not_for_navigation"
+          "source_basis",
+          "source_authority",
+          "not_for_navigation",
+          "synthetic"
         ],
         "license": "USCG Light List Public Domain; MassDEP / MassGIS Public Open Data; Commonwealth of Massachusetts EEA / CZM Planning Use Permission",
         "redistribution": "permitted"
@@ -98,6 +104,13 @@
       "title": "Provincetown Marine Stewardship Layers (Nav Aids, MassDEP Eelgrass, Historical Shorelines \u2014 z10-z16)",
       "units": "unitless",
       "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/marine.local-features/2026-12-16.1/marine.pmtiles",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "Applies to nav_aids focal_navd88_ft and seabed_navd88_ft reference elevations; eelgrass and historical_shorelines are horizontal planning layers (shoreline epochs carry distinct datum_indicator strings).",
+        "units": "ft"
+      },
       "working_crs": "EPSG:2249"
     }
   ],

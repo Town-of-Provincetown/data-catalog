@@ -230,5 +230,6 @@
     "minzoom": 10,
     "sha256": "6de98bffa40290a23a4feb6d2d7a1e0903475dd6a3582629fe6352757e377139",
     "size_bytes": 58437
-  }
+  },
+  "proj_grid": "us_noaa_nehpgn.tif"
 }

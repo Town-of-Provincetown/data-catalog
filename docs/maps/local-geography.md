@@ -398,6 +398,13 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.roads_pier \
   - Cross-checks live MassCZM Shoreline Change Layer 12 (`objectIds`
     `66,67,124,130,182,187`) confirming `{1933, 1994, 2018}` epochs across Cape
     Cod Bay and Outer Cape exposed segments.
+  - `manifest.json` declares `contains_elevation_or_depth: true`,
+    `vertical_datum: NAVD88` (`1988`, `ft`, positive up) for `nav_aids`
+    reference elevations (`focal_navd88_ft`, `seabed_navd88_ft`), and all `21`
+    emitted fields in `rights.fields`. `qa_report.json` computes
+    `zero_moorings`, `zero_synthetic_or_simulated`, `all_polygons_valid`,
+    `not_for_navigation`, and active `proj_grid` (`us_noaa_nehpgn.tif`,
+    enforced in `--mode live`) dynamically from emitted features.
 - **Offline Reproduction (`--mode offline`)**:
   - Reproduces the byte-identical MVT v2.1 PMTiles v3 archive (`58,437 B`) with
     zero network calls from `products/marine/data/nav_aids.geojson`,
@@ -412,9 +419,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.roads_pier \
   - Deferred operational mooring records (`harbor.mooring-evidence@2026-12-14.0`,
     synthetic `harbor.mooring-evidence@2026-12-14.1`, synthetic
     `harbor.field-design@2026-12-14.1`), procedural MacMillan moorings, and any
-    synthetic or simulated navigation aids (`synthetic: true`,
-    `simulated: true`, or `data_kind: "simulation"`) are strictly excluded from
-    operational layers.
+    synthetic or simulated navigation aids (boolean or string truthy
+    `synthetic`/`simulated` flags, `data_kind` in `{"simulation", "synthetic"}`,
+    or free-text `"simulated"`/`"synthetic"`/`"simulation"` tokens in feature
+    IDs, names, kinds, or sources) are strictly excluded from operational layers.
 - **Navigation & Historical Planning Warnings**:
   - **Not for navigation.** Use official NOAA Electronic Navigational Charts
     (ENCs) and USCG Local Notice to Mariners for marine navigation.

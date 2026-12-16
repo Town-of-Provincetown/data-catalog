@@ -23,14 +23,16 @@ import math
 import time
 import urllib.parse
 import urllib.request
+import warnings
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from pyproj import Transformer
+from pyproj.transformer import TransformerGroup
 from shapely import make_valid
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, mapping, shape
+from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Point, Polygon, box, mapping, shape
 from shapely.ops import transform as shapely_transform
 
 from maps.builders.buildings.mvt import build_vector_pmtiles
@@ -83,6 +85,12 @@ _EXCLUDED_MARINE_SUBSTRINGS: tuple[str, ...] = (
     "harbor.field" + "-design",
     "coast.eelgrass" + "-survey",
 )
+_EXCLUDED_SYNTHETIC_SUBSTRINGS: tuple[str, ...] = (
+    "simulated",
+    "synthetic",
+    "simulation",
+)
+_TRUTHY_FLAG_STRINGS: frozenset[str] = frozenset({"true", "1", "yes", "y", "on"})
 
 
 # ---------------------------------------------------------------------------
@@ -116,14 +124,24 @@ def haversine_ft(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
 # ---------------------------------------------------------------------------
 
 
+def _is_truthy_flag(value: Any) -> bool:
+    if value is True:
+        return True
+    if isinstance(value, str) and value.strip().lower() in _TRUTHY_FLAG_STRINGS:
+        return True
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value == 1:
+        return True
+    return False
+
+
 def is_excluded_marine_feature(feature: Mapping[str, Any]) -> bool:
     """Return True if a feature is a deferred mooring, simulated/synthetic aid, or restricted CCS survey."""
     props = feature.get("properties") if isinstance(feature.get("properties"), Mapping) else feature
     if not isinstance(props, Mapping):
         return True
-    if props.get("synthetic") is True or props.get("simulated") is True:
+    if _is_truthy_flag(props.get("synthetic")) or _is_truthy_flag(props.get("simulated")):
         return True
-    if str(props.get("data_kind", "")).strip().lower() == "simulation":
+    if str(props.get("data_kind", "")).strip().lower() in ("simulation", "synthetic"):
         return True
 
     for key in ("kind", "type", "category", "id", "feature_id", "name", "source", "source_basis"):
@@ -132,9 +150,15 @@ def is_excluded_marine_feature(feature: Mapping[str, Any]) -> bool:
             return True
         if any(tok in val for tok in _EXCLUDED_MARINE_SUBSTRINGS):
             return True
+        if any(tok in val for tok in _EXCLUDED_SYNTHETIC_SUBSTRINGS):
+            return True
 
     top_id = str(feature.get("id") or "").lower()
-    if "mooring" in top_id or any(tok in top_id for tok in _EXCLUDED_MARINE_SUBSTRINGS):
+    if (
+        "mooring" in top_id
+        or any(tok in top_id for tok in _EXCLUDED_MARINE_SUBSTRINGS)
+        or any(tok in top_id for tok in _EXCLUDED_SYNTHETIC_SUBSTRINGS)
+    ):
         return True
     return False
 
@@ -377,15 +401,33 @@ def _build_live_massdep_eelgrass(
                     continue
                 candidates.append((float(part.area), part, int(oid) if oid is not None else None))
 
-    # Deterministic ordering by descending area so bed IDs are stable across runs
-    candidates.sort(key=lambda item: -item[0])
+    # Deterministic ordering by descending area, then OBJECTID, then centroid (X, Z)
+    candidates.sort(
+        key=lambda item: (
+            -round(item[0], 3),
+            item[2] if item[2] is not None else 0,
+            round(float(item[1].centroid.x), 3),
+            round(float(item[1].centroid.y), 3),
+        )
+    )
 
     features: list[dict[str, Any]] = []
     for idx, (area_sqft, poly_town, oid) in enumerate(candidates, start=1):
-        wgs_poly = make_valid(_town_to_wgs84(poly_town))
-        if not isinstance(wgs_poly, Polygon) or wgs_poly.is_empty or not wgs_poly.is_valid:
+        wgs_geom = make_valid(_town_to_wgs84(poly_town))
+        if isinstance(wgs_geom, GeometryCollection):
+            poly_parts = [
+                g
+                for g in wgs_geom.geoms
+                if isinstance(g, Polygon) and not g.is_empty and g.is_valid
+            ]
+            wgs_geom = (
+                MultiPolygon(poly_parts)
+                if len(poly_parts) > 1
+                else (poly_parts[0] if poly_parts else Polygon())
+            )
+        if not isinstance(wgs_geom, (Polygon, MultiPolygon)) or wgs_geom.is_empty or not wgs_geom.is_valid:
             continue
-        if not _in_extended_bounds(wgs_poly):
+        if not _in_extended_bounds(wgs_geom):
             continue
         fid = f"eelgrass_{idx}"
         acres = round(area_sqft / 43560.0, 2)
@@ -405,7 +447,7 @@ def _build_live_massdep_eelgrass(
                     "not_for_navigation": True,
                     "synthetic": False,
                 },
-                "geometry": _round_geojson_geometry(mapping(wgs_poly)),
+                "geometry": _round_geojson_geometry(mapping(wgs_geom)),
             }
         )
     return features
@@ -509,7 +551,7 @@ def _cross_check_noaa_enc_direct(
         )
 
     return {
-        "status": "verified_live",
+        "status": "verified_live" if enc_points else "empty_response",
         "service_url": NOAA_ENC_HARBOUR_BASE_URL,
         "layer_feature_counts": layer_counts,
         "total_enc_features": len(enc_points),
@@ -536,7 +578,7 @@ def _cross_check_massczm_l12(cache_dir: Path | None) -> dict[str, Any]:
     rows = [f.get("attributes") or {} for f in doc.get("features", [])]
     years = sorted({int(r["Year_"]) for r in rows if r.get("Year_") is not None})
     return {
-        "status": "verified_live",
+        "status": "verified_live" if set(years) >= REQUIRED_SHORELINE_EPOCHS else "incomplete_response",
         "service_url": MASSCZM_SHORELINE_L12_URL,
         "object_ids": [int(x) for x in MASSCZM_LONG_POINT_OBJECT_IDS.split(",")],
         "records_returned": len(rows),
@@ -600,7 +642,18 @@ def build_marine_manifest(
                 "working_crs": "EPSG:2249",
                 "units": "unitless",
                 "quantity": "marine_features_and_habitats",
-                "contains_elevation_or_depth": False,
+                "contains_elevation_or_depth": True,
+                "vertical_datum": {
+                    "datum": "NAVD88",
+                    "epoch": "1988",
+                    "units": "ft",
+                    "positive": "up",
+                    "uncertainty": (
+                        "Applies to nav_aids focal_navd88_ft and seabed_navd88_ft reference "
+                        "elevations; eelgrass and historical_shorelines are horizontal planning "
+                        "layers (shoreline epochs carry distinct datum_indicator strings)."
+                    ),
+                },
                 "nodata": None,
                 "data_kind": "static",
                 "synthetic": False,
@@ -637,7 +690,10 @@ def build_marine_manifest(
                         "characteristic",
                         "color",
                         "uscg_ll_nr",
+                        "focal_navd88_ft",
+                        "seabed_navd88_ft",
                         "floating",
+                        "massdep_object_id",
                         "acres",
                         "area_sq_ft",
                         "survey_year",
@@ -645,7 +701,10 @@ def build_marine_manifest(
                         "datum_indicator",
                         "planning_only",
                         "source_date",
+                        "source_basis",
+                        "source_authority",
                         "not_for_navigation",
+                        "synthetic",
                     ],
                 },
                 "limitations": [
@@ -703,6 +762,60 @@ def _compute_bounds(features: Sequence[Mapping[str, Any]]) -> tuple[float, float
     return (round(minx, 6), round(miny, 6), round(maxx, 6), round(maxy, 6))
 
 
+def detect_active_proj_grid() -> tuple[str, bool]:
+    """Detect whether PROJ loaded us_noaa_nehpgn.tif for EPSG:2249 <-> EPSG:4326."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        tg = TransformerGroup("EPSG:2249", "EPSG:4326", always_xy=True)
+    defn = tg.transformers[0].definition if tg.transformers else ""
+    if "us_noaa_nehpgn.tif" in str(defn or ""):
+        return ("us_noaa_nehpgn.tif", True)
+    return ("unavailable (NAD83==WGS84 fallback)", False)
+
+
+def compute_marine_qa_flags(
+    nav_features: Sequence[Mapping[str, Any]],
+    eelgrass_features: Sequence[Mapping[str, Any]],
+    shoreline_features: Sequence[Mapping[str, Any]],
+) -> dict[str, bool]:
+    """Compute marine QA integrity booleans dynamically from actual emitted features."""
+    all_features = [*nav_features, *eelgrass_features, *shoreline_features]
+    zero_moorings = all(
+        "mooring" not in str(f.get("id") or "").lower()
+        and all(
+            "mooring" not in str((f.get("properties") or {}).get(k) or "").lower()
+            for k in ("id", "name", "kind", "type", "category", "source", "source_basis")
+        )
+        for f in all_features
+    )
+    zero_synthetic_or_simulated = all(
+        not _is_truthy_flag((f.get("properties") or {}).get("synthetic"))
+        and not _is_truthy_flag((f.get("properties") or {}).get("simulated"))
+        and str((f.get("properties") or {}).get("data_kind", "")).strip().lower()
+        not in ("simulation", "synthetic")
+        and not any(
+            tok in str((f.get("properties") or {}).get(k) or "").lower()
+            for k in ("id", "name", "kind", "type", "category", "source", "source_basis")
+            for tok in _EXCLUDED_SYNTHETIC_SUBSTRINGS
+        )
+        and not any(tok in str(f.get("id") or "").lower() for tok in _EXCLUDED_SYNTHETIC_SUBSTRINGS)
+        for f in all_features
+    )
+    all_polygons_valid = bool(eelgrass_features) and all(
+        isinstance(g := shape(f["geometry"]), (Polygon, MultiPolygon)) and g.is_valid and not g.is_empty
+        for f in eelgrass_features
+    )
+    not_for_navigation = bool(all_features) and all(
+        (f.get("properties") or {}).get("not_for_navigation") is True for f in all_features
+    )
+    return {
+        "zero_moorings": zero_moorings,
+        "zero_synthetic_or_simulated": zero_synthetic_or_simulated,
+        "all_polygons_valid": all_polygons_valid,
+        "not_for_navigation": not_for_navigation,
+    }
+
+
 def build_marine(
     *,
     mode: str = "offline",
@@ -723,6 +836,13 @@ def build_marine(
     out_root = Path(out_dir).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
     cache_path = Path(cache_dir).resolve() if cache_dir is not None else None
+
+    proj_grid_name, proj_grid_active = detect_active_proj_grid()
+    if mode == "live" and not proj_grid_active:
+        raise RuntimeError(
+            "us_noaa_nehpgn.tif PROJ grid is required for --mode live EPSG:2249 -> EPSG:4326 "
+            f"eelgrass projection (detected {proj_grid_name!r})"
+        )
 
     tr_2249_to_4326 = Transformer.from_crs("EPSG:2249", "EPSG:4326", always_xy=True)
 
@@ -815,17 +935,19 @@ def build_marine(
     shoreline_doc = {"type": "FeatureCollection", "features": shoreline_features}
 
     epoch_counts = Counter(int(f["properties"]["survey_year"]) for f in shoreline_features)
+    qa_flags = compute_marine_qa_flags(nav_features, eelgrass_features, shoreline_features)
     qa_doc = {
         "mode": mode,
         "edition": edition,
-        "not_for_navigation": True,
+        "proj_grid": proj_grid_name,
+        "not_for_navigation": qa_flags["not_for_navigation"],
         "nav_aids": {
             "count": len(nav_features),
             "ids": [f["properties"]["id"] for f in nav_features],
             "uscg_ll_nrs": [f["properties"]["uscg_ll_nr"] for f in nav_features],
             "long_point_light_vs_control_point_ft": round(lp_delta_ft, 4),
-            "zero_moorings": True,
-            "zero_synthetic_or_simulated": True,
+            "zero_moorings": qa_flags["zero_moorings"],
+            "zero_synthetic_or_simulated": qa_flags["zero_synthetic_or_simulated"],
             "noaa_enc_direct_cross_check": enc_check,
         },
         "eelgrass": {
@@ -835,7 +957,7 @@ def build_marine(
             "baseline_acres": EELGRASS_BASELINE_ACRES,
             "delta_acres": round(total_eelgrass_acres - EELGRASS_BASELINE_ACRES, 2),
             "tolerance_acres": 15.0,
-            "all_polygons_valid": True,
+            "all_polygons_valid": qa_flags["all_polygons_valid"],
             "beds": [
                 {
                     "id": f["properties"]["id"],

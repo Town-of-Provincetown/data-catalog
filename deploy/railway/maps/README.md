@@ -46,8 +46,44 @@ python3.12 -B -W error::ResourceWarning -m deploy.railway.maps.smoke_test \
   --origin "https://town-of-provincetown.github.io"
 ```
 
-## Rollback
+## Automated Build, Monitoring, Rollback & Retention (`#192`)
+
+- **Separate Pipeline Image (`deploy/railway/maps/Dockerfile.pipeline`):** Builds from `python:3.12-slim` with pinned binary dependencies (`deploy/railway/maps/requirements.pipeline.txt`, matching `scripts/catalog/requirements.txt`) so `maps.validate` can verify manifest schemas, EPSG CRS metadata, vertical datums, and catalog parent rights in-container while keeping `deploy/railway/maps/Dockerfile` (`maps-delivery`) 100% pure Python 3.12 stdlib.
+- **Two Private Cron Services (`group("Map Automation")` in `.railway/railway.ts`):**
+  - `maps-builder` (`15 4 * * *` UTC, `restartPolicyType: "NEVER"`, `MAPS_S3_UPLOAD_TIMEOUT_SECONDS=300`): holds `map-candidates` R/W + `map-published` R/W; zero `map-restricted` access; zero `RAILWAY_API_TOKEN`.
+  - `maps-monitor` (`10,40 * * * *` UTC, `restartPolicyType: "NEVER"`): holds `map-published` **read-only** credentials ONLY (`${{map-published.READ_ONLY_*}}`); zero write keys, zero `map-candidates`, zero `map-restricted`, zero `RAILWAY_API_TOKEN`.
+- **Manual Cron Invocation:** Trigger on demand via Railway (`railway cron run --project data-catalog --environment production --service maps-builder` or Railway GraphQL `deploymentInstanceExecutionCreate`).
+- **Unified Pipeline CLI (`python3.12 -B -m maps.pipeline`):**
+  ```bash
+  # Stage, verify all 7 pre-publish gates, and promote atomically (local or S3)
+  python3.12 -B -m maps.pipeline publish \
+    --candidate-dir /data/candidates \
+    --published-dir /data/published \
+    --manifest /data/candidates/manifests/2026-12-16.2/manifest.json \
+    --catalog-root .
+
+  # Verified rollback enforcing all 3 Town CI/CD automatic recovery conditions
+  python3.12 -B -m maps.pipeline rollback \
+    --published-dir /data/published \
+    --to-edition 2026-12-16.1 \
+    --expected-current 2026-12-16.2
+
+  # Retention cleanup protecting active, rollback, newest-N, and shared-asset editions
+  python3.12 -B -m maps.pipeline cleanup \
+    --candidate-dir /data/candidates \
+    --published-dir /data/published \
+    --retain 3
+
+  # Post-publish verification, telemetry, cost projection, and alert evaluation
+  python3.12 -B -m maps.pipeline verify --base-url "https://maps-delivery-production.up.railway.app"
+  python3.12 -B -m maps.pipeline worker monitor
+  ```
+
+## Rollback & Runbooks
 
 - **Service Rollback:** Re-deploy the previous known-good Docker build in Railway (`maps-delivery` → Deployments → Rollback) and verify `/healthz` returns `200 OK` plus a `Range: bytes=0-126` (`206`) check.
-- **Edition Data Rollback:** Because `editions/` and `manifests/<edition>/manifest.json` are immutable, switch `manifests/current.json` back to a retained prior edition via `maps.storage.switch_manifest_pointer()` (see [docs/operations/maps-storage.md](../../../docs/operations/maps-storage.md)).
-- Full delivery operations runbook: [docs/operations/maps-delivery.md](../../../docs/operations/maps-delivery.md).
+- **Edition Data Rollback:** Because `editions/` and `manifests/<edition>/manifest.json` are immutable, switch `manifests/current.json` back to a verified prior edition via `python3.12 -B -m maps.pipeline rollback` (enforcing all 3 Town CI/CD automatic recovery guards).
+- **Runbooks:**
+  - Storage topology & recovery: [docs/operations/maps-storage.md](../../../docs/operations/maps-storage.md)
+  - Delivery HTTP Range & CORS service: [docs/operations/maps-delivery.md](../../../docs/operations/maps-delivery.md)
+  - Automated builds, monitoring, cost reporting, alerts & rollback: [docs/operations/maps-automation.md](../../../docs/operations/maps-automation.md)

@@ -1,0 +1,1366 @@
+"""Dual-backend storage I/O, symlink containment, atomic pointers, and PMTiles v3 verification."""
+
+from __future__ import annotations
+
+import errno
+import gzip
+import hashlib
+import json
+import os
+import secrets
+import stat
+import threading
+from collections.abc import Callable, Iterator, Mapping
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from maps.manifest import ManifestLoadError, parse_json_strict
+from maps.pipeline.config import MonitorConfig, PipelineConfig
+from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
+from maps.server.pmtiles import (
+    HEADER_SIZE,
+    ROOT_DIRECTORY_PROBE_BYTES,
+    Compression,
+    PMTilesError,
+    PMTilesHeader,
+    decode_directory,
+)
+from maps.storage.errors import (
+    ObjectNotFoundError,
+    PreconditionFailedError,
+    StorageError,
+)
+from maps.storage.keys import (
+    BucketZone,
+    content_type_for_filename,
+    parse_published_edition_key,
+    published_current_pointer_key,
+    published_edition_key,
+    published_history_key,
+    validate_build_id,
+    validate_edition,
+    validate_key_for_zone,
+)
+from maps.storage.policy import BucketConfig, PrincipalRole
+from maps.storage.s3v4 import S3V4Client
+from maps.storage.sigv4 import sha256_hex
+from maps.storage.store import (
+    ObjectMetadata,
+    ObjectStore,
+    ScopedObjectStore,
+    normalize_strong_etag,
+)
+
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_MAX_METADATA_JSON_BYTES = 5 * 1024 * 1024
+_STREAM_CHUNK_BYTES = 65536
+_MAX_PMTILES_METADATA_BYTES = 4 * 1024 * 1024
+
+
+def utc_now_iso() -> str:
+    """Return current UTC timestamp formatted as ISO-8601 Z string."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_timestamp_utc(raw: str | None) -> datetime | None:
+    """Parse RFC 2822 (IMF-fixdate) or ISO-8601 UTC timestamp strings into aware UTC datetimes."""
+    if not raw or not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+        dt = datetime.fromisoformat(iso_text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def _has_nul(path: Path | str) -> bool:
+    return "\x00" in str(path)
+
+
+def ensure_safe_directory(
+    directory: Path | str,
+    *,
+    label: str = "directory",
+    create: bool = False,
+) -> Path:
+    """Validate that directory is a real, non-symlink directory and return its canonical path."""
+    if _has_nul(directory) or (isinstance(directory, str) and not directory.strip()):
+        raise PipelineRejectionError(
+            f"Invalid {label} path",
+            code="invalid_directory",
+        )
+    raw = Path(directory)
+    try:
+        st = os.lstat(raw)
+    except FileNotFoundError as exc:
+        if not create:
+            raise PipelineRejectionError(
+                f"{label} does not exist",
+                code="missing_directory",
+            ) from exc
+        try:
+            raw.mkdir(parents=True, exist_ok=True)
+            st = os.lstat(raw)
+        except OSError as mk_exc:
+            raise PipelineRejectionError(
+                f"Cannot create {label}: {mk_exc.strerror or type(mk_exc).__name__}",
+                code="directory_io_error",
+            ) from mk_exc
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect {label}: {exc.strerror or type(exc).__name__}",
+            code="directory_io_error",
+        ) from exc
+
+    if stat.S_ISLNK(st.st_mode):
+        raise PipelineRejectionError(
+            f"Refusing symlink for {label}",
+            code="symlink_rejected",
+        )
+    if not stat.S_ISDIR(st.st_mode):
+        raise PipelineRejectionError(
+            f"{label} is not a directory",
+            code="invalid_directory",
+        )
+    return raw.resolve()
+
+
+def safe_join_relative(root: Path, rel_key: str) -> Path:
+    """Resolve rel_key strictly inside root, rejecting traversal, hidden names, and symlinks."""
+    if not isinstance(rel_key, str) or not rel_key:
+        raise PipelineRejectionError("Relative path key must be non-empty", code="invalid_key")
+    if rel_key.startswith("/") or rel_key.endswith("/") or "//" in rel_key:
+        raise PipelineRejectionError(
+            f"Relative key has forbidden slashes: {rel_key!r}",
+            code="invalid_key",
+        )
+    if any(ch in rel_key for ch in ("\\", "%", "\x00")) or any(
+        ord(ch) < 32 or ord(ch) == 127 for ch in rel_key
+    ):
+        raise PipelineRejectionError(
+            f"Relative key contains unsafe characters: {rel_key!r}",
+            code="invalid_key",
+        )
+    parts = rel_key.split("/")
+    current = root
+    for part in parts:
+        if not part or part in (".", "..") or ".." in part or part.startswith("."):
+            raise PipelineRejectionError(
+                f"Traversal or hidden segment rejected in key: {rel_key!r}",
+                code="invalid_key",
+            )
+        current = current / part
+        try:
+            st = os.lstat(current)
+        except FileNotFoundError:
+            st = None
+        except OSError as exc:
+            raise PipelineRejectionError(
+                f"Cannot inspect path segment: {exc.strerror or type(exc).__name__}",
+                code="io_error",
+            ) from exc
+        if st is not None and stat.S_ISLNK(st.st_mode):
+            raise PipelineRejectionError(
+                f"Refusing symlink inside storage root for key: {rel_key!r}",
+                code="symlink_rejected",
+            )
+    resolved = current.resolve(strict=False)
+    if not resolved.is_relative_to(root):
+        raise PipelineRejectionError(
+            f"Path escapes storage root: {rel_key!r}",
+            code="path_escape",
+        )
+    return current
+
+
+def path_is_inside_directory(path: Path | str, forbidden_dir: Path | str | None) -> bool:
+    """Lexically/canonically check whether path falls inside forbidden_dir without reading its contents."""
+    if forbidden_dir is None:
+        return False
+    try:
+        target = Path(path).resolve(strict=False)
+        restricted = Path(forbidden_dir).resolve(strict=False)
+    except (OSError, ValueError, RuntimeError):
+        return False
+    return target == restricted or target.is_relative_to(restricted)
+
+
+def read_bytes_safe(
+    root: Path,
+    rel_key: str,
+    *,
+    max_bytes: int | None = None,
+) -> bytes:
+    """Read a regular non-symlink file strictly confined within root."""
+    target = safe_join_relative(root, rel_key)
+    flags = os.O_RDONLY | _O_NOFOLLOW
+    try:
+        fd = os.open(target, flags)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise PipelineRejectionError(
+                f"Refusing symlink while reading {rel_key!r}",
+                code="symlink_rejected",
+            ) from exc
+        raise PipelineRejectionError(
+            f"Unable to open {rel_key!r}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise PipelineRejectionError(
+                f"Target {rel_key!r} is not a regular file",
+                code="invalid_file_type",
+            )
+        if max_bytes is not None and st.st_size > max_bytes:
+            raise PipelineRejectionError(
+                f"File {rel_key!r} size {st.st_size} exceeds limit {max_bytes}",
+                code="file_too_large",
+            )
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            if max_bytes is None:
+                return handle.read()
+            data = handle.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise PipelineRejectionError(
+                    f"File {rel_key!r} exceeds limit {max_bytes}",
+                    code="file_too_large",
+                )
+            return data
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+def read_external_file_no_symlink(path: Path | str, *, label: str = "file") -> bytes:
+    """Read a regular non-symlink local file outside a storage root (e.g., staged artifact input)."""
+    if _has_nul(path):
+        raise PipelineRejectionError(f"Invalid {label} path", code="invalid_path")
+    target = Path(path)
+    try:
+        st = os.lstat(target)
+    except FileNotFoundError as exc:
+        raise PipelineRejectionError(f"Missing {label}", code="missing_file") from exc
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect {label}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    if stat.S_ISLNK(st.st_mode):
+        raise PipelineRejectionError(
+            f"Refusing symlink for {label}",
+            code="symlink_rejected",
+        )
+    if not stat.S_ISREG(st.st_mode):
+        raise PipelineRejectionError(
+            f"{label} is not a regular file",
+            code="invalid_file_type",
+        )
+    flags = os.O_RDONLY | _O_NOFOLLOW
+    try:
+        fd = os.open(target, flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise PipelineRejectionError(
+                f"Refusing symlink for {label}",
+                code="symlink_rejected",
+            ) from exc
+        raise PipelineRejectionError(
+            f"Unable to read {label}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    try:
+        f_st = os.fstat(fd)
+        if not stat.S_ISREG(f_st.st_mode):
+            raise PipelineRejectionError(
+                f"{label} is not a regular file",
+                code="invalid_file_type",
+            )
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            return handle.read()
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+def write_bytes_atomic(root: Path, rel_key: str, data: bytes) -> Path:
+    """Atomically write bytes strictly inside root using fsync + os.replace (zero torn reads)."""
+    dest = safe_join_relative(root, rel_key)
+    parent = dest.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    # Re-verify parent containment after mkdir.
+    safe_join_relative(root, rel_key)
+
+    tmp_name = f".tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(8)}"
+    tmp_path = parent / tmp_name
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | _O_NOFOLLOW
+    fd = -1
+    try:
+        fd = os.open(tmp_path, flags, 0o644)
+        with os.fdopen(fd, "wb") as handle:
+            fd = -1
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, dest)
+        try:
+            dir_fd = os.open(parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
+    except Exception:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return dest
+
+
+def hash_local_file_safe(root: Path, rel_key: str) -> tuple[int, str]:
+    """Stream a regular non-symlink file inside root in 64 KiB chunks to compute (size, sha256)."""
+    target = safe_join_relative(root, rel_key)
+    flags = os.O_RDONLY | _O_NOFOLLOW
+    try:
+        fd = os.open(target, flags)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise PipelineRejectionError(
+                f"Refusing symlink while hashing {rel_key!r}",
+                code="symlink_rejected",
+            ) from exc
+        raise PipelineRejectionError(
+            f"Unable to open {rel_key!r}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise PipelineRejectionError(
+                f"Target {rel_key!r} is not a regular file",
+                code="invalid_file_type",
+            )
+        hasher = hashlib.sha256()
+        total = 0
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            while True:
+                chunk = handle.read(_STREAM_CHUNK_BYTES)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+                total += len(chunk)
+        return total, hasher.hexdigest()
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+def copy_file_atomic(
+    src_path: Path | str,
+    dst_root: Path,
+    dst_rel_key: str,
+    *,
+    label: str = "file",
+) -> tuple[Path, int, str]:
+    """Stream-copy a regular non-symlink file atomically into dst_root in 64 KiB chunks."""
+    if _has_nul(src_path):
+        raise PipelineRejectionError(f"Invalid {label} path", code="invalid_path")
+    source = Path(src_path)
+    try:
+        src_st = os.lstat(source)
+    except FileNotFoundError as exc:
+        raise PipelineRejectionError(f"Missing {label}", code="missing_file") from exc
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect {label}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    if stat.S_ISLNK(src_st.st_mode):
+        raise PipelineRejectionError(f"Refusing symlink for {label}", code="symlink_rejected")
+    if not stat.S_ISREG(src_st.st_mode):
+        raise PipelineRejectionError(f"{label} is not a regular file", code="invalid_file_type")
+
+    dest = safe_join_relative(dst_root, dst_rel_key)
+    parent = dest.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    safe_join_relative(dst_root, dst_rel_key)
+
+    tmp_name = f".tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(8)}"
+    tmp_path = parent / tmp_name
+    src_fd = -1
+    dst_fd = -1
+    hasher = hashlib.sha256()
+    total = 0
+    try:
+        try:
+            src_fd = os.open(source, os.O_RDONLY | _O_NOFOLLOW)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise PipelineRejectionError(
+                    f"Refusing symlink for {label}", code="symlink_rejected"
+                ) from exc
+            raise PipelineRejectionError(
+                f"Unable to read {label}: {exc.strerror or type(exc).__name__}",
+                code="io_error",
+            ) from exc
+        if not stat.S_ISREG(os.fstat(src_fd).st_mode):
+            raise PipelineRejectionError(f"{label} is not a regular file", code="invalid_file_type")
+
+        dst_fd = os.open(tmp_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | _O_NOFOLLOW, 0o644)
+        with os.fdopen(src_fd, "rb") as src_fh, os.fdopen(dst_fd, "wb") as dst_fh:
+            src_fd = -1
+            dst_fd = -1
+            while True:
+                chunk = src_fh.read(_STREAM_CHUNK_BYTES)
+                if not chunk:
+                    break
+                dst_fh.write(chunk)
+                hasher.update(chunk)
+                total += len(chunk)
+            dst_fh.flush()
+            os.fsync(dst_fh.fileno())
+        os.replace(tmp_path, dest)
+        try:
+            dir_fd = os.open(parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
+    except Exception:
+        for open_fd in (src_fd, dst_fd):
+            if open_fd != -1:
+                try:
+                    os.close(open_fd)
+                except OSError:
+                    pass
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return dest, total, hasher.hexdigest()
+
+
+def copy_file_immutable_local(
+    src_root: Path,
+    src_rel_key: str,
+    dst_root: Path,
+    dst_rel_key: str,
+    *,
+    expected_size: int,
+    expected_sha: str,
+    allow_identical_reuse: bool = True,
+) -> tuple[Path, bool, int]:
+    """Stream-copy an immutable local file in O(1) RAM, verifying exact size & SHA-256."""
+    dest = safe_join_relative(dst_root, dst_rel_key)
+    try:
+        st = os.lstat(dest)
+    except FileNotFoundError:
+        st = None
+    if st is not None:
+        if stat.S_ISLNK(st.st_mode):
+            raise PipelineRejectionError(
+                f"Refusing symlink at immutable target {dst_rel_key!r}",
+                code="symlink_rejected",
+            )
+        if not allow_identical_reuse:
+            raise PipelineRejectionError(
+                f"Immutability violation: {dst_rel_key!r} already exists in published storage",
+                code="immutability_violation",
+            )
+        existing_size, existing_sha = hash_local_file_safe(dst_root, dst_rel_key)
+        if existing_size != expected_size or existing_sha != expected_sha:
+            raise PipelineRejectionError(
+                f"Immutability violation: published object {dst_rel_key!r} already exists with different bytes",
+                code="immutability_violation",
+            )
+        return dest, False, existing_size
+
+    src_path = safe_join_relative(src_root, src_rel_key)
+    written_path, copied_size, copied_sha = copy_file_atomic(
+        src_path, dst_root, dst_rel_key, label=src_rel_key
+    )
+    if copied_size != expected_size or copied_sha != expected_sha:
+        try:
+            written_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise PipelineRejectionError(
+            f"Candidate asset {src_rel_key!r} changed during streaming promotion copy",
+            code="checksum_mismatch",
+        )
+    return written_path, True, copied_size
+
+
+def write_bytes_immutable_local(
+    root: Path,
+    rel_key: str,
+    data: bytes,
+    *,
+    allow_identical_reuse: bool = True,
+) -> tuple[Path, bool]:
+    """Write an immutable local file; fail closed on collision with differing bytes."""
+    dest = safe_join_relative(root, rel_key)
+    try:
+        st = os.lstat(dest)
+    except FileNotFoundError:
+        st = None
+    if st is not None:
+        if stat.S_ISLNK(st.st_mode):
+            raise PipelineRejectionError(
+                f"Refusing symlink at immutable target {rel_key!r}",
+                code="symlink_rejected",
+            )
+        if not allow_identical_reuse:
+            raise PipelineRejectionError(
+                f"Immutability violation: {rel_key!r} already exists in published storage",
+                code="immutability_violation",
+            )
+        existing_size, existing_sha = hash_local_file_safe(root, rel_key)
+        if existing_size != len(data) or existing_sha != sha256_hex(data):
+            raise PipelineRejectionError(
+                f"Immutability violation: published object {rel_key!r} already exists with different bytes",
+                code="immutability_violation",
+            )
+        return dest, False
+
+    written = write_bytes_atomic(root, rel_key, data)
+    return written, True
+
+
+# --- S3 Client Builders & Helpers ---
+
+
+def build_s3_client(
+    config: BucketConfig,
+    *,
+    timeout_seconds: float,
+    max_retries: int = 2,
+    retry_backoff_seconds: float = 0.2,
+) -> S3V4Client:
+    """Construct an S3V4Client with an explicit validated socket timeout."""
+    return S3V4Client(
+        config,
+        timeout_seconds=float(timeout_seconds),
+        max_retries=max_retries,
+        retry_backoff_seconds=retry_backoff_seconds,
+    )
+
+
+def build_builder_s3_stores(
+    pipeline_config: PipelineConfig,
+    *,
+    allow_retention_delete: bool = False,
+) -> tuple[ScopedObjectStore, ScopedObjectStore]:
+    """Build (candidates_store, published_store) with upload_timeout_seconds propagated to S3V4Client."""
+    if pipeline_config.topology is None:
+        raise PipelineConfigError(
+            "PipelineConfig.topology is required to construct S3 stores",
+            code="missing_topology",
+        )
+    cand_cfg = pipeline_config.topology.get_bucket(BucketZone.CANDIDATES)
+    pub_cfg = pipeline_config.topology.get_bucket(BucketZone.PUBLISHED)
+    cand_client = build_s3_client(
+        cand_cfg, timeout_seconds=pipeline_config.upload_timeout_seconds
+    )
+    pub_client = build_s3_client(
+        pub_cfg, timeout_seconds=pipeline_config.upload_timeout_seconds
+    )
+    cand_store = ScopedObjectStore(
+        cand_client,
+        role=PrincipalRole.BUILDER,
+        zone=BucketZone.CANDIDATES,
+    )
+    pub_store = ScopedObjectStore(
+        pub_client,
+        role=PrincipalRole.BUILDER,
+        zone=BucketZone.PUBLISHED,
+        allow_retention_delete=allow_retention_delete,
+    )
+    return cand_store, pub_store
+
+
+def build_monitor_s3_store(
+    monitor_config: MonitorConfig,
+) -> tuple[ScopedObjectStore, S3V4Client]:
+    """Build read-only map-published store & client for monitoring (zero write permissions)."""
+    if monitor_config.topology is None:
+        raise PipelineConfigError(
+            "MonitorConfig.topology is required to construct S3 monitor store",
+            code="missing_topology",
+        )
+    pub_cfg = monitor_config.topology.get_bucket(BucketZone.PUBLISHED)
+    pub_client = build_s3_client(
+        pub_cfg, timeout_seconds=monitor_config.read_timeout_seconds
+    )
+    pub_store = ScopedObjectStore(
+        pub_client,
+        role=PrincipalRole.DELIVERY,
+        zone=BucketZone.PUBLISHED,
+    )
+    return pub_store, pub_client
+
+
+def iter_all_objects(
+    store: ObjectStore,
+    prefix: str = "",
+    *,
+    max_keys: int = 1000,
+) -> Iterator[ObjectMetadata]:
+    """Paginate ListObjectsV2 completely across all pages for prefix."""
+    token: str | None = None
+    seen_tokens: set[str] = set()
+    while True:
+        page = store.list_objects(
+            prefix=prefix,
+            max_keys=max_keys,
+            continuation_token=token,
+        )
+        yield from page.keys
+        if not page.is_truncated:
+            break
+        next_tok = page.next_continuation_token
+        if not next_tok or next_tok in seen_tokens:
+            break
+        seen_tokens.add(next_tok)
+        token = next_tok
+
+
+def put_immutable_or_verify_existing_s3(
+    store: ScopedObjectStore,
+    key: str,
+    data: bytes,
+    *,
+    content_type: str | None = None,
+    metadata: Mapping[str, str] | None = None,
+    allow_identical_reuse: bool = True,
+) -> tuple[ObjectMetadata, bool]:
+    """Write an immutable S3 object; on 412 reuse only after exact byte+SHA-256 verification."""
+    expected_sha = sha256_hex(data)
+    resolved_ct = content_type or content_type_for_filename(key.rsplit("/", 1)[-1])
+    try:
+        meta = store.put_immutable(
+            key,
+            data,
+            content_type=resolved_ct,
+            metadata=metadata,
+        )
+        return meta, True
+    except PreconditionFailedError as exc:
+        if not allow_identical_reuse:
+            raise PipelineRejectionError(
+                f"Immutability violation: published object {key!r} already exists",
+                code="immutability_violation",
+            ) from exc
+        head = store.head_object(key)
+        if head.size != len(data):
+            raise PipelineRejectionError(
+                f"Immutability violation: existing {key!r} size {head.size} != candidate {len(data)}",
+                code="immutability_violation",
+            ) from exc
+        meta_sha = head.metadata.get("sha256")
+        if meta_sha is not None and meta_sha.strip().lower() != expected_sha:
+            raise PipelineRejectionError(
+                f"Immutability violation: existing {key!r} sha256 metadata differs from candidate",
+                code="immutability_violation",
+            ) from exc
+        # Full byte verification so shared-asset reuse never trusts stale metadata alone.
+        hasher = hashlib.sha256()
+        total = 0
+        with store.open_full(key) as stream:
+            for chunk in stream:
+                hasher.update(chunk)
+                total += len(chunk)
+        actual_sha = hasher.hexdigest()
+        if total != len(data) or actual_sha != expected_sha:
+            raise PipelineRejectionError(
+                f"Immutability violation: existing {key!r} bytes differ from candidate",
+                code="immutability_violation",
+            ) from exc
+        return head, False
+
+
+# --- Canonical manifests/current.json Pointer & Verification Records ---
+
+
+def build_current_pointer(
+    edition: str,
+    *,
+    manifest_sha256: str,
+    previous_edition: str | None = None,
+    rollback_edition: str | None = None,
+    updated_by: str = "maps-pipeline",
+    updated_at: str | None = None,
+    rolled_back_from: str | None = None,
+) -> dict[str, Any]:
+    """Build canonical manifests/current.json payload emitting BOTH manifest_path and manifest_key."""
+    validated_ed = validate_edition(edition)
+    prev_ed = validate_edition(previous_edition) if previous_edition else None
+    rb_ed = validate_edition(rollback_edition) if rollback_edition else prev_ed
+    pointer: dict[str, Any] = {
+        "schema_version": 1,
+        "edition": validated_ed,
+        "manifest_path": f"/v1/maps/manifests/{validated_ed}/manifest.json",
+        "manifest_key": f"manifests/{validated_ed}/manifest.json",
+        "manifest_sha256": manifest_sha256.strip().lower(),
+        "previous_edition": prev_ed,
+        "rollback_edition": rb_ed,
+        "verified": True,
+        "updated_at": updated_at or utc_now_iso(),
+        "updated_by": str(updated_by).strip() or "maps-pipeline",
+    }
+    if rolled_back_from is not None:
+        pointer["rolled_back_from"] = validate_edition(rolled_back_from)
+    return pointer
+
+
+def serialize_json_canonical(payload: Mapping[str, Any]) -> bytes:
+    """Serialize a dict deterministically as formatted UTF-8 JSON bytes (no NaN/Infinity)."""
+    return (json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+
+
+def read_current_pointer_local(published_root: Path) -> dict[str, Any] | None:
+    """Read and validate local manifests/current.json, or return None if absent."""
+    try:
+        raw = read_bytes_safe(published_root, "manifests/current.json", max_bytes=_MAX_METADATA_JSON_BYTES)
+    except FileNotFoundError:
+        return None
+    try:
+        doc = parse_json_strict(raw.decode("utf-8"), source="manifests/current.json")
+    except (UnicodeDecodeError, ManifestLoadError) as exc:
+        raise PipelineRejectionError(
+            f"Invalid manifests/current.json: {exc}",
+            code="invalid_current_pointer",
+        ) from exc
+    if not isinstance(doc, dict):
+        raise PipelineRejectionError(
+            "manifests/current.json root must be a JSON object",
+            code="invalid_current_pointer",
+        )
+    if "edition" in doc and doc["edition"] is not None:
+        try:
+            validate_edition(str(doc["edition"]))
+        except ValueError as exc:
+            raise PipelineRejectionError(
+                f"Invalid edition in manifests/current.json: {exc}",
+                code="invalid_current_pointer",
+            ) from exc
+    return doc
+
+
+def write_current_pointer_local(published_root: Path, pointer_doc: Mapping[str, Any]) -> bytes:
+    """Atomically write manifests/current.json locally via fsync + os.replace."""
+    pointer_bytes = serialize_json_canonical(pointer_doc)
+    write_bytes_atomic(published_root, "manifests/current.json", pointer_bytes)
+    return pointer_bytes
+
+
+def read_current_pointer_s3(
+    published_store: ScopedObjectStore,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Read manifests/current.json and its strong ETag from S3, or (None, None) if absent."""
+    try:
+        resp = published_store.get_object(published_current_pointer_key())
+    except ObjectNotFoundError:
+        return None, None
+    try:
+        doc = parse_json_strict(resp.body.decode("utf-8"), source="manifests/current.json")
+    except (UnicodeDecodeError, ManifestLoadError) as exc:
+        raise PipelineRejectionError(
+            f"Invalid manifests/current.json: {exc}",
+            code="invalid_current_pointer",
+        ) from exc
+    if not isinstance(doc, dict):
+        raise PipelineRejectionError(
+            "manifests/current.json root must be a JSON object",
+            code="invalid_current_pointer",
+        )
+    if "edition" in doc and doc["edition"] is not None:
+        try:
+            validate_edition(str(doc["edition"]))
+        except ValueError as exc:
+            raise PipelineRejectionError(
+                f"Invalid edition in manifests/current.json: {exc}",
+                code="invalid_current_pointer",
+            ) from exc
+    return doc, resp.metadata.etag
+
+
+def write_current_pointer_s3(
+    published_store: ScopedObjectStore,
+    pointer_doc: Mapping[str, Any],
+    *,
+    expected_etag: str | None = None,
+    require_absent: bool = False,
+) -> ObjectMetadata:
+    """Atomically write manifests/current.json to S3 using conditional If-Match / If-None-Match."""
+    if_match: str | None = None
+    if_none_match: str | None = None
+    if expected_etag is not None:
+        raw_expected = str(expected_etag).strip()
+        if raw_expected.startswith(("W/", "w/")) or not raw_expected:
+            raise PipelineRejectionError(
+                "Strong ETag is required for conditional pointer update",
+                code="invalid_etag",
+            )
+        if_match = normalize_strong_etag(raw_expected)
+    elif require_absent:
+        if_none_match = "*"
+
+    pointer_bytes = serialize_json_canonical(pointer_doc)
+    try:
+        return published_store.put_object(
+            published_current_pointer_key(),
+            pointer_bytes,
+            content_type="application/json",
+            metadata={
+                "sha256": sha256_hex(pointer_bytes),
+                "edition": str(pointer_doc["edition"]),
+            },
+            if_match=if_match,
+            if_none_match=if_none_match,
+        )
+    except PreconditionFailedError as exc:
+        raise PipelineRejectionError(
+            "Concurrent modification detected on manifests/current.json (HTTP 412)",
+            code="concurrent_pointer_conflict",
+        ) from exc
+
+
+def build_verification_record(
+    edition: str,
+    *,
+    manifest_sha256: str,
+    asset_count: int,
+    total_size_bytes: int,
+    asset_digests: Mapping[str, str],
+    passed: bool = True,
+    actor: str = "maps-pipeline",
+    verified_at: str | None = None,
+    build_id: str | None = None,
+) -> dict[str, Any]:
+    """Create a structured passing/failing verification audit record for an edition."""
+    validated_ed = validate_edition(edition)
+    record: dict[str, Any] = {
+        "schema_version": 1,
+        "edition": validated_ed,
+        "passed": bool(passed),
+        "verified_at": verified_at or utc_now_iso(),
+        "verified_by": str(actor).strip() or "maps-pipeline",
+        "manifest_key": f"manifests/{validated_ed}/manifest.json",
+        "manifest_path": f"/v1/maps/manifests/{validated_ed}/manifest.json",
+        "manifest_sha256": manifest_sha256.strip().lower(),
+        "asset_count": int(asset_count),
+        "total_size_bytes": int(total_size_bytes),
+        "asset_digests": dict(sorted(asset_digests.items())),
+    }
+    if build_id is not None:
+        record["build_id"] = validate_build_id(build_id)
+    return record
+
+
+def write_verification_records_local(
+    published_root: Path,
+    edition: str,
+    record: Mapping[str, Any],
+) -> list[str]:
+    """Write BOTH manifests/<edition>/verification.json and manifests/history/<edition>.json locally."""
+    validated_ed = validate_edition(edition)
+    payload = serialize_json_canonical(record)
+    ver_key = f"manifests/{validated_ed}/verification.json"
+    hist_key = published_history_key(validated_ed)
+    write_bytes_atomic(published_root, ver_key, payload)
+    write_bytes_atomic(published_root, hist_key, payload)
+    return [ver_key, hist_key]
+
+
+def read_verification_record_local(
+    published_root: Path,
+    edition: str,
+) -> dict[str, Any] | None:
+    """Read local verification evidence from manifests/<edition>/verification.json or history/<edition>.json."""
+    validated_ed = validate_edition(edition)
+    ver_key = f"manifests/{validated_ed}/verification.json"
+    hist_key = published_history_key(validated_ed)
+    for key in (ver_key, hist_key):
+        try:
+            raw = read_bytes_safe(published_root, key, max_bytes=_MAX_METADATA_JSON_BYTES)
+        except FileNotFoundError:
+            continue
+        try:
+            parsed = parse_json_strict(raw.decode("utf-8"), source=key)
+        except (UnicodeDecodeError, ManifestLoadError):
+            return {"edition": validated_ed, "passed": False, "source": key, "error": "invalid_json"}
+        if isinstance(parsed, dict):
+            return parsed
+        return {"edition": validated_ed, "passed": False, "source": key, "error": "not_object"}
+    return None
+
+
+def write_verification_record_s3(
+    published_store: ScopedObjectStore,
+    edition: str,
+    record: Mapping[str, Any],
+) -> ObjectMetadata:
+    """Persist immutable verification audit record at manifests/history/<edition>.json in S3."""
+    hist_key = published_history_key(validate_edition(edition))
+    payload = serialize_json_canonical(record)
+    meta, _ = put_immutable_or_verify_existing_s3(
+        published_store,
+        hist_key,
+        payload,
+        content_type="application/json",
+        metadata={"edition": validate_edition(edition), "passed": str(bool(record.get("passed"))).lower()},
+        allow_identical_reuse=True,
+    )
+    return meta
+
+
+def read_verification_record_s3(
+    published_store: ScopedObjectStore,
+    edition: str,
+) -> dict[str, Any] | None:
+    """Read verification evidence from manifests/history/<edition>.json in S3."""
+    hist_key = published_history_key(validate_edition(edition))
+    try:
+        resp = published_store.get_object(hist_key)
+    except ObjectNotFoundError:
+        return None
+    try:
+        parsed = parse_json_strict(resp.body.decode("utf-8"), source=hist_key)
+    except (UnicodeDecodeError, ManifestLoadError):
+        return {"edition": edition, "passed": False, "source": hist_key, "error": "invalid_json"}
+    return parsed if isinstance(parsed, dict) else None
+
+
+# --- Asset Key & Candidate Resolution ---
+
+
+def resolve_hosted_asset_storage_key(asset: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    """Resolve (storage_key, asset_id, asset_edition, filename) for a hosted manifest asset."""
+    asset_id = str(asset.get("id", "")).strip()
+    asset_edition = str(asset.get("edition", "")).strip()
+    if not asset_id or not asset_edition:
+        raise PipelineRejectionError(
+            "Hosted asset descriptor missing 'id' or 'edition'",
+            code="invalid_asset_descriptor",
+        )
+
+    explicit_key = asset.get("storage_key")
+    if isinstance(explicit_key, str) and explicit_key.strip():
+        try:
+            key = validate_key_for_zone(BucketZone.PUBLISHED, explicit_key.strip())
+            parsed_id, parsed_ed, fname = parse_published_edition_key(key)
+        except ValueError as exc:
+            raise PipelineRejectionError(
+                f"Invalid storage_key for asset {asset_id!r}: {exc}",
+                code="invalid_asset_key",
+            ) from exc
+        if parsed_id != asset_id or parsed_ed != asset_edition:
+            raise PipelineRejectionError(
+                f"Asset storage_key {key!r} does not match id={asset_id!r}, edition={asset_edition!r}",
+                code="invalid_asset_key",
+            )
+        return key, parsed_id, parsed_ed, fname
+
+    raw_url = asset.get("url")
+    if isinstance(raw_url, str) and raw_url.strip():
+        url_path = urlsplit(raw_url.strip()).path.lstrip("/")
+        if url_path.startswith("v1/maps/"):
+            url_path = url_path[len("v1/maps/") :]
+        if url_path.startswith("editions/"):
+            try:
+                key = validate_key_for_zone(BucketZone.PUBLISHED, url_path)
+                parsed_id, parsed_ed, fname = parse_published_edition_key(key)
+            except ValueError as exc:
+                raise PipelineRejectionError(
+                    f"Invalid asset URL path for {asset_id!r}: {exc}",
+                    code="invalid_asset_key",
+                ) from exc
+            if parsed_id != asset_id or parsed_ed != asset_edition:
+                raise PipelineRejectionError(
+                    f"Asset URL path {url_path!r} does not match id={asset_id!r}, edition={asset_edition!r}",
+                    code="invalid_asset_key",
+                )
+            return key, parsed_id, parsed_ed, fname
+
+    filename = asset.get("filename")
+    if isinstance(filename, str) and filename.strip():
+        try:
+            key = published_edition_key(asset_id, asset_edition, filename.strip())
+            parsed_id, parsed_ed, fname = parse_published_edition_key(key)
+        except ValueError as exc:
+            raise PipelineRejectionError(
+                f"Invalid asset filename for {asset_id!r}: {exc}",
+                code="invalid_asset_key",
+            ) from exc
+        return key, parsed_id, parsed_ed, fname
+
+    raise PipelineRejectionError(
+        f"Cannot resolve published storage key for hosted asset {asset_id!r} ({asset_edition!r})",
+        code="invalid_asset_key",
+    )
+
+
+def infer_local_build_id(candidate_root: Path, manifest_path: Path | None) -> str | None:
+    """Infer build_id when manifest_path lies under candidate_root/builds/<build_id>/..."""
+    if manifest_path is None:
+        return None
+    try:
+        rel = manifest_path.resolve(strict=False).relative_to(candidate_root)
+    except ValueError:
+        return None
+    parts = rel.parts
+    if len(parts) >= 3 and parts[0] == "builds":
+        try:
+            return validate_build_id(parts[1])
+        except ValueError:
+            return None
+    return None
+
+
+def resolve_local_candidate_asset_key(
+    candidate_root: Path,
+    storage_key: str,
+    *,
+    build_id: str | None = None,
+    manifest_path: Path | None = None,
+) -> str:
+    """Resolve relative key inside candidate_root supporting both flat and builds/<id>/ layouts."""
+    effective_build = build_id or infer_local_build_id(candidate_root, manifest_path)
+    candidates: list[str] = []
+    if effective_build:
+        validated_bid = validate_build_id(effective_build)
+        candidates.append(f"builds/{validated_bid}/{storage_key}")
+    candidates.append(storage_key)
+
+    for rel in candidates:
+        target = safe_join_relative(candidate_root, rel)
+        try:
+            st = os.lstat(target)
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(st.st_mode):
+            raise PipelineRejectionError(
+                f"Refusing symlink for staged candidate asset {rel!r}",
+                code="symlink_rejected",
+            )
+        if stat.S_ISREG(st.st_mode):
+            return rel
+
+    raise PipelineRejectionError(
+        f"Missing staged candidate asset: {storage_key}",
+        code="missing_candidate_asset",
+        details={"storage_key": storage_key},
+    )
+
+
+# --- PMTiles v3 Binary Integrity Verification ---
+
+
+def is_pmtiles_asset(asset: Mapping[str, Any], filename: str) -> bool:
+    """Return True if the manifest asset is a PMTiles archive."""
+    fmt = str(asset.get("format", "")).strip().lower()
+    return fmt == "pmtiles" or filename.lower().endswith(".pmtiles")
+
+
+def verify_pmtiles_v3_stream(
+    total_len: int,
+    read_slice: Callable[[int, int], bytes],
+    *,
+    label: str = "archive.pmtiles",
+) -> PMTilesHeader:
+    """Verify PMTiles v3 header, bounds, metadata JSON, and root/leaf directories via bounded range reads.
+
+    Never reads the tile-data section so 300 MiB+ archives verify in ~16 KiB + leaf directories.
+    """
+    if total_len < HEADER_SIZE:
+        raise PipelineRejectionError(
+            f"Invalid PMTiles v3 archive {label!r}: length {total_len} < {HEADER_SIZE} header bytes",
+            code="invalid_pmtiles",
+        )
+    probe_len = min(total_len, ROOT_DIRECTORY_PROBE_BYTES)
+    probe = read_slice(0, probe_len)
+    if len(probe) < HEADER_SIZE:
+        raise PipelineRejectionError(
+            f"Invalid PMTiles v3 archive {label!r}: short header read ({len(probe)} bytes)",
+            code="invalid_pmtiles",
+        )
+    try:
+        header = PMTilesHeader.unpack(probe)
+    except PMTilesError as exc:
+        raise PipelineRejectionError(
+            f"Invalid PMTiles v3 header in {label!r}: {exc}",
+            code="invalid_pmtiles",
+        ) from exc
+
+    if header.spec_version != 3:
+        raise PipelineRejectionError(
+            f"Unsupported PMTiles spec version {header.spec_version} in {label!r}",
+            code="invalid_pmtiles",
+        )
+
+    root_end = header.root_dir_offset + header.root_dir_length
+    if header.root_dir_offset < HEADER_SIZE or header.root_dir_length <= 0:
+        raise PipelineRejectionError(
+            f"Invalid PMTiles root directory range in {label!r}",
+            code="invalid_pmtiles",
+        )
+    if root_end > total_len or root_end > ROOT_DIRECTORY_PROBE_BYTES or root_end > len(probe):
+        raise PipelineRejectionError(
+            f"PMTiles root directory slice [{header.root_dir_offset}:{root_end}] out of bounds for {label!r} ({total_len} bytes)",
+            code="invalid_pmtiles",
+        )
+
+    if header.metadata_length > 0:
+        meta_end = header.metadata_offset + header.metadata_length
+        if header.metadata_offset < HEADER_SIZE or meta_end > total_len:
+            raise PipelineRejectionError(
+                f"PMTiles metadata slice out of bounds in {label!r}",
+                code="invalid_pmtiles",
+            )
+        if header.metadata_length > _MAX_PMTILES_METADATA_BYTES:
+            raise PipelineRejectionError(
+                f"PMTiles metadata section ({header.metadata_length} bytes) exceeds safety limit in {label!r}",
+                code="invalid_pmtiles",
+            )
+        if header.internal_compression in (Compression.NONE, Compression.GZIP):
+            if meta_end <= len(probe):
+                raw_meta = probe[header.metadata_offset : meta_end]
+            else:
+                raw_meta = read_slice(header.metadata_offset, header.metadata_length)
+            try:
+                if header.internal_compression is Compression.GZIP:
+                    raw_meta = gzip.decompress(raw_meta)
+                parsed_meta = json.loads(raw_meta.decode("utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise PipelineRejectionError(
+                    f"Corrupted PMTiles metadata section in {label!r}: {exc}",
+                    code="invalid_pmtiles",
+                ) from exc
+            if not isinstance(parsed_meta, dict):
+                raise PipelineRejectionError(
+                    f"PMTiles metadata JSON must be an object in {label!r}",
+                    code="invalid_pmtiles",
+                )
+
+    if header.leaf_dirs_length > 0:
+        leaf_end = header.leaf_dirs_offset + header.leaf_dirs_length
+        if header.leaf_dirs_offset < HEADER_SIZE or leaf_end > total_len:
+            raise PipelineRejectionError(
+                f"PMTiles leaf directory section out of bounds in {label!r}",
+                code="invalid_pmtiles",
+            )
+
+    if header.tile_data_length > 0:
+        tile_end = header.tile_data_offset + header.tile_data_length
+        if header.tile_data_offset < HEADER_SIZE or tile_end > total_len:
+            raise PipelineRejectionError(
+                f"PMTiles tile data section out of bounds in {label!r}",
+                code="invalid_pmtiles",
+            )
+
+    if header.internal_compression in (Compression.NONE, Compression.GZIP):
+        root_bytes = probe[header.root_dir_offset : root_end]
+        try:
+            root_entries = decode_directory(
+                root_bytes, compression=header.internal_compression
+            )
+        except PMTilesError as exc:
+            raise PipelineRejectionError(
+                f"Corrupted PMTiles root directory in {label!r}: {exc}",
+                code="invalid_pmtiles",
+            ) from exc
+        if not root_entries:
+            raise PipelineRejectionError(
+                f"PMTiles root directory is empty in {label!r}",
+                code="invalid_pmtiles",
+            )
+        for entry in root_entries:
+            if entry.run_length == 0:
+                l_start = header.leaf_dirs_offset + entry.offset
+                l_end = l_start + entry.length
+                if entry.offset < 0 or entry.length <= 0 or l_end > total_len:
+                    raise PipelineRejectionError(
+                        f"PMTiles leaf directory entry out of bounds in {label!r}",
+                        code="invalid_pmtiles",
+                    )
+                leaf_raw = (
+                    probe[l_start:l_end]
+                    if l_end <= len(probe)
+                    else read_slice(l_start, entry.length)
+                )
+                try:
+                    leaf_entries = decode_directory(
+                        leaf_raw, compression=header.internal_compression
+                    )
+                except PMTilesError as exc:
+                    raise PipelineRejectionError(
+                        f"Corrupted PMTiles leaf directory in {label!r}: {exc}",
+                        code="invalid_pmtiles",
+                    ) from exc
+                for leaf_entry in leaf_entries:
+                    if leaf_entry.run_length > 0:
+                        t_end = header.tile_data_offset + leaf_entry.offset + leaf_entry.length
+                        if leaf_entry.offset < 0 or leaf_entry.length <= 0 or t_end > total_len:
+                            raise PipelineRejectionError(
+                                f"PMTiles leaf tile slice out of bounds in {label!r}",
+                                code="invalid_pmtiles",
+                            )
+            else:
+                t_end = header.tile_data_offset + entry.offset + entry.length
+                if entry.offset < 0 or entry.length <= 0 or t_end > total_len:
+                    raise PipelineRejectionError(
+                        f"PMTiles tile slice out of bounds in {label!r}",
+                        code="invalid_pmtiles",
+                    )
+
+    return header
+
+
+def verify_pmtiles_v3_bytes(data: bytes, *, label: str = "archive.pmtiles") -> PMTilesHeader:
+    """Strictly verify an in-memory PMTiles v3 archive."""
+    return verify_pmtiles_v3_stream(
+        len(data),
+        lambda off, ln: data[off : off + ln],
+        label=label,
+    )
+
+
+def verify_pmtiles_v3_local_file(
+    root: Path,
+    rel_key: str,
+    *,
+    label: str | None = None,
+) -> PMTilesHeader:
+    """Verify a local PMTiles v3 file via bounded pread/seek slices without buffering full file."""
+    target = safe_join_relative(root, rel_key)
+    display = label or rel_key
+    flags = os.O_RDONLY | _O_NOFOLLOW
+    try:
+        fd = os.open(target, flags)
+    except FileNotFoundError as exc:
+        raise PipelineRejectionError(f"Missing PMTiles file {display!r}", code="missing_file") from exc
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise PipelineRejectionError(
+                f"Refusing symlink for PMTiles file {display!r}", code="symlink_rejected"
+            ) from exc
+        raise PipelineRejectionError(
+            f"Unable to open PMTiles file {display!r}: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise PipelineRejectionError(
+                f"PMTiles target {display!r} is not a regular file",
+                code="invalid_file_type",
+            )
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+
+            def _read_slice(offset: int, length: int) -> bytes:
+                handle.seek(offset)
+                return handle.read(length)
+
+            return verify_pmtiles_v3_stream(st.st_size, _read_slice, label=display)
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+def verify_pmtiles_v3_s3_object(
+    store: ScopedObjectStore,
+    key: str,
+    total_size: int,
+    *,
+    label: str | None = None,
+) -> PMTilesHeader:
+    """Verify an S3 PMTiles v3 object via bounded Range GET slices without buffering full object."""
+    display = label or key
+
+    def _read_slice(offset: int, length: int) -> bytes:
+        if length <= 0:
+            return b""
+        resp = store.get_object(key, byte_range=(offset, offset + length - 1))
+        return resp.body
+
+    return verify_pmtiles_v3_stream(total_size, _read_slice, label=display)
+
+
+def read_local_directory_bytes(root: Path | None) -> int:
+    """Sum total bytes of all regular non-symlink files inside a local storage directory."""
+    if root is None or not root.is_dir():
+        return 0
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        for fname in sorted(filenames):
+            if fname.startswith("."):
+                continue
+            fpath = Path(dirpath) / fname
+            try:
+                st = os.lstat(fpath)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and not stat.S_ISLNK(st.st_mode):
+                total += st.st_size
+    return total
+
+
+def read_s3_bucket_bytes(store: ObjectStore) -> int | None:
+    """Sum total object bytes via paginated ListObjectsV2, returning None if LIST is unauthorized."""
+    try:
+        return sum(obj.size for obj in iter_all_objects(store, ""))
+    except StorageError:
+        return None

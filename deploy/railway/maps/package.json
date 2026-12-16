@@ -1,0 +1,7 @@
+{
+  "name": "maps-railway",
+  "private": true,
+  "devDependencies": {
+    "railway": "3.23.1"
+  }
+}

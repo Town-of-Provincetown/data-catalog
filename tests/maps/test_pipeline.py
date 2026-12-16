@@ -2694,8 +2694,10 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
             f"https://tiles.example.com/\uff05{{r}}70ier{tok_k}/{{z}}/{{x}}/{{y}}.png",
             # Nested template-inside-percent-encoding:
             f"https://tiles.example.com/{tok_p}%6%{{r}}7bs%7deeper/{{z}}/{{x}}/{{y}}.png",
-            # NB-R5-2: IDNA punycode + invisible Mn CGJ (U+034F) + Variation Selectors:
+            # NB-R5-2: IDNA punycode (host + embedded path/query) + invisible Mn CGJ (U+034F) + Variation Selectors:
             f"https://{idna_label}.example.com/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/proxy/{idna_label}.example.com/tiles/{{z}}/{{x}}/{{y}}.png",
+            f"https://tiles.example.com/?next=https://{idna_label}.example.com/api",
             f"https://tiles.example.com/{tok_p}\u034f{tok_k}/{{z}}/{{x}}/{{y}}.png",
             f"https://tiles.example.com/{tok_p}\ufe00{tok_k}/{{z}}/{{x}}/{{y}}.png",
             f"https://tiles.example.com/{tok_p}\U000e0100{tok_k}/{{z}}/{{x}}/{{y}}.png",
@@ -3117,6 +3119,18 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
                     )
                     self.assertTrue(pub_ok["ok"])
                     self.assertEqual(pub_ok["edition"], "2026-12-16.1")
+
+                    # run_failed_build_drill also refuses candidate_dir inside chmod 000 restricted_dir
+                    # without attempting mkdir inside restricted_dir.
+                    with self.assertRaises(PipelineRejectionError) as ctx_drill_r:
+                        run_failed_build_drill(
+                            published_dir=pub,
+                            candidate_dir=restricted / "drill_cand_000",
+                            candidate_manifest=m,
+                            artifacts={"nautical.chart": clean_pm},
+                            catalog_root=REPO_ROOT,
+                        )
+                    self.assertEqual(ctx_drill_r.exception.code, "restricted_path_denied")
                 finally:
                     os.chmod(restricted, 0o700)
 
@@ -3360,6 +3374,26 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
             self.assertTrue(ret_stub["ok"])
             self.assertIn("2026-01-01.1", ret_stub["prunable_editions"])
 
+            # OBS-5 (local): Externally deleted active V1 manifest fails closed with 0 shared-asset deletions.
+            pub_obs5 = root / "pub_obs5"
+            pub_obs5.mkdir()
+            _seed_local_published(
+                pub_obs5,
+                edition="2026-01-01.1",
+                asset_id="basemap.shared",
+                filename="shared.pmtiles",
+                payload=self.pm1,
+                set_current=False,
+            )
+            _seed_local_published(pub_obs5, edition="2026-12-16.1", payload=self.pm2, set_current=True)
+            (pub_obs5 / "manifests" / "2026-12-16.1" / "manifest.json").unlink()
+            with self.assertRaises(PipelineRejectionError) as ctx_obs5_loc:
+                apply_retention(pub_obs5, retain=1, dry_run=False)
+            self.assertEqual(ctx_obs5_loc.exception.code, "unreadable_retained_manifest")
+            self.assertTrue(
+                (pub_obs5 / "editions" / "basemap.shared" / "2026-01-01.1" / "shared.pmtiles").is_file()
+            )
+
             # 3. OBS-2 & OBS-3: Empty-quoted ETag '""' rejected BEFORE S3 PUT; S3-only verify rejects
             # Compression.UNKNOWN PMTiles; local & S3 verify reject manifest edition mismatch with catalog_root=None.
             s3, cfg = self._start_s3_pair(root)
@@ -3452,6 +3486,17 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
                 rep_loc_mm = verify_published(published_dir=pub_cli, catalog_root=None)
                 self.assertFalse(rep_loc_mm["ok"])
                 self.assertFalse(rep_loc_mm["checks"]["edition_manifest"]["ok"])
+
+                # OBS-5 (S3): Externally deleted active V1 manifest fails closed with 0 deleted assets.
+                raw_pub_client.delete_object("manifests/2026-12-16.1/manifest.json")
+                _, pub_ret_store = build_builder_s3_stores(cfg, allow_retention_delete=True)
+                with self.assertRaises(PipelineRejectionError) as ctx_obs5_s3:
+                    apply_retention_s3(pub_ret_store, retain=1, dry_run=False)
+                self.assertEqual(ctx_obs5_s3.exception.code, "unreadable_retained_manifest")
+                self.assertEqual(
+                    pub_ret_store.head_object("editions/nautical.chart/2026-12-15.1/chart.pmtiles").size,
+                    len(self.pm1),
+                )
             finally:
                 s3.stop()
 

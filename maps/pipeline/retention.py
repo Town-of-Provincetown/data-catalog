@@ -183,6 +183,7 @@ def apply_retention(
 
     # Discover all published editions and asset keys safely without following symlinks.
     all_editions: set[str] = set()
+    history_editions: set[str] = set()
     editions_asset_keys: dict[str, list[str]] = {}
 
     manifests_dir = pub_root / "manifests"
@@ -195,7 +196,9 @@ def apply_retention(
                     if hfile.is_symlink() or not hfile.is_file() or not hfile.name.endswith(".json"):
                         continue
                     try:
-                        all_editions.add(validate_edition(hfile.name[:-5]))
+                        h_ed = validate_edition(hfile.name[:-5])
+                        all_editions.add(h_ed)
+                        history_editions.add(h_ed)
                     except ValueError:
                         continue
             elif entry.is_dir():
@@ -228,7 +231,11 @@ def apply_retention(
     )
 
     # Build the complete set of protected asset keys across EVERY retained manifest.
-    # Fail closed before deleting any object if any retained manifest is structurally corrupt.
+    # Fail closed before deleting any object if any retained manifest is structurally corrupt
+    # or an active V1 / verified retained manifest was externally deleted.
+    is_v1_pointer = isinstance(current_doc, Mapping) and (
+        "schema_version" in current_doc or "manifest_sha256" in current_doc
+    )
     protected_asset_keys: set[str] = set()
     parsed_retained: list[tuple[str, str, Mapping[str, Any]]] = []
     for ret_ed in retained_editions:
@@ -236,7 +243,16 @@ def apply_retention(
         m_key = published_manifest_key(ret_ed)
         try:
             raw_m = read_bytes_safe(pub_root, m_key)
-        except FileNotFoundError:
+        except FileNotFoundError as exc:
+            ver_path = pub_root / "manifests" / ret_ed / "verification.json"
+            has_verification = ret_ed in history_editions or (
+                ver_path.is_file() and not ver_path.is_symlink()
+            )
+            if (ret_ed == active_edition and is_v1_pointer) or has_verification:
+                raise PipelineRejectionError(
+                    f"Refusing retention cleanup: retained manifest {m_key!r} is missing",
+                    code="unreadable_retained_manifest",
+                ) from exc
             continue
         try:
             parsed_m = parse_json_strict(raw_m.decode("utf-8"), source=m_key)
@@ -251,10 +267,6 @@ def apply_retention(
                 code="unreadable_retained_manifest",
             )
         parsed_retained.append((ret_ed, m_key, parsed_m))
-
-    is_v1_pointer = isinstance(current_doc, Mapping) and (
-        "schema_version" in current_doc or "manifest_sha256" in current_doc
-    )
     any_v1_manifest = any(
         ("assets" in m_doc or "schema_version" in m_doc) for _, _, m_doc in parsed_retained
     )
@@ -450,6 +462,7 @@ def apply_retention_s3(
     )
 
     all_editions: set[str] = set()
+    history_editions: set[str] = set()
     editions_asset_objects: dict[str, list[tuple[str, int]]] = {}
     editions_meta_objects: dict[str, list[tuple[str, int]]] = {}
 
@@ -469,6 +482,7 @@ def apply_retention_s3(
             try:
                 ed = validate_edition(parts[2][:-5])
                 all_editions.add(ed)
+                history_editions.add(ed)
                 editions_meta_objects.setdefault(ed, []).append((key, obj.size))
             except ValueError:
                 continue
@@ -488,7 +502,11 @@ def apply_retention_s3(
     )
 
     # Parse every retained manifest to protect shared assets referenced across editions.
-    # Fail closed before deleting any S3 object if any retained manifest is structurally corrupt.
+    # Fail closed before deleting any S3 object if any retained manifest is structurally corrupt
+    # or an active V1 / verified retained manifest was externally deleted.
+    is_v1_pointer = isinstance(current_doc, Mapping) and (
+        "schema_version" in current_doc or "manifest_sha256" in current_doc
+    )
     protected_asset_keys: set[str] = set()
     for ret_ed in retained_editions:
         for key, _sz in editions_asset_objects.get(ret_ed, ()):
@@ -496,7 +514,12 @@ def apply_retention_s3(
         m_key = published_manifest_key(ret_ed)
         try:
             resp = published_store.get_object(m_key)
-        except ObjectNotFoundError:
+        except ObjectNotFoundError as exc:
+            if (ret_ed == active_edition and is_v1_pointer) or (ret_ed in history_editions):
+                raise PipelineRejectionError(
+                    f"Refusing retention cleanup: retained manifest {m_key!r} is missing",
+                    code="unreadable_retained_manifest",
+                ) from exc
             continue
         try:
             parsed_m = parse_json_strict(resp.body.decode("utf-8"), source=m_key)

@@ -250,7 +250,7 @@ def _matches_forbidden_runtime_candidate(candidate: str) -> bool:
             return True
         if "xn--" in host and _FORBIDDEN_RUNTIME_TOKEN in _decode_idna_host(host):
             return True
-    elif "xn--" in candidate.lower():
+    if "xn--" in candidate.lower():
         decoded_cand = _XN_LABEL_RE.sub(
             lambda m: _decode_idna_host(m.group(0).lower()), candidate
         )

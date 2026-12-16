@@ -309,6 +309,16 @@ def run_worker_build(
             "Refusing published_dir located inside restricted directory",
             code="restricted_path_denied",
         )
+    if manifest_path is not None and path_is_inside_directory(manifest_path, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing candidate manifest located inside restricted directory",
+            code="restricted_path_denied",
+        )
+    if source_dir is not None and path_is_inside_directory(source_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing source_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
     cand_root = ensure_safe_directory(cfg.candidate_dir, label="candidate_dir", create=True)
     pub_root = ensure_safe_directory(cfg.published_dir, label="published_dir", create=True)
 
@@ -546,6 +556,17 @@ def run_failed_build_drill(
 ) -> dict[str, Any]:
     """Rehearse injected build failures and prove the active release remains bit-for-bit readable."""
     started = time.monotonic()
+    restricted_guard = os.environ.get("MAPS_RESTRICTED_DIR") or os.environ.get("RESTRICTED_DIR")
+    if path_is_inside_directory(published_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing published_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
+    if path_is_inside_directory(candidate_dir, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing candidate_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
     pub_root = ensure_safe_directory(published_dir, label="published_dir", create=False)
     cand_root = ensure_safe_directory(candidate_dir, label="candidate_dir", create=True)
 

@@ -1,0 +1,117 @@
+{
+  "assets": [
+    {
+      "bounds": [
+        -70.227075,
+        42.022799,
+        -70.146988,
+        42.079287
+      ],
+      "contains_elevation_or_depth": false,
+      "crs": "EPSG:3857",
+      "data_kind": "static",
+      "delivery_mode": "hosted",
+      "description": "Multi-layer MVT v2.1 PMTiles v3 archive containing layers roads, trails, pier, and coastal_structures with stable IDs and strict exclusion of private operational assets and telemetry.",
+      "edition": "2026-12-16.1",
+      "encoding": "mvt",
+      "feature_id_field": "id",
+      "format": "pmtiles",
+      "id": "local.roads-pier",
+      "kind": "vector",
+      "limitations": [
+        "Planimetric vector geometry only; private operational utilities, withheld floats, and telemetry are strictly excluded.",
+        "Legacy unverified pier MLW datum offsets are quarantined and excluded from horizontal vector geometry.",
+        "Zoom-gated z11-z17 label rules suppress regional Protomaps NE street labels at z14+ and enforce text-allow-overlap: false."
+      ],
+      "maxzoom": 17,
+      "minzoom": 11,
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.roads"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "infrastructure.pier"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "coast.structures"
+        }
+      ],
+      "quantity": "transportation_and_coastal_structures",
+      "resolution": {
+        "description": "z11-z17 MVT v2.1 vector tiles (extent 4096) aligned to EPSG:2249 via us_noaa_nehpgn.tif"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "MassDOT \u00b7 MassGIS \u00b7 OpenStreetMap contributors (ODbL) \u00b7 Town of Provincetown Marine Department",
+        "display_warning": "Public transportation, pier engineering reference, and coastal structures for planning and mapping only; not for navigation or utility excavation.",
+        "fields": [
+          "id",
+          "feature_id",
+          "layer",
+          "name",
+          "cls",
+          "oneway",
+          "category",
+          "zone",
+          "bent_num",
+          "station_ft",
+          "width_ft",
+          "length_ft",
+          "provenance_class",
+          "source"
+        ],
+        "license": "MassDOT/MassGIS Public Open Data; OpenStreetMap ODbL-1.0; Town of Provincetown Public Engineering Reference",
+        "redistribution": "permitted"
+      },
+      "sha256": "76e7e04fc34422ce1af5dbcac77d036afa914dd18059abcb11972d79282317d3",
+      "size_bytes": 443968,
+      "source_editions": [
+        {
+          "provider": "MassDOT / MassGIS",
+          "source": "MassDOTRoads_gdb FeatureServer/0 (CITY=242)",
+          "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/MassDOTRoads_gdb/FeatureServer/0/query",
+          "vintage": "2026"
+        },
+        {
+          "provider": "OpenStreetMap contributors",
+          "source": "Province Lands bike trails and KPVC Runway 07/25 (ODbL)",
+          "url": "https://overpass.openstreetmap.fr/api/interpreter",
+          "vintage": "2026"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "provider": "Town of Provincetown Marine Department",
+          "source": "products/pier/data/pier_reference.geojson (93 public features, BCE 33925-01 / TP-090)"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "provider": "Town of Provincetown / OpenStreetMap / USGS 3DEP",
+          "source": "products/terrain/data/coastal_structures.geojson (6 coastal structures)"
+        }
+      ],
+      "source_layers": [
+        "roads",
+        "trails",
+        "pier",
+        "coastal_structures"
+      ],
+      "synthetic": false,
+      "title": "Provincetown Roads, Trails, Public Pier Geometry, and Coastal Structures (MVT PMTiles z11-z17)",
+      "units": "unitless",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/local.roads-pier/2026-12-16.1/roads-pier.pmtiles",
+      "working_crs": "EPSG:2249"
+    }
+  ],
+  "catalog_revision": "v1.0.0",
+  "description": "Versioned public vector tiles reconciling 785 Provincetown road, bike trail, and KPVC runway segments (MassDOT/MassGIS and OpenStreetMap), 93 cleared public MacMillan Pier features (70 bents, 14 decks/floats/buildings, 9 BCE control points), and 6 coastal structures, with zoom-gated z11-z17 label deduplication.",
+  "edition": "2026-12-16.1",
+  "manifest_id": "local-roads-pier",
+  "published_at": "2026-12-16T12:00:00Z",
+  "schema_version": 1,
+  "status": "published",
+  "title": "Provincetown Public Roads, Paths, MacMillan Pier Geometry, and Coastal Structures"
+}

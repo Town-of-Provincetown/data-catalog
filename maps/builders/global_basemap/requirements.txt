@@ -1,6 +1,6 @@
 pyogrio==0.13.0
-shapely==2.2.0
-pyproj==3.8.0
+shapely>=2.1.2,<2.3
+pyproj>=3.7.2,<3.9
 mercantile==1.2.1
 mapbox-vector-tile==2.3.0
 pmtiles==3.8.2

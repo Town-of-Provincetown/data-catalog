@@ -17,6 +17,7 @@ import os
 import shutil
 import tempfile
 import threading
+import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,7 @@ from maps.server.pmtiles import (
     TileType,
     decode_directory,
     find_tile_entry,
+    tileid_to_zxy,
     zxy_to_tileid,
 )
 
@@ -277,9 +279,20 @@ def _decompress_pmtiles_bytes(data: bytes, compression: Compression) -> bytes:
     if compression is Compression.GZIP:
         try:
             return gzip.decompress(data)
-        except OSError as exc:
+        except (OSError, zlib.error) as exc:
             raise PMTilesError(f"Gzip decompression failed: {exc}") from exc
     raise PMTilesError(f"Unsupported PMTiles compression: {compression.name}")
+
+
+def _decode_pmtiles_directory(
+    data: bytes,
+    *,
+    compression: Compression,
+) -> list[DirectoryEntry]:
+    try:
+        return decode_directory(data, compression=compression)
+    except (OSError, zlib.error) as exc:
+        raise PMTilesError(f"Directory decompression failed: {exc}") from exc
 
 
 def read_pmtiles_header(path: Path | str) -> PMTilesHeader:
@@ -324,7 +337,7 @@ def read_pmtiles_tile(
         root_raw = fh.read(hdr.root_dir_length)
         if len(root_raw) != hdr.root_dir_length:
             raise PMTilesError("Truncated PMTiles root directory")
-        entries: Sequence[DirectoryEntry] = decode_directory(
+        entries: Sequence[DirectoryEntry] = _decode_pmtiles_directory(
             root_raw, compression=hdr.internal_compression
         )
         tile_entry: DirectoryEntry | None = None
@@ -339,7 +352,7 @@ def read_pmtiles_tile(
             leaf_raw = fh.read(found.length)
             if len(leaf_raw) != found.length:
                 raise PMTilesError("Truncated PMTiles leaf directory")
-            entries = decode_directory(leaf_raw, compression=hdr.internal_compression)
+            entries = _decode_pmtiles_directory(leaf_raw, compression=hdr.internal_compression)
         else:
             raise PMTilesError("Exceeded PMTiles v3 maximum leaf directory depth")
 
@@ -470,22 +483,39 @@ def verify_pmtiles(
             # Decode root directory.
             fh.seek(header.root_dir_offset)
             root_raw = fh.read(header.root_dir_length)
-            root_entries = decode_directory(root_raw, compression=header.internal_compression)
+            if len(root_raw) != header.root_dir_length:
+                return _fail("Truncated PMTiles root directory")
+            root_entries = _decode_pmtiles_directory(
+                root_raw, compression=header.internal_compression
+            )
 
-            # Traverse & validate leaf directories (and collect sample tile pointers including tail).
+            # Traverse & validate leaf directories (tracking observed zoom bounds and sample tiles).
             leaf_dir_count = 0
             first_tile_entry: DirectoryEntry | None = None
             last_tile_entry: DirectoryEntry | None = None
             tail_tile_entry: DirectoryEntry | None = None
             tail_end = -1
+            min_tile_id: int | None = None
+            max_tile_id: int | None = None
 
             def _record_tile_entry(ent: DirectoryEntry) -> None:
                 nonlocal first_tile_entry, last_tile_entry, tail_tile_entry, tail_end
-                if ent.offset + ent.length > header.tile_data_length:
+                nonlocal min_tile_id, max_tile_id
+                if ent.tile_id < 0 or ent.run_length <= 0:
+                    raise PMTilesError(
+                        f"Invalid tile directory entry: tile_id={ent.tile_id}, run_length={ent.run_length}"
+                    )
+                if ent.offset < 0 or ent.length < 0 or ent.offset + ent.length > header.tile_data_length:
                     raise PMTilesError(
                         f"Tile entry {ent.tile_id} slice [{ent.offset}, {ent.offset + ent.length}) "
                         f"exceeds tile_data_length {header.tile_data_length}"
                     )
+                start_id = ent.tile_id
+                end_id = ent.tile_id + ent.run_length - 1
+                if min_tile_id is None or start_id < min_tile_id:
+                    min_tile_id = start_id
+                if max_tile_id is None or end_id > max_tile_id:
+                    max_tile_id = end_id
                 if first_tile_entry is None:
                     first_tile_entry = ent
                 last_tile_entry = ent
@@ -494,25 +524,46 @@ def verify_pmtiles(
                     tail_end = end_pos
                     tail_tile_entry = ent
 
-            for entry in root_entries:
-                if entry.run_length == 0:
-                    leaf_dir_count += 1
-                    if entry.offset + entry.length > header.leaf_dirs_length:
-                        return _fail(
-                            f"Leaf pointer {entry.tile_id} exceeds leaf_dirs_length {header.leaf_dirs_length}"
-                        )
-                    fh.seek(header.leaf_dirs_offset + entry.offset)
-                    leaf_raw = fh.read(entry.length)
-                    leaf_entries = decode_directory(leaf_raw, compression=header.internal_compression)
-                    for le in leaf_entries:
-                        if le.run_length > 0:
-                            _record_tile_entry(le)
-                        elif le.offset + le.length > header.leaf_dirs_length:
-                            return _fail(
-                                f"Nested leaf pointer {le.tile_id} exceeds leaf_dirs_length"
+            def _walk_directory(entries: Sequence[DirectoryEntry], depth: int) -> None:
+                nonlocal leaf_dir_count
+                for entry in entries:
+                    if entry.run_length == 0:
+                        if depth >= MAX_LEAF_DEPTH:
+                            raise PMTilesError("Exceeded PMTiles v3 maximum leaf directory depth")
+                        leaf_dir_count += 1
+                        if (
+                            entry.offset < 0
+                            or entry.length <= 0
+                            or entry.offset + entry.length > header.leaf_dirs_length
+                        ):
+                            raise PMTilesError(
+                                f"Leaf pointer {entry.tile_id} slice [{entry.offset}, {entry.offset + entry.length}) "
+                                f"exceeds leaf_dirs_length {header.leaf_dirs_length}"
                             )
-                else:
-                    _record_tile_entry(entry)
+                        fh.seek(header.leaf_dirs_offset + entry.offset)
+                        leaf_raw = fh.read(entry.length)
+                        if len(leaf_raw) != entry.length:
+                            raise PMTilesError(
+                                f"Truncated leaf directory at offset {entry.offset}"
+                            )
+                        leaf_entries = _decode_pmtiles_directory(
+                            leaf_raw, compression=header.internal_compression
+                        )
+                        _walk_directory(leaf_entries, depth + 1)
+                    else:
+                        _record_tile_entry(entry)
+
+            _walk_directory(root_entries, 0)
+
+            if min_tile_id is None or max_tile_id is None:
+                return _fail("PMTiles directories contain 0 tile entries")
+            observed_min_zoom, _, _ = tileid_to_zxy(min_tile_id)
+            observed_max_zoom, _, _ = tileid_to_zxy(max_tile_id)
+            if observed_min_zoom < header.min_zoom or observed_max_zoom > header.max_zoom:
+                return _fail(
+                    f"Directory tile zoom range [{observed_min_zoom}, {observed_max_zoom}] "
+                    f"exceeds header zoom bounds [{header.min_zoom}, {header.max_zoom}]"
+                )
 
             # Decode and validate metadata JSON.
             metadata: dict[str, Any] = {}
@@ -522,9 +573,13 @@ def verify_pmtiles(
                 meta_text = _decompress_pmtiles_bytes(
                     meta_raw, header.internal_compression
                 ).decode("utf-8")
+                if "pierkeeper" in meta_text.lower():
+                    return _fail("PMTiles metadata contains forbidden 'pierkeeper' reference")
                 parsed_meta = json.loads(meta_text)
                 if not isinstance(parsed_meta, dict):
                     return _fail("PMTiles metadata JSON must be an object")
+                if "pierkeeper" in json.dumps(parsed_meta, ensure_ascii=False).lower():
+                    return _fail("PMTiles metadata contains forbidden 'pierkeeper' reference")
                 metadata = parsed_meta
 
             vector_layers = _extract_vector_layers(metadata)
@@ -559,7 +614,16 @@ def verify_pmtiles(
                     inspect_mvt_layer_names(mvt_bytes)
                     samples_checked += 1
 
-    except (PMTilesError, ValueError, OSError, EOFError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (
+        PMTilesError,
+        ValueError,
+        OverflowError,
+        OSError,
+        EOFError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        zlib.error,
+    ) as exc:
         return _fail(f"PMTiles structural verification failed: {exc}")
 
     # Optional manifest alignment checks (pure stdlib JSON read).
@@ -568,6 +632,7 @@ def verify_pmtiles(
     manifest_minzoom: int | None = None
     manifest_maxzoom: int | None = None
     manifest_bounds: tuple[float, float, float, float] | None = None
+    manifest_layers: list[str] = []
     if manifest_path is not None:
         mp = Path(manifest_path)
         if not mp.is_file():
@@ -589,6 +654,11 @@ def verify_pmtiles(
             manifest_maxzoom = asset["maxzoom"]
         if isinstance(asset.get("bounds"), list) and len(asset["bounds"]) == 4:
             manifest_bounds = tuple(float(c) for c in asset["bounds"])
+        raw_source_layers = asset.get("source_layers")
+        if isinstance(raw_source_layers, list):
+            manifest_layers = [
+                layer for layer in raw_source_layers if isinstance(layer, str) and layer.strip()
+            ]
 
     # Compute streaming SHA-256 and validate checksum & size expectations.
     actual_sha256 = sha256_file(p)
@@ -609,10 +679,28 @@ def verify_pmtiles(
         return _fail(f"Header min_zoom {header.min_zoom} != expected {minz_req}")
     if maxz_req is not None and header.max_zoom != maxz_req:
         return _fail(f"Header max_zoom {header.max_zoom} != expected {maxz_req}")
+    if minz_req is not None and observed_min_zoom < minz_req:
+        return _fail(
+            f"Directory contains tile at zoom {observed_min_zoom} < expected minzoom {minz_req}"
+        )
+    if maxz_req is not None and observed_max_zoom > maxz_req:
+        return _fail(
+            f"Directory contains tile at zoom {observed_max_zoom} > expected maxzoom {maxz_req}"
+        )
 
-    if required_layers:
+    effective_required_layers: list[str] = []
+    seen_req_lower: set[str] = set()
+    for layer in (*(required_layers or ()), *manifest_layers):
+        lower = layer.lower()
+        if lower not in seen_req_lower:
+            seen_req_lower.add(lower)
+            effective_required_layers.append(layer)
+
+    if effective_required_layers:
         present_lower = {layer.lower() for layer in vector_layers}
-        missing = [layer for layer in required_layers if layer.lower() not in present_lower]
+        missing = [
+            layer for layer in effective_required_layers if layer.lower() not in present_lower
+        ]
         if missing:
             return _fail(
                 f"PMTiles metadata missing required vector_layers {missing} (found {vector_layers})"
@@ -639,6 +727,8 @@ def verify_pmtiles(
         "clustered": header.clustered,
         "min_zoom": header.min_zoom,
         "max_zoom": header.max_zoom,
+        "observed_min_zoom": observed_min_zoom,
+        "observed_max_zoom": observed_max_zoom,
         "bounds": [round(c, 7) for c in header.bounds],
         "center": [round(header.center[0], 7), round(header.center[1], 7), header.center[2]],
         "addressed_tiles_count": header.addressed_tiles_count,

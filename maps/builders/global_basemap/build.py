@@ -438,7 +438,7 @@ def build_global_manifest(
     filename: str = DEFAULT_FILENAME,
     sources_cfg: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build a #191-validated global basemap manifest dictionary (zero PierKeeper strings)."""
+    """Build a #191-validated global basemap manifest dictionary (zero external-tool strings)."""
     cfg = sources_cfg if sources_cfg is not None else load_sources()
     base = public_base_url.rstrip("/")
     asset_url = f"{base}/v1/maps/editions/{ASSET_ID}/{edition}/{filename}"

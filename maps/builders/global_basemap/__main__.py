@@ -2,7 +2,7 @@
 
 Usage::
 
-    python -B -m maps.builders.global_basemap build --output /path/to/global-basemap.pmtiles --cache-dir /tmp/ne
+    python -B -m maps.builders.global_basemap build --output /path/to/global-basemap.pmtiles --cache-dir <cache-dir>
     python -B -m maps.builders.global_basemap verify --archive /path/to/global-basemap.pmtiles [--manifest manifest.json]
     python -B -m maps.builders.global_basemap telemetry --archive /path/to/global-basemap.pmtiles [--output telemetry.json]
 """

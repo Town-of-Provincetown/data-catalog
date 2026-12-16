@@ -7,12 +7,15 @@ while live MVT/PMTiles encoding tests additionally run when builder wheels are i
 
 from __future__ import annotations
 
+import dataclasses
+import gzip
 import importlib.util
 import json
 import math
 import re
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from maps.builders.global_basemap import (
@@ -43,9 +46,12 @@ from maps.builders.global_basemap._tiles import (
 )
 from maps.builders.global_basemap.build import MANIFEST_PATH, SOURCES_PATH, TELEMETRY_PATH
 from maps.server.pmtiles import (
+    HEADER_SIZE,
     Compression,
+    PMTilesHeader,
     TileType,
     build_pmtiles_v3,
+    decode_directory,
     encode_varint,
 )
 from maps.validate import validate_manifest_file
@@ -238,6 +244,265 @@ class PMTilesVerifierAndTelemetryTests(unittest.TestCase):
             # Missing required layer rejected.
             missing_layer_res = verify_pmtiles(valid_pm, required_layers=("land", "does_not_exist"))
             self.assertFalse(missing_layer_res["ok"])
+
+    @staticmethod
+    def _flip_deflate_for_zlib_error(raw: bytes, offset: int, length: int) -> bytes:
+        """Flip an interior GZIP deflate byte so raw gzip.decompress raises zlib.error."""
+        blob = raw[offset : offset + length]
+        for idx in range(10, max(10, length - 8)):
+            mutated = blob[:idx] + bytes([blob[idx] ^ 0xFF]) + blob[idx + 1 :]
+            try:
+                gzip.decompress(mutated)
+            except zlib.error:
+                return raw[:offset] + mutated + raw[offset + length :]
+            except OSError:
+                continue
+        raise AssertionError(f"Could not trigger zlib.error inside gzip slice [{offset}, {offset + length})")
+
+    def test_verify_pmtiles_rejects_interior_deflate_bitflips_without_zlib_crash(self) -> None:
+        tiles = {}
+        for z in range(0, 4):
+            n = 1 << z
+            for x in range(n):
+                for y in range(n):
+                    tiles[(z, x, y)] = _make_mvt_tile_wire(
+                        ["land", "ocean", "boundaries", "places"],
+                        pad_bytes=512,
+                        seed=f"deflate:{z}/{x}/{y}",
+                    )
+        meta = {
+            "name": "Fixture Global Deflate Robustness Test",
+            "description": (
+                "Deterministic multi-zoom vector tile archive with leaf directories "
+                "used to verify interior deflate corruption handling across every GZIP section."
+            ),
+            "vector_layers": [
+                {"id": layer, "minzoom": 0, "maxzoom": 3, "fields": {"name": "String"}}
+                for layer in REQUIRED_LAYERS
+            ],
+        }
+        raw = build_pmtiles_v3(
+            tiles,
+            metadata=meta,
+            bounds=GLOBAL_BOUNDS,
+            center=(-45.0, 42.0, 2),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+            force_leaf_threshold=4,
+        )
+        hdr = PMTilesHeader.unpack(raw[:HEADER_SIZE])
+        root_entries = decode_directory(
+            raw[hdr.root_dir_offset : hdr.root_dir_offset + hdr.root_dir_length],
+            compression=hdr.internal_compression,
+        )
+        first_leaf = next((e for e in root_entries if e.run_length == 0), None)
+        self.assertIsNotNone(first_leaf, "Expected leaf directory with force_leaf_threshold=4")
+        assert first_leaf is not None
+        leaf_entries = decode_directory(
+            raw[hdr.leaf_dirs_offset + first_leaf.offset : hdr.leaf_dirs_offset + first_leaf.offset + first_leaf.length],
+            compression=hdr.internal_compression,
+        )
+        first_tile = next(e for e in leaf_entries if e.run_length > 0)
+
+        sections = (
+            ("root_dir", hdr.root_dir_offset, hdr.root_dir_length),
+            ("leaf_dir", hdr.leaf_dirs_offset + first_leaf.offset, first_leaf.length),
+            ("metadata", hdr.metadata_offset, hdr.metadata_length),
+            ("tile_data", hdr.tile_data_offset + first_tile.offset, first_tile.length),
+        )
+        with tempfile.TemporaryDirectory(prefix="test_m3_zlib_") as tmp:
+            troot = Path(tmp)
+            for label, off, length in sections:
+                mutated = self._flip_deflate_for_zlib_error(raw, off, length)
+                bad_pm = troot / f"corrupt_{label}.pmtiles"
+                bad_pm.write_bytes(mutated)
+                res = verify_pmtiles(bad_pm)
+                self.assertFalse(res["ok"], f"{label} deflate corruption unexpectedly accepted: {res}")
+                with self.assertRaises(ValueError, msg=f"{label} strict=True must raise ValueError, not zlib.error"):
+                    verify_pmtiles(bad_pm, strict=True)
+
+    def test_verify_pmtiles_rejects_forbidden_pierkeeper_metadata(self) -> None:
+        tiles = {(0, 0, 0): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=64)}
+        base_vls = [{"id": layer, "minzoom": 0, "maxzoom": 0, "fields": {}} for layer in REQUIRED_LAYERS]
+        plain_raw = build_pmtiles_v3(
+            tiles,
+            metadata={"name": "Fixture Global", "source": "PierKeeper legacy export", "vector_layers": base_vls},
+            bounds=GLOBAL_BOUNDS,
+            center=(-45.0, 42.0, 0),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+
+        # Also craft an archive with Unicode-escaped \u0070ierkeeper in raw metadata JSON.
+        clean_raw = build_pmtiles_v3(
+            tiles,
+            metadata={"name": "Fixture Global", "vector_layers": base_vls},
+            bounds=GLOBAL_BOUNDS,
+            center=(-45.0, 42.0, 0),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        clean_hdr = PMTilesHeader.unpack(clean_raw[:HEADER_SIZE])
+        escaped_meta_json = (
+            '{"name":"Fixture Global","note":"\\u0070ierkeeper",'
+            + '"vector_layers":'
+            + json.dumps(base_vls)
+            + "}"
+        ).encode("utf-8")
+        escaped_meta_gz = gzip.compress(escaped_meta_json, mtime=0)
+        new_tile_off = clean_hdr.metadata_offset + len(escaped_meta_gz)
+        escaped_hdr = dataclasses.replace(
+            clean_hdr,
+            metadata_length=len(escaped_meta_gz),
+            leaf_dirs_offset=new_tile_off,
+            tile_data_offset=new_tile_off,
+        )
+        escaped_raw = (
+            escaped_hdr.pack()
+            + clean_raw[HEADER_SIZE : clean_hdr.metadata_offset]
+            + escaped_meta_gz
+            + clean_raw[clean_hdr.tile_data_offset :]
+        )
+
+        with tempfile.TemporaryDirectory(prefix="test_m3_pk_") as tmp:
+            troot = Path(tmp)
+            for label, payload in (("plain", plain_raw), ("unicode_escaped", escaped_raw)):
+                pk_pm = troot / f"pk_{label}.pmtiles"
+                pk_pm.write_bytes(payload)
+                pk_sha = sha256_file(pk_pm)
+
+                res_with_sha = verify_pmtiles(
+                    pk_pm,
+                    expected_sha256=pk_sha,
+                    expected_minzoom=0,
+                    expected_maxzoom=0,
+                    required_layers=REQUIRED_LAYERS,
+                    expected_bounds=GLOBAL_BOUNDS,
+                )
+                self.assertFalse(res_with_sha["ok"], f"{label} forbidden metadata accepted with matching SHA")
+                self.assertIn("pierkeeper", res_with_sha["error"].lower())
+
+                res_nosha = verify_pmtiles(pk_pm)
+                self.assertFalse(res_nosha["ok"], f"{label} forbidden metadata accepted without SHA")
+                self.assertIn("pierkeeper", res_nosha["error"].lower())
+
+    def test_verify_pmtiles_rejects_lying_header_directory_zoom_bounds(self) -> None:
+        meta = {
+            "name": "Fixture Global Lying Zoom",
+            "vector_layers": [{"id": layer, "minzoom": 0, "maxzoom": 4, "fields": {}} for layer in REQUIRED_LAYERS],
+        }
+        tiles_0_4 = {
+            (0, 0, 0): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=32, seed="z0"),
+            (3, 2, 2): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=32, seed="z3"),
+            (4, 5, 5): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=32, seed="z4"),
+        }
+        for x in range(8):
+            tiles_0_4.setdefault((3, x, 2), _make_mvt_tile_wire(["land", "ocean"], pad_bytes=32, seed=f"z3_{x}"))
+        raw_0_4 = build_pmtiles_v3(
+            tiles_0_4,
+            metadata=meta,
+            bounds=GLOBAL_BOUNDS,
+            center=(-45.0, 42.0, 2),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+            force_leaf_threshold=4,
+        )
+        hdr_0_4 = PMTilesHeader.unpack(raw_0_4[:HEADER_SIZE])
+        lying_max_raw = dataclasses.replace(hdr_0_4, max_zoom=3).pack() + raw_0_4[HEADER_SIZE:]
+
+        tiles_2_4 = {
+            (2, 1, 1): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=32, seed="z2"),
+            (3, 2, 2): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=32, seed="z3"),
+            (4, 5, 5): _make_mvt_tile_wire(["land", "ocean", "boundaries", "places"], pad_bytes=32, seed="z4"),
+        }
+        raw_2_4 = build_pmtiles_v3(
+            tiles_2_4,
+            metadata=meta,
+            bounds=GLOBAL_BOUNDS,
+            center=(-45.0, 42.0, 3),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        hdr_2_4 = PMTilesHeader.unpack(raw_2_4[:HEADER_SIZE])
+        lying_min_raw = dataclasses.replace(hdr_2_4, min_zoom=3).pack() + raw_2_4[HEADER_SIZE:]
+
+        with tempfile.TemporaryDirectory(prefix="test_m3_lying_zoom_") as tmp:
+            troot = Path(tmp)
+            lying_max_pm = troot / "lying_max.pmtiles"
+            lying_max_pm.write_bytes(lying_max_raw)
+            lying_max_sha = sha256_file(lying_max_pm)
+
+            res_max_noexp = verify_pmtiles(lying_max_pm)
+            self.assertFalse(res_max_noexp["ok"])
+            self.assertIn("zoom", res_max_noexp["error"].lower())
+
+            res_max_exp = verify_pmtiles(
+                lying_max_pm,
+                expected_sha256=lying_max_sha,
+                expected_minzoom=0,
+                expected_maxzoom=3,
+                required_layers=REQUIRED_LAYERS,
+                expected_bounds=GLOBAL_BOUNDS,
+            )
+            self.assertFalse(res_max_exp["ok"])
+
+            lying_min_pm = troot / "lying_min.pmtiles"
+            lying_min_pm.write_bytes(lying_min_raw)
+            lying_min_sha = sha256_file(lying_min_pm)
+
+            res_min_noexp = verify_pmtiles(lying_min_pm)
+            self.assertFalse(res_min_noexp["ok"])
+            self.assertIn("zoom", res_min_noexp["error"].lower())
+
+            res_min_exp = verify_pmtiles(
+                lying_min_pm,
+                expected_sha256=lying_min_sha,
+                expected_minzoom=3,
+                expected_maxzoom=4,
+                required_layers=REQUIRED_LAYERS,
+                expected_bounds=GLOBAL_BOUNDS,
+            )
+            self.assertFalse(res_min_exp["ok"])
+
+    def test_verify_pmtiles_enforces_manifest_source_layers_without_required_layers(self) -> None:
+        tiles = {(0, 0, 0): _make_mvt_tile_wire(["land", "ocean"], pad_bytes=64)}
+        meta = {
+            "name": "Fixture Missing Layers",
+            "vector_layers": [
+                {"id": "land", "minzoom": 0, "maxzoom": 0, "fields": {}},
+                {"id": "ocean", "minzoom": 0, "maxzoom": 0, "fields": {}},
+            ],
+        }
+        raw = build_pmtiles_v3(
+            tiles,
+            metadata=meta,
+            bounds=GLOBAL_BOUNDS,
+            center=(-45.0, 42.0, 0),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        with tempfile.TemporaryDirectory(prefix="test_m3_mf_layers_") as tmp:
+            troot = Path(tmp)
+            pm = troot / "global-basemap.pmtiles"
+            pm.write_bytes(raw)
+            sha = sha256_file(pm)
+
+            mf_doc = build_global_manifest(sha256=sha, size_bytes=len(raw))
+            mf_doc["assets"][0]["minzoom"] = 0
+            mf_doc["assets"][0]["maxzoom"] = 0
+            mf_path = troot / "manifest.json"
+            mf_path.write_text(json.dumps(mf_doc, indent=2), encoding="utf-8")
+
+            res = verify_pmtiles(pm, manifest_path=mf_path)
+            self.assertFalse(res["ok"], f"Archive missing manifest source_layers unexpectedly accepted: {res}")
+            self.assertIn("boundaries", res["error"])
+            self.assertIn("places", res["error"])
 
     def test_measure_range_pan_telemetry_proves_partial_http_206_reads(self) -> None:
         with tempfile.TemporaryDirectory(prefix="test_m3_tel_") as tmp:

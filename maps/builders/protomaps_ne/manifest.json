@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "manifest_id": "basemap-protomaps-ne-v5-1",
+  "edition": "2026-12-16.1",
+  "status": "published",
+  "published_at": "2026-12-16T10:50:00Z",
+  "catalog_revision": "v1.0.0",
+  "title": "Detailed New England Protomaps Vector Basemap (V5.1)",
+  "description": "Detailed New England (z0-z14) OpenStreetMap vector basemap extracted directly from pinned Protomaps build 20261216.pmtiles (v4.15.2) across [-74.0, 40.5, -66.5, 47.6].",
+  "assets": [
+    {
+      "id": "basemap.protomaps-new-england",
+      "edition": "2026-12-16.1",
+      "title": "Protomaps New England Vector Basemap (z0-z14)",
+      "description": "Deterministic PMTiles v3 MVT extract over New England (Cape Cod Bay, Provincetown, and regional coastline, settlements, roads, and boundaries) compiled via coalesced HTTP Range extraction with lossless protobuf layer filtering.",
+      "kind": "vector",
+      "format": "pmtiles",
+      "encoding": "mvt",
+      "quantity": "basemap",
+      "delivery_mode": "hosted",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/basemap.protomaps-new-england/2026-12-16.1/protomaps-new-england.pmtiles",
+      "sha256": "fe4861d6ed7756e9a91af410606308b40d2a537783b6efb80a27129c9af4f5e4",
+      "size_bytes": 315022648,
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "minzoom": 0,
+      "maxzoom": 14,
+      "resolution": {
+        "description": "z0-z14 Protomaps OSM vector tiles (earth, water, places, roads, boundaries)"
+      },
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "source_layers": [
+        "earth",
+        "water",
+        "places",
+        "roads",
+        "boundaries"
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "ODbL-1.0",
+        "attribution": "\u00a9 OpenStreetMap contributors; Protomaps",
+        "display_warning": "Not for navigation. Derived from OpenStreetMap via Protomaps for regional coastal and municipal reference display.",
+        "cache": "PMTiles v3 archive served with Accept-Ranges: bytes and immutable edition URLs.",
+        "terms_url": "https://opendatacommons.org/licenses/odbl/1-0/"
+      },
+      "parents": [
+        {
+          "id": "boundaries.municipal",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "id": "protomaps-20261216",
+          "provider": "Protomaps / OpenStreetMap",
+          "edition": "20261216.pmtiles (v4.15.2)",
+          "updated_at": "2026-12-16T04:00:00Z",
+          "url": "https://build.protomaps.com/20261216.pmtiles"
+        }
+      ],
+      "limitations": [
+        "Clipped strictly to New England bounds [-74.0, 40.5, -66.5, 47.6] at z0-z14; clients panning outside these bounds fall back to basemap.global.",
+        "Retains core basemap layers (earth, water, places, roads, boundaries) via lossless top-level protobuf filtering; detailed local Provincetown buildings and municipal overlays are published separately."
+      ]
+    }
+  ]
+}

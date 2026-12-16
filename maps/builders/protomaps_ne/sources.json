@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "provider": "Protomaps / OpenStreetMap",
+  "metadata_url": "https://build-metadata.protomaps.dev/builds.json",
+  "archive_key": "20261216.pmtiles",
+  "archive_url": "https://build.protomaps.com/20261216.pmtiles",
+  "basemaps_version": "4.15.2",
+  "osm_replication_time": "2026-12-16T04:00:00Z",
+  "upstream_checksums": {
+    "b3sum": "12068adc9104c21591250a8a67d160bfc7eeeed40f7b32079a8b48fd069aec0a",
+    "md5sum": "ndJMbrsE4YNlV+DHLsT0jQ=="
+  },
+  "license": "ODbL-1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "attribution": "© OpenStreetMap contributors; Protomaps",
+  "target_bounds": [
+    -74.0,
+    40.5,
+    -66.5,
+    47.6
+  ],
+  "target_center": [
+    -70.1846,
+    42.0528,
+    10
+  ],
+  "minzoom": 0,
+  "maxzoom": 14,
+  "default_layers_mode": "basemap",
+  "basemap_layers": [
+    "earth",
+    "water",
+    "places",
+    "roads",
+    "boundaries"
+  ],
+  "all_upstream_layers": [
+    "boundaries",
+    "buildings",
+    "earth",
+    "landcover",
+    "landuse",
+    "places",
+    "pois",
+    "roads",
+    "water"
+  ],
+  "regeneration_steps": [
+    "1. Verify the pinned build entry in https://build-metadata.protomaps.dev/builds.json matches key 20261216.pmtiles, version 4.15.2, and b3sum/md5sum.",
+    "2. Run: python -B -m maps.builders.protomaps_ne build --output <out>/protomaps-new-england.pmtiles --layers basemap --manifest-out maps/builders/protomaps_ne/manifest.json",
+    "3. Verify the resulting archive: python -B -m maps.builders.protomaps_ne verify --archive <out>/protomaps-new-england.pmtiles --manifest maps/builders/protomaps_ne/manifest.json",
+    "4. Validate the manifest: python -B -m maps.validate maps/builders/protomaps_ne/manifest.json"
+  ]
+}

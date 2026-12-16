@@ -63,7 +63,7 @@ const ALLOWED_ASSET_KINDS = new Set(['vector', 'raster', 'numeric_grid', 'geojso
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 const CONTROL_OR_WS_RE = /[\x00-\x1f\x7f\s]/;
 const MAX_PERCENT_DECODE_ROUNDS = 5;
-const FORBIDDEN_ZONE_RE = /(?:^|\/)(?:map-candidates|map-restricted|candidates?|restricted)(?:\/|$)/i;
+const FORBIDDEN_ZONE_RE = /(?:^|[\/?#])(?:map-candidates|map-restricted|candidates?|restricted)(?:[\/?#]|$)/i;
 const FORBIDDEN_HOST_LABEL_RE = /^(?:map-candidates|map-restricted|candidates?|restricted)$/i;
 const FORBIDDEN_HOST_SUFFIXES = ['.local', '.internal', '.lan', '.' + 'local' + 'host'];
 
@@ -162,6 +162,9 @@ function isIpv6NonGlobal(hextets) {
   if ((hextets[0] & 0xff00) === 0xff00) return true;
   // NAT64 well-known 64:ff9b::/96 & local-use 64:ff9b:1::/48
   if (hextets[0] === 0x0064 && hextets[1] === 0xff9b) return true;
+  // Deprecated 6to4 2002::/16 (can embed private/metadata IPv4) & RFC 3849 documentation 2001:db8::/32
+  if (hextets[0] === 0x2002) return true;
+  if (hextets[0] === 0x2001 && hextets[1] === 0x0db8) return true;
   // Only global unicast 2000::/3 is public
   if ((hextets[0] & 0xe000) !== 0x2000) return true;
   return false;
@@ -185,35 +188,45 @@ function decodeIterativelyAndInspect(rawValue, { checkForbiddenZones = false, re
   if (rejectEncodedDot && /%2e/i.test(rawValue)) {
     throw new CatalogRightsError(`Blocked encoded dot traversal in URL: ${rawValue}`);
   }
-  let current = rawValue;
-  for (let round = 0; round <= MAX_PERCENT_DECODE_ROUNDS; round += 1) {
-    if (round > 0 && CONTROL_CHAR_RE.test(current)) {
-      throw new CatalogRightsError('Blocked percent-decoded control character in URL');
-    }
-    if (current.includes('\\') || current.includes('..')) {
-      throw new CatalogRightsError(`Blocked path traversal segment in URL: ${rawValue}`);
-    }
-    if (checkForbiddenZones) {
-      const pathOnly = current.split(/[?#]/, 1)[0];
-      if (FORBIDDEN_ZONE_RE.test(pathOnly)) {
-        throw new CatalogRightsError(`Blocked candidate or restricted storage zone in URL: ${pathOnly}`);
+
+  // Split literal query/fragment ONCE before percent-decoding so %3F/? and %23/#
+  // in the path can never truncate forbidden-zone or traversal checks on later passes.
+  const qIdx = rawValue.search(/[?#]/);
+  const rawPath = qIdx >= 0 ? rawValue.slice(0, qIdx) : rawValue;
+  const rawTail = qIdx >= 0 ? rawValue.slice(qIdx) : '';
+
+  const inspectPart = (part, inspectZones) => {
+    let current = part;
+    for (let round = 0; round <= MAX_PERCENT_DECODE_ROUNDS; round += 1) {
+      if (round > 0 && CONTROL_CHAR_RE.test(current)) {
+        throw new CatalogRightsError('Blocked percent-decoded control character in URL');
       }
+      if (current.includes('\\') || current.includes('..')) {
+        throw new CatalogRightsError(`Blocked path traversal segment in URL: ${rawValue}`);
+      }
+      if (inspectZones && FORBIDDEN_ZONE_RE.test(current)) {
+        throw new CatalogRightsError(`Blocked candidate or restricted storage zone in URL: ${current}`);
+      }
+      let next;
+      try {
+        next = decodeURIComponent(current);
+      } catch {
+        throw new CatalogManifestError(`Invalid percent-encoding in URL: ${rawValue}`);
+      }
+      if (next === current) {
+        return current;
+      }
+      if (round === MAX_PERCENT_DECODE_ROUNDS) {
+        throw new CatalogRightsError(`Blocked excessive nested percent-encoding in URL: ${rawValue}`);
+      }
+      current = next;
     }
-    let next;
-    try {
-      next = decodeURIComponent(current);
-    } catch {
-      throw new CatalogManifestError(`Invalid percent-encoding in URL: ${rawValue}`);
-    }
-    if (next === current) {
-      return current;
-    }
-    if (round === MAX_PERCENT_DECODE_ROUNDS) {
-      throw new CatalogRightsError(`Blocked excessive nested percent-encoding in URL: ${rawValue}`);
-    }
-    current = next;
-  }
-  return current;
+    return current;
+  };
+
+  const decodedPath = inspectPart(rawPath, checkForbiddenZones);
+  const decodedTail = rawTail ? inspectPart(rawTail, false) : '';
+  return decodedPath + decodedTail;
 }
 
 /**
@@ -231,12 +244,28 @@ export function validateAssetUrl(rawUrl, options = {}) {
   if (CONTROL_OR_WS_RE.test(rawUrl)) {
     throw new CatalogRightsError('Blocked control character or whitespace in asset URL');
   }
+  if (rawUrl.includes('\\')) {
+    throw new CatalogRightsError(`Blocked backslash in asset URL: ${rawUrl}`);
+  }
+  if (!/^https?:\/\//i.test(rawUrl)) {
+    const schemeMatch = /^([a-z][a-z0-9+.-]*):/i.exec(rawUrl);
+    if (schemeMatch) {
+      if (/^https?$/i.test(schemeMatch[1])) {
+        throw new CatalogRightsError(`Blocked malformed HTTP(S) asset URL without authority separator: ${rawUrl}`);
+      }
+      throw new CatalogRightsError(`Blocked disallowed URL protocol "${schemeMatch[1].toLowerCase()}:" in asset URL`);
+    }
+    throw new CatalogManifestError(`Malformed asset URL: ${rawUrl}`);
+  }
 
-  // Inspect raw URL (before new URL() canonicalizes away .. / %2e%2e / backslashes).
-  const withoutScheme = rawUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+  // Inspect raw URL (before new URL() canonicalizes away .. / %2e%2e / empty authority).
+  const withoutScheme = rawUrl.replace(/^https?:\/\//i, '');
   const slashIdx = withoutScheme.indexOf('/');
   const rawAuthority = slashIdx >= 0 ? withoutScheme.slice(0, slashIdx) : withoutScheme.split(/[?#]/, 1)[0];
   const rawPathAndRest = slashIdx >= 0 ? withoutScheme.slice(slashIdx) : '';
+  if (!rawAuthority) {
+    throw new CatalogRightsError(`Blocked empty authority in asset URL: ${rawUrl}`);
+  }
   if (rawAuthority.includes('@')) {
     throw new CatalogRightsError('Blocked embedded credentials in asset URL');
   }
@@ -310,6 +339,8 @@ export function validateAssetUrl(rawUrl, options = {}) {
       } else if (isIpv6NonGlobal(ipv6)) {
         throw new CatalogRightsError(`Blocked private or non-global IPv6 address in asset URL: ${host}`);
       }
+    } else if (!loopback && !hostNorm.includes('.')) {
+      throw new CatalogRightsError(`Blocked single-label hostname in asset URL: ${host}`);
     }
   }
 
@@ -681,13 +712,21 @@ function resolvePointerTargetUrl(pointerDoc, pointerUrl, options = {}) {
   }
 
   // Validate raw pointer string BEFORE new URL() can normalize away traversal or whitespace.
-  decodeIterativelyAndInspect(rawTarget, { checkForbiddenZones: true, rejectEncodedDot: true });
+  const decodedTarget = decodeIterativelyAndInspect(rawTarget, { checkForbiddenZones: true, rejectEncodedDot: true });
+
+  if (fieldName === 'manifest_key' && (/[?#]/.test(rawTarget) || /[?#]/.test(decodedTarget))) {
+    throw new CatalogRightsError(`Blocked query or fragment in pointer manifest_key: ${rawTarget}`);
+  }
 
   if (isRelativeField) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(rawTarget) || rawTarget.startsWith('//')) {
       throw new CatalogRightsError(
         `Blocked scheme or protocol-relative target in pointer ${fieldName}: ${rawTarget}`,
       );
+    }
+  } else if (/^https?:/i.test(rawTarget)) {
+    if (!/^https?:\/\//i.test(rawTarget) || /^https?:\/\/\//i.test(rawTarget)) {
+      throw new CatalogRightsError(`Blocked malformed HTTP(S) target in pointer ${fieldName}: ${rawTarget}`);
     }
   }
 
@@ -734,6 +773,9 @@ function resolveRequestUrl(urlOrObj, baseUrl) {
   decodeIterativelyAndInspect(raw, { checkForbiddenZones: false, rejectEncodedDot: true });
 
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+    if (/^https?:/i.test(raw) && (!/^https?:\/\//i.test(raw) || /^https?:\/\/\//i.test(raw))) {
+      throw new CatalogRightsError(`Blocked malformed HTTP(S) manifest URL: ${raw}`);
+    }
     try {
       return new URL(raw).href;
     } catch {
@@ -802,12 +844,18 @@ export async function loadManifest(urlOrObject, options = {}) {
   const urlOpts = { ...options, allowLoopbackHttp: effectiveAllowLoopback };
   const visited = new Set();
 
+  const stripFragment = (u) => {
+    const hashIdx = u.indexOf('#');
+    return hashIdx >= 0 ? u.slice(0, hashIdx) : u;
+  };
+
   for (let hop = 0; hop < 3; hop += 1) {
     validateAssetUrl(currentUrl, urlOpts);
-    if (visited.has(currentUrl)) {
+    const visitKey = stripFragment(currentUrl);
+    if (visited.has(visitKey)) {
       throw new CatalogManifestError(`Manifest pointer redirect loop detected: ${currentUrl}`);
     }
-    visited.add(currentUrl);
+    visited.add(visitKey);
 
     const isPointer = /\/current\.json(?:$|\?)/i.test(currentUrl);
     let response;
@@ -829,6 +877,28 @@ export async function loadManifest(urlOrObject, options = {}) {
         `Failed to fetch map manifest (HTTP ${status ?? 'unknown'})`,
         { status, url: currentUrl },
       );
+    }
+
+    // Validate any HTTP 301/302/307/308 redirect target reported in response.url
+    // against full URL security policy and strict same-origin confinement.
+    if (typeof response.url === 'string' && response.url.length > 0 && response.url !== currentUrl) {
+      const validatedRedirectUrl = validateAssetUrl(response.url, urlOpts);
+      if (!options.allowCrossOriginPointer) {
+        const currentOrigin = new URL(currentUrl).origin;
+        const redirectOrigin = new URL(validatedRedirectUrl).origin;
+        if (redirectOrigin !== currentOrigin) {
+          throw new CatalogRightsError(
+            `Blocked cross-origin HTTP redirect from ${currentOrigin} to ${redirectOrigin}`,
+            { from: currentUrl, to: validatedRedirectUrl },
+          );
+        }
+      }
+      currentUrl = validatedRedirectUrl;
+      const redirectVisitKey = stripFragment(currentUrl);
+      if (redirectVisitKey !== visitKey && visited.has(redirectVisitKey)) {
+        throw new CatalogManifestError(`Manifest pointer redirect loop detected: ${currentUrl}`);
+      }
+      visited.add(redirectVisitKey);
     }
 
     let text;
@@ -855,7 +925,7 @@ export async function loadManifest(urlOrObject, options = {}) {
         if (typeof doc.schema_version !== 'number' || doc.schema_version !== SUPPORTED_MANIFEST_SCHEMA_VERSION) {
           throw new CatalogSchemaVersionError(doc.schema_version);
         }
-        if (visited.has(nextTarget)) {
+        if (visited.has(stripFragment(nextTarget))) {
           throw new CatalogManifestError(`Manifest pointer redirect loop detected: ${nextTarget}`);
         }
         currentUrl = nextTarget;
@@ -997,6 +1067,9 @@ export class LayerManager {
       },
       paint: { ...(record.layer.paint || {}) },
     };
+    if (layerToAdd.filter === null || layerToAdd.filter === undefined) {
+      delete layerToAdd.filter;
+    }
 
     if (typeof map.getLayer === 'function' && map.getLayer(record.id)) {
       map.removeLayer(record.id);
@@ -1010,7 +1083,7 @@ export class LayerManager {
       map.addLayer(layerToAdd);
     }
 
-    if (record.filter !== undefined && typeof map.setFilter === 'function') {
+    if (record.filter !== undefined && record.filter !== null && typeof map.setFilter === 'function') {
       map.setFilter(record.id, record.filter);
     }
   }
@@ -1073,19 +1146,23 @@ export class LayerManager {
     }
     if ('filter' in patch) {
       if (record) {
-        record.filter = patch.filter;
-        record.layer.filter = patch.filter;
+        if (patch.filter === null || patch.filter === undefined) {
+          delete record.filter;
+          delete record.layer.filter;
+        } else {
+          record.filter = patch.filter;
+          record.layer.filter = patch.filter;
+        }
       }
       if (this.map && typeof this.map.setFilter === 'function' && (!this.map.getLayer || this.map.getLayer(id))) {
-        this.map.setFilter(id, patch.filter);
+        this.map.setFilter(id, patch.filter ?? null);
       }
     }
   }
 
   setOpacity(id, opacity) {
-    const num = Number(opacity);
-    if (!Number.isFinite(num)) return;
-    const clamped = Math.max(0, Math.min(1, num));
+    if (typeof opacity !== 'number' || !Number.isFinite(opacity)) return;
+    const clamped = Math.max(0, Math.min(1, opacity));
     const record = this._layers.get(id);
     const layerType = record?.layer?.type || this.map?.getLayer?.(id)?.type || null;
     if (!layerType || !Object.prototype.hasOwnProperty.call(OPACITY_PAINT_PROP_BY_TYPE, layerType)) {

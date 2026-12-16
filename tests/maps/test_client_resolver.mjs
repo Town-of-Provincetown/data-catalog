@@ -514,3 +514,182 @@ test('LayerManager handles shared sources, refuses unmanaged unmount, maps hills
   assert.equal(calls, 1);
 });
 
+test('W2-B1 & W2-OBS-1: blocks backslash-only traversal, scheme-without-//, triple-slash/single-label, %3F/%23 zone truncation, 6to4/doc IPv6, manifest_key query/hash, fragment loops, and HTTP 302 redirects', async () => {
+  const freshBlocked = [
+    'https://maps-delivery-production.up.railway.app\\v1\\maps\\..\\secret\\a.pmtiles',
+    'https://maps-delivery-production.up.railway.app\\..\\etc\\passwd',
+    'https:maps-delivery-production.up.railway.app\\v1\\..\\secret\\a.pmtiles',
+    'https:maps-delivery-production.up.railway.app/v1/a.pmtiles',
+    'https:///v1/a.pmtiles',
+    'https:///maps-delivery-production.up.railway.app/v1/a.pmtiles',
+    'https://intranet/v1/a.pmtiles',
+    'https://maps-delivery-production.up.railway.app/v1/%3F/%6d%61%70-restricted/a.pmtiles',
+    'https://maps-delivery-production.up.railway.app/v1/%23/%6d%61%70-restricted/a.pmtiles',
+    'https://maps-delivery-production.up.railway.app/v1/%253F/%256d%2561%2570-candidates/a.pmtiles',
+    'https://[2002:a9fe:a9fe::1]/latest/meta-data',
+    'https://[2002:7f00:1::1]/v1/a.pmtiles',
+    'https://[2001:db8::1]/v1/a.pmtiles',
+  ];
+  for (const badUrl of freshBlocked) {
+    assert.throws(() => validateAssetUrl(badUrl, { allowLoopbackHttp: false }), CatalogError, `Must block: ${badUrl}`);
+    assert.throws(() => validateAssetUrl(badUrl, { allowLoopbackHttp: true }), CatalogError, `Must block with loopback: ${badUrl}`);
+
+    const m = makeFixtureManifest();
+    m.assets[0].url = badUrl;
+    assert.throws(() => validateManifest(m), CatalogError, `validateManifest must block: ${badUrl}`);
+  }
+
+  // Literal query string on valid public asset URL remains allowed
+  assert.doesNotThrow(() =>
+    validateAssetUrl('https://maps-delivery-production.up.railway.app/v1/maps/a.pmtiles?v=2&tag=candidates'),
+  );
+
+  // loadManifest initial URL & pointer encoded %3F/%23 and manifest_key ?/# rejection
+  const ptrUrl = 'https://maps-delivery-production.up.railway.app/v1/maps/manifests/current.json';
+  let initFetchCount = 0;
+  await assert.rejects(
+    () =>
+      loadManifest('https://maps-delivery-production.up.railway.app/v1/%3F/%6d%61%70-restricted/current.json', {
+        fetchFn: async () => {
+          initFetchCount += 1;
+          return { ok: true, status: 200, text: async () => JSON.stringify(makeFixtureManifest()) };
+        },
+      }),
+    CatalogRightsError,
+  );
+  assert.equal(initFetchCount, 0);
+
+  const freshHostilePointers = [
+    { schema_version: 1, manifest_key: '/v1/%3F/%6d%61%70-restricted/m.json' },
+    { schema_version: 1, manifest_key: 'manifests/2026-12-16.5/manifest.json?evil=1' },
+    { schema_version: 1, manifest_key: 'manifests/2026-12-16.5/manifest.json#hop1' },
+    { schema_version: 1, manifest_key: 'manifests/2026-12-16.5/manifest.json%3Fevil=1' },
+    { schema_version: 1, manifest_url: 'https:maps-delivery-production.up.railway.app/v1/maps/m.json' },
+    { schema_version: 1, manifest_url: 'https:///maps-delivery-production.up.railway.app/v1/maps/m.json' },
+  ];
+  for (const ptr of freshHostilePointers) {
+    let fetches = 0;
+    await assert.rejects(
+      () =>
+        loadManifest(ptrUrl, {
+          fetchFn: async () => {
+            fetches += 1;
+            return { ok: true, status: 200, text: async () => JSON.stringify(ptr) };
+          },
+        }),
+      CatalogError,
+    );
+    assert.equal(fetches, 1, `Pointer must not follow up: ${JSON.stringify(ptr)}`);
+  }
+
+  // Fragment-differentiated self-loop fast-fails in 1 fetch
+  let fragCount = 0;
+  await assert.rejects(
+    () =>
+      loadManifest(ptrUrl, {
+        fetchFn: async () => {
+          fragCount += 1;
+          return {
+            ok: true,
+            status: 200,
+            text: async () => JSON.stringify({ schema_version: 1, manifest_path: '/v1/maps/manifests/current.json#hop1' }),
+          };
+        },
+      }),
+    CatalogManifestError,
+  );
+  assert.equal(fragCount, 1);
+
+  // HTTP 302 response.url redirects: cross-origin, metadata, and restricted zone all blocked
+  const manifestJson = JSON.stringify(makeFixtureManifest());
+  for (const badRedirect of [
+    'https://evil.example/evil-manifest.json',
+    'http://169.254.169.254/latest/meta-data',
+    'https://maps-delivery-production.up.railway.app/v1/map-restricted/m.json',
+    'https://maps-delivery-production.up.railway.app/v1/%3F/%6d%61%70-restricted/m.json',
+  ]) {
+    await assert.rejects(
+      () =>
+        loadManifest(ptrUrl, {
+          fetchFn: async () => ({
+            ok: true,
+            status: 200,
+            url: badRedirect,
+            text: async () => manifestJson,
+          }),
+        }),
+      CatalogRightsError,
+      `HTTP 302 redirect must be blocked: ${badRedirect}`,
+    );
+  }
+
+  // Legitimate same-origin HTTP 302 updates returned url & subsequent pointer base
+  const redirectedTarget = 'https://maps-delivery-production.up.railway.app/v1/maps/manifests/2026-12-16.5/manifest.json';
+  const okRedirect = await loadManifest(ptrUrl, {
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      url: redirectedTarget,
+      text: async () => manifestJson,
+    }),
+  });
+  assert.equal(okRedirect.url, redirectedTarget);
+});
+
+test('W2-B4 & W2-OBS-4: LayerManager.update({ filter: null }) omits filter on reapplyAll() and setOpacity ignores non-numbers', () => {
+  const sources = new Map();
+  const layers = new Map();
+  const filters = new Map();
+  const paint = new Map();
+
+  const map = {
+    getSource: (id) => sources.get(id),
+    addSource: (id, def) => sources.set(id, def),
+    removeSource: (id) => sources.delete(id),
+    getLayer: (id) => layers.get(id),
+    addLayer: (def) => {
+      if ('filter' in def && !Array.isArray(def.filter)) {
+        throw new Error(`MapLibre Style Spec error: layers.${def.id}.filter expected array, got ${def.filter}`);
+      }
+      layers.set(def.id, def);
+    },
+    removeLayer: (id) => layers.delete(id),
+    setLayoutProperty: () => {},
+    setPaintProperty: (id, k, v) => paint.set(`${id}:${k}`, v),
+    setFilter: (id, f) => filters.set(id, f),
+  };
+
+  const mgr = createLayerManager(map);
+  mgr.mount({
+    id: 'filtered-layer',
+    sourceId: 'src-1',
+    source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    layer: {
+      id: 'filtered-layer',
+      type: 'fill',
+      source: 'src-1',
+      filter: ['==', ['get', 'kind'], 'pier'],
+      paint: { 'fill-opacity': 0.6 },
+    },
+  });
+
+  mgr.update('filtered-layer', { filter: null });
+  assert.equal(filters.get('filtered-layer'), null);
+  assert.equal('filter' in mgr.getLayerSpec('filtered-layer').layer, false);
+
+  // Simulate style switch + reapplyAll(): must NOT pass filter: null into map.addLayer()
+  sources.clear();
+  layers.clear();
+  assert.doesNotThrow(() => mgr.reapplyAll());
+  assert.equal('filter' in layers.get('filtered-layer'), false);
+
+  // setOpacity rejects null, whitespace string, boolean, array, NaN, Infinity
+  mgr.setOpacity('filtered-layer', 0.6);
+  for (const badAlpha of [null, undefined, '   ', '', '0.5', false, true, [], {}, Number.NaN, Number.POSITIVE_INFINITY]) {
+    mgr.setOpacity('filtered-layer', badAlpha);
+  }
+  assert.equal(paint.get('filtered-layer:fill-opacity'), 0.6);
+  assert.equal(mgr.getLayerSpec('filtered-layer').layer.paint['fill-opacity'], 0.6);
+});
+
+

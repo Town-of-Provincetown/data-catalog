@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from pyproj import Transformer
-from shapely.geometry import shape
+from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Polygon, shape
 
 from maps.builders.buildings.mvt import decode_mvt_tile, lonlat_to_tile_xy
 from maps.builders.marine import (
@@ -225,6 +225,125 @@ class MarineFilteringAndExclusionTests(unittest.TestCase):
         # Tie-breaker orders lower OBJECTID (10) deterministically ahead of higher OBJECTID (20)
         self.assertEqual([f["properties"]["massdep_object_id"] for f in feats], [10, 20])
         self.assertEqual([f["properties"]["id"] for f in feats], ["eelgrass_1", "eelgrass_2"])
+
+    def test_eelgrass_geometry_collection_wrapping_multipolygon_preserves_all_polygons(self) -> None:
+        # DEF-3: GeometryCollection([MultiPolygon([p1, p2]), LineString(...)]) and nested GCs
+        # must preserve all valid polygons rather than silently dropping MultiPolygon members.
+        e0, n0 = marine_builder.E0_FTUS, marine_builder.N0_FTUS
+        sq_sp = [
+            [e0 + 0.0, n0 - 2000.0],
+            [e0 + 500.0, n0 - 2000.0],
+            [e0 + 500.0, n0 - 2500.0],
+            [e0 + 0.0, n0 - 2500.0],
+            [e0 + 0.0, n0 - 2000.0],
+        ]
+        fake_gj = {
+            "type": "FeatureCollection",
+            "features": [
+                {"type": "Feature", "properties": {"OBJECTID": 42}, "geometry": {"type": "Polygon", "coordinates": [sq_sp]}},
+            ],
+        }
+        p1 = Polygon([(-70.190, 42.040), (-70.186, 42.040), (-70.186, 42.043), (-70.190, 42.043), (-70.190, 42.040)])
+        p2 = Polygon([(-70.184, 42.040), (-70.180, 42.040), (-70.180, 42.043), (-70.184, 42.043), (-70.184, 42.040)])
+        sliver = LineString([(-70.185, 42.040), (-70.185, 42.043)])
+        real_make_valid = marine_builder.make_valid
+        tr = Transformer.from_crs("EPSG:2249", "EPSG:4326", always_xy=True)
+        for wrapped_gc in (
+            GeometryCollection([MultiPolygon([p1, p2]), sliver]),
+            GeometryCollection([GeometryCollection([MultiPolygon([p1, p2])]), sliver]),
+        ):
+            def _fake_make_valid(geom: object, _wrapped: object = wrapped_gc) -> object:
+                # WGS84 projection step has negative longitude in [-71, -69]; Town World feet are >= 0 here.
+                minx = getattr(geom, "bounds", (0.0,))[0]
+                if minx < -60.0:
+                    return _wrapped
+                return real_make_valid(geom)
+
+            with (
+                mock.patch.object(marine_builder, "_http_fetch_json", return_value=fake_gj),
+                mock.patch.object(marine_builder, "make_valid", side_effect=_fake_make_valid),
+            ):
+                feats = marine_builder._build_live_massdep_eelgrass(cache_dir=None, tr_2249_to_4326=tr)
+
+            self.assertEqual(len(feats), 1)
+            self.assertEqual(feats[0]["geometry"]["type"], "MultiPolygon")
+            self.assertEqual(len(feats[0]["geometry"]["coordinates"]), 2)
+            out_geom = shape(feats[0]["geometry"])
+            self.assertTrue(out_geom.is_valid and not out_geom.is_empty)
+
+    def test_data_kind_and_feature_id_exclusion_and_qa_flag_parity(self) -> None:
+        # DEF-4: data_kind="simulated"/"simulation_test" and feature_id="mooring_99"/"simulated_99"
+        # must be rejected consistently by BOTH is_excluded_marine_feature() and compute_marine_qa_flags(),
+        # with 0/25 false positives on checked-in marine features.
+        base_nav = {
+            "type": "Feature",
+            "id": "harbor_marker_1",
+            "properties": {
+                "id": "harbor_marker_1",
+                "name": "Provincetown Harbor Marker 1",
+                "kind": "beacon",
+                "not_for_navigation": True,
+                "synthetic": False,
+            },
+            "geometry": {"type": "Point", "coordinates": [-70.18, 42.04]},
+        }
+        valid_eel = [
+            {
+                "type": "Feature",
+                "id": "eelgrass_1",
+                "properties": {"id": "eelgrass_1", "name": "Bed 1", "not_for_navigation": True, "synthetic": False},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[-70.19, 42.04], [-70.18, 42.04], [-70.18, 42.05], [-70.19, 42.05], [-70.19, 42.04]]],
+                },
+            }
+        ]
+        valid_shore = [
+            {
+                "type": "Feature",
+                "id": "shoreline_2018_0",
+                "properties": {"id": "shoreline_2018_0", "not_for_navigation": True, "synthetic": False},
+                "geometry": {"type": "LineString", "coordinates": [[-70.174, 42.026], [-70.173, 42.027]]},
+            }
+        ]
+
+        cases = (
+            ({"data_kind": "simulated"}, "zero_synthetic_or_simulated"),
+            ({"data_kind": "simulation_test"}, "zero_synthetic_or_simulated"),
+            ({"data_kind": "SIMULATED"}, "zero_synthetic_or_simulated"),
+            ({"feature_id": "mooring_99"}, "zero_moorings"),
+            ({"feature_id": "simulated_99"}, "zero_synthetic_or_simulated"),
+        )
+        for extra_props, flag_key in cases:
+            feat = copy.deepcopy(base_nav)
+            feat["properties"].update(extra_props)
+            self.assertTrue(
+                is_excluded_marine_feature(feat),
+                f"Expected is_excluded_marine_feature=True for {extra_props!r}",
+            )
+            flags = compute_marine_qa_flags([feat], valid_eel, valid_shore)
+            self.assertIs(
+                flags[flag_key],
+                False,
+                f"Expected compute_marine_qa_flags()[{flag_key!r}] is False for {extra_props!r}",
+            )
+
+        # Verify 0/25 false positives across all checked-in marine features under BOTH helpers
+        nav_feats = json.loads((MARINE_DIR / "nav_aids.geojson").read_text(encoding="utf-8"))["features"]
+        eel_feats = json.loads((MARINE_DIR / "eelgrass.geojson").read_text(encoding="utf-8"))["features"]
+        shore_feats = json.loads((MARINE_DIR / "historical_shorelines.geojson").read_text(encoding="utf-8"))["features"]
+        all_checked_in = [*nav_feats, *eel_feats, *shore_feats]
+        self.assertEqual(len(all_checked_in), 25)
+        self.assertEqual(sum(1 for f in all_checked_in if is_excluded_marine_feature(f)), 0)
+        self.assertEqual(
+            compute_marine_qa_flags(nav_feats, eel_feats, shore_feats),
+            {
+                "zero_moorings": True,
+                "zero_synthetic_or_simulated": True,
+                "all_polygons_valid": True,
+                "not_for_navigation": True,
+            },
+        )
 
     def test_historical_shoreline_filter_requires_year_and_datum_indicator(self) -> None:
         bad_missing_datum = {

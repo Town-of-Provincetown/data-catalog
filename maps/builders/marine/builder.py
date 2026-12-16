@@ -25,7 +25,7 @@ import urllib.parse
 import urllib.request
 import warnings
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +91,17 @@ _EXCLUDED_SYNTHETIC_SUBSTRINGS: tuple[str, ...] = (
     "simulation",
 )
 _TRUTHY_FLAG_STRINGS: frozenset[str] = frozenset({"true", "1", "yes", "y", "on"})
+_MARINE_INSPECTED_TEXT_KEYS: tuple[str, ...] = (
+    "id",
+    "feature_id",
+    "name",
+    "kind",
+    "type",
+    "category",
+    "data_kind",
+    "source",
+    "source_basis",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -141,10 +152,8 @@ def is_excluded_marine_feature(feature: Mapping[str, Any]) -> bool:
         return True
     if _is_truthy_flag(props.get("synthetic")) or _is_truthy_flag(props.get("simulated")):
         return True
-    if str(props.get("data_kind", "")).strip().lower() in ("simulation", "synthetic"):
-        return True
 
-    for key in ("kind", "type", "category", "id", "feature_id", "name", "source", "source_basis"):
+    for key in _MARINE_INSPECTED_TEXT_KEYS:
         val = str(props.get(key) or "").lower()
         if "mooring" in val:
             return True
@@ -161,6 +170,18 @@ def is_excluded_marine_feature(feature: Mapping[str, Any]) -> bool:
     ):
         return True
     return False
+
+
+def _iter_polygons(geom: Any) -> Iterator[Polygon]:
+    """Recursively yield every valid, non-empty Polygon from Polygon, MultiPolygon, or nested GeometryCollection."""
+    if geom is None or geom.is_empty:
+        return
+    if isinstance(geom, Polygon):
+        if geom.is_valid and not geom.is_empty:
+            yield geom
+    elif isinstance(geom, (MultiPolygon, GeometryCollection)):
+        for sub in geom.geoms:
+            yield from _iter_polygons(sub)
 
 
 def _in_extended_bounds(geom: Any) -> bool:
@@ -372,6 +393,8 @@ def _build_live_massdep_eelgrass(
             return Polygon(ext, holes)
         if isinstance(geom, MultiPolygon):
             return MultiPolygon([_sp_geom_to_town(p) for p in geom.geoms])
+        if isinstance(geom, GeometryCollection):
+            return GeometryCollection([_sp_geom_to_town(g) for g in geom.geoms])
         return geom
 
     def _town_to_wgs84(geom: Any) -> Any:
@@ -390,14 +413,12 @@ def _build_live_massdep_eelgrass(
         clipped = g_town.intersection(clip_box)
         if clipped.is_empty:
             continue
-        geoms = list(clipped.geoms) if hasattr(clipped, "geoms") else [clipped]
-        for poly in geoms:
-            if not isinstance(poly, Polygon) or poly.area < EELGRASS_MIN_AREA_SQFT:
+        for poly in _iter_polygons(clipped):
+            if poly.area < EELGRASS_MIN_AREA_SQFT:
                 continue
             simp = make_valid(poly.simplify(EELGRASS_SIMPLIFY_FT, preserve_topology=True))
-            parts = list(simp.geoms) if hasattr(simp, "geoms") else [simp]
-            for part in parts:
-                if not isinstance(part, Polygon) or part.area < EELGRASS_MIN_AREA_SQFT:
+            for part in _iter_polygons(simp):
+                if part.area < EELGRASS_MIN_AREA_SQFT:
                     continue
                 candidates.append((float(part.area), part, int(oid) if oid is not None else None))
 
@@ -415,11 +436,7 @@ def _build_live_massdep_eelgrass(
     for idx, (area_sqft, poly_town, oid) in enumerate(candidates, start=1):
         wgs_geom = make_valid(_town_to_wgs84(poly_town))
         if isinstance(wgs_geom, GeometryCollection):
-            poly_parts = [
-                g
-                for g in wgs_geom.geoms
-                if isinstance(g, Polygon) and not g.is_empty and g.is_valid
-            ]
+            poly_parts = list(_iter_polygons(wgs_geom))
             wgs_geom = (
                 MultiPolygon(poly_parts)
                 if len(poly_parts) > 1
@@ -784,18 +801,16 @@ def compute_marine_qa_flags(
         "mooring" not in str(f.get("id") or "").lower()
         and all(
             "mooring" not in str((f.get("properties") or {}).get(k) or "").lower()
-            for k in ("id", "name", "kind", "type", "category", "source", "source_basis")
+            for k in _MARINE_INSPECTED_TEXT_KEYS
         )
         for f in all_features
     )
     zero_synthetic_or_simulated = all(
         not _is_truthy_flag((f.get("properties") or {}).get("synthetic"))
         and not _is_truthy_flag((f.get("properties") or {}).get("simulated"))
-        and str((f.get("properties") or {}).get("data_kind", "")).strip().lower()
-        not in ("simulation", "synthetic")
         and not any(
             tok in str((f.get("properties") or {}).get(k) or "").lower()
-            for k in ("id", "name", "kind", "type", "category", "source", "source_basis")
+            for k in _MARINE_INSPECTED_TEXT_KEYS
             for tok in _EXCLUDED_SYNTHETIC_SUBSTRINGS
         )
         and not any(tok in str(f.get("id") or "").lower() for tok in _EXCLUDED_SYNTHETIC_SUBSTRINGS)

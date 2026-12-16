@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-unit="ft">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Provincetown Nautical Chart — V5.1 Tideline Preview</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="./preview.css">
+</head>
+<body>
+  <header class="chart-header">
+    <div class="header-identity">
+      <div class="title-row">
+        <h1>Provincetown Nautical Chart</h1>
+        <span class="edition-badge" id="manifest-edition" data-testid="manifest-edition">V5.1 Tideline Preview</span>
+      </div>
+      <div class="nav-warning" role="note" data-testid="not-for-navigation">
+        <strong>Not for navigation</strong> — display reference only (NOAA ENC raw meters below MLLW, epoch 1983-2001).
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <nav class="preset-nav" aria-label="Chart view presets">
+        <button type="button" class="preset-btn" data-preset="atlantic" data-lon="-45.0" data-lat="42.0" data-zoom="4">North Atlantic</button>
+        <button type="button" class="preset-btn" data-preset="cape-cod-bay" data-lon="-70.30" data-lat="41.90" data-zoom="8">Cape Cod Bay</button>
+        <button type="button" class="preset-btn active" data-preset="provincetown-harbor" data-lon="-70.1846" data-lat="42.0509" data-zoom="12">Provincetown Harbor</button>
+        <button type="button" class="preset-btn" data-preset="macmillan-pier" data-lon="-70.1843" data-lat="42.0510" data-zoom="14">MacMillan Pier</button>
+      </nav>
+
+      <div class="unit-toggle" role="group" aria-label="Depth display units">
+        <button type="button" id="unit-ft" class="unit-btn active" data-unit="ft" data-depth-unit="ft" aria-pressed="true">Feet (ft)</button>
+        <button type="button" id="unit-m" class="unit-btn" data-unit="m" data-depth-unit="m" aria-pressed="false">Meters (m)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="chart-stage">
+    <div id="map" class="chart-canvas" role="application" aria-label="Tideline nautical chart interactive map"></div>
+
+    <aside class="chart-hud" aria-label="Chart status and bathymetry legend">
+      <div class="hud-readouts">
+        <span class="hud-unit" id="depth-unit-readout" data-testid="depth-unit-readout">Depths in feet (MLLW)</span>
+        <span class="hud-camera" id="camera-readout" data-testid="camera-readout">z12.0 · 42.0509°N, 70.1846°W</span>
+      </div>
+      <div class="hud-legend" aria-label="Bathymetry depth bands">
+        <span class="legend-chip"><i class="swatch swatch-band0" aria-hidden="true"></i><span data-band="0">0–7 ft</span></span>
+        <span class="legend-chip"><i class="swatch swatch-band1" aria-hidden="true"></i><span data-band="1">7–16 ft</span></span>
+        <span class="legend-chip"><i class="swatch swatch-band2" aria-hidden="true"></i><span data-band="2">16–33 ft</span></span>
+        <span class="legend-chip"><i class="swatch swatch-band3" aria-hidden="true"></i><span data-band="3">&gt;33 ft</span></span>
+      </div>
+    </aside>
+
+    <div id="tile-degraded-notice" class="degraded-notice" role="status" aria-live="polite" data-testid="tile-degraded-notice" hidden></div>
+
+    <section id="manifest-error" class="manifest-error" role="alert" aria-live="assertive" data-testid="manifest-error" hidden>
+      <div class="manifest-error-card">
+        <h2>Chart manifest unavailable</h2>
+        <p id="manifest-error-detail">An error occurred while loading the chart manifest.</p>
+        <div class="manifest-error-actions">
+          <button type="button" id="manifest-retry-btn" class="retry-btn">Retry</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="chart-footer" data-testid="chart-attribution" aria-label="Map data attribution and safety notice">
+    <span class="footer-warning">Not for navigation.</span>
+    <span class="footer-credits" id="chart-credits">
+      Made with Natural Earth (Public Domain) · © OpenStreetMap contributors; Protomaps (ODbL-1.0) · NOAA Office of Coast Survey ENC (Public Domain, MLLW)
+    </span>
+  </footer>
+
+  <script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/pmtiles@4.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
+  <script type="module" src="./preview.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+{
+  "assets": [
+    {
+      "bounds": [
+        -70.243102,
+        42.02122,
+        -70.1529,
+        42.06232
+      ],
+      "contains_elevation_or_depth": false,
+      "crs": "EPSG:3857",
+      "data_kind": "static",
+      "delivery_mode": "hosted",
+      "description": "Multi-layer MVT v2.1 PMTiles v3 archive containing layers nav_aids (10 USCG aids), eelgrass (MassDEP harbor polygons), and historical_shorelines (1933, 1994, 2018 planning-only epochs).",
+      "edition": "2026-12-16.1",
+      "encoding": "mvt",
+      "feature_id_field": "id",
+      "format": "pmtiles",
+      "id": "marine.local-features",
+      "kind": "vector",
+      "limitations": [
+        "Not for navigation; navigation aid positions are reference compilations and do not replace official NOAA ENCs or USCG Notices to Mariners.",
+        "Historical Long Point shorelines (1933 topographic HWM, 1994 photo-interpreted HWM, 2018 LiDAR MHW) are planning-only historical epochs and must not be merged into a single current shoreline.",
+        "Deferred operational moorings, simulated aids, and restricted local acoustic habitat surveys are strictly excluded."
+      ],
+      "maxzoom": 16,
+      "minzoom": 10,
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "marine.navigation"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "coast.eelgrass-state"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "coast.shoreline"
+        }
+      ],
+      "quantity": "marine_features_and_habitats",
+      "resolution": {
+        "description": "z10-z16 MVT v2.1 vector tiles (extent 4096) aligned to EPSG:2249 via us_noaa_nehpgn.tif"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "U.S. Coast Guard Light List Vol. 1 \u00b7 Massachusetts Department of Environmental Protection (MassDEP) \u00b7 Commonwealth of Massachusetts EEA / CZM and USGS \u00b7 Town of Provincetown",
+        "display_warning": "Not for navigation. Use official NOAA Electronic Navigational Charts (ENCs) and USCG Local Notice to Mariners. Historical shorelines (1933, 1994, 2018 epochs) are planning and reference only with differing shoreline indicators.",
+        "fields": [
+          "id",
+          "name",
+          "kind",
+          "characteristic",
+          "color",
+          "uscg_ll_nr",
+          "floating",
+          "acres",
+          "area_sq_ft",
+          "survey_year",
+          "segment_index",
+          "datum_indicator",
+          "planning_only",
+          "source_date",
+          "not_for_navigation"
+        ],
+        "license": "USCG Light List Public Domain; MassDEP / MassGIS Public Open Data; Commonwealth of Massachusetts EEA / CZM Planning Use Permission",
+        "redistribution": "permitted"
+      },
+      "sha256": "6de98bffa40290a23a4feb6d2d7a1e0903475dd6a3582629fe6352757e377139",
+      "size_bytes": 58437,
+      "source_editions": [
+        {
+          "edition": "2026-12-14.1",
+          "provider": "U.S. Coast Guard / Town of Provincetown",
+          "source": "products/marine/data/nav_aids.geojson (10 USCG Light List Vol. 1 aids LLNR 13125-13165)"
+        },
+        {
+          "provider": "MassDEP / MassGIS",
+          "source": "Eelgrass_Pub3 FeatureServer/0 (Provincetown Harbor beds)",
+          "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Eelgrass_Pub3/FeatureServer/0/query",
+          "vintage": "2022"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "provider": "Commonwealth of Massachusetts EEA / CZM and USGS",
+          "source": "MA_Shoreline_Change_Project__2018_Update__WFL1 Layer 12 (1933, 1994, 2018 epochs)",
+          "url": "https://services1.arcgis.com/7iJyYTjCtKsZS1LR/arcgis/rest/services/MA_Shoreline_Change_Project__2018_Update__WFL1/FeatureServer/12/query"
+        }
+      ],
+      "source_layers": [
+        "nav_aids",
+        "eelgrass",
+        "historical_shorelines"
+      ],
+      "synthetic": false,
+      "title": "Provincetown Marine Stewardship Layers (Nav Aids, MassDEP Eelgrass, Historical Shorelines \u2014 z10-z16)",
+      "units": "unitless",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/marine.local-features/2026-12-16.1/marine.pmtiles",
+      "working_crs": "EPSG:2249"
+    }
+  ],
+  "catalog_revision": "v1.0.0",
+  "description": "Public marine and coastal stewardship vector tiles uniting 10 verified USCG Light List Vol. 1 aids to navigation, 4 MassDEP statewide eelgrass beds in Provincetown Harbor (~592.85 acres), and 11 historical Long Point shoreline segments spanning distinct 1933, 1994, and 2018 planning epochs.",
+  "edition": "2026-12-16.1",
+  "manifest_id": "local-marine",
+  "published_at": "2026-12-16T12:00:00Z",
+  "schema_version": 1,
+  "status": "published",
+  "title": "Provincetown Navigation Aids, MassDEP Eelgrass, and Historical Shorelines"
+}

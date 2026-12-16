@@ -4,7 +4,7 @@ This runbook specifies the three-bucket Railway Object Storage topology, strict 
 
 - **Town CI/CD Standard Inspected:** `Town-of-Provincetown/.github/blob/production/CI-CD-standard.md` at commit `254d9311dbfbb85ebca122212c7dde254df65996` (approved December 15, 2026).
 - **Applicable Level & Release Route:** **Level 3 · GA (Data Catalog exception)** — scoped `catalog/<issue>-<short-name>` pull requests branched from `origin/production` targeting `production`, passing all five required catalog checks (`catalog-schema`, `catalog-integrity`, `catalog-geospatial`, `catalog-publication`, `catalog-build`).
-- **Active Governance Hold:** Live Railway bucket provisioning, billing activation, and IaC apply remain **on hold** pending owner authorization (Q1–Q3). All storage code, IaC definitions, isolated restore drills, and cost models in this document are verified locally against the authenticating `LocalS3V4Server` and pure-stdlib `S3V4Client` without mutating live Railway or GitHub resources.
+- **Owner Authorization (2026-12-16, Decisions Q1a & Q3a):** Live Railway Object Storage bucket provisioning (`map-candidates`, `map-published`, `map-restricted` in Railway project `data-catalog`, environment `production`, region `iad`) and scoped `production` PR delivery are **authorized and verified live** (see Section 6 below). All existing Town infrastructure (`catalog-candidates` and PR `#179` cron workers) remains strictly untouched.
 
 ---
 
@@ -63,12 +63,12 @@ Railway Storage Buckets are **always private** (anonymous access is unsupported 
 - `TopologyConfig.for_builder_from_env()` **fails fast** if **any** `MAPS_RESTRICTED_*` variable is present or if `MAPS_CANDIDATES_BUCKET == MAPS_PUBLISHED_BUCKET`.
 - `BucketConfig.__repr__()`, `S3V4Client.__repr__()`, and `StorageError` automatically scrub credentials, `Authorization: AWS4-HMAC-SHA256 ...`, `Signature=...`, `Credential=...`, and local user paths via `redact_secrets()`.
 
-### One-Time Railway Dashboard Prerequisite (Read-Only Credentials)
+### Enabling Read-Only Credentials on `map-published`
 
-Railway populates `READ_ONLY_ACCESS_KEY_ID` and `READ_ONLY_SECRET_ACCESS_KEY` on `map-published` only after read-only credentials are enabled once in the Railway dashboard:
-1. Provision the three buckets (`map-candidates`, `map-published`, `map-restricted`) in each environment (`staging`, then `production`).
-2. In the Railway dashboard, open **`map-published` → Credentials** and select **Add read-only credentials**.
-3. Deploy `maps-delivery` referencing `${{map-published.READ_ONLY_ACCESS_KEY_ID}}` and `${{map-published.READ_ONLY_SECRET_ACCESS_KEY}}` (as declared in `deploy/railway/maps/.railway/railway.ts`).
+Railway populates `READ_ONLY_ACCESS_KEY_ID` and `READ_ONLY_SECRET_ACCESS_KEY` on `map-published` once read-only credentials are minted via Railway GraphQL (`bucketCredentialsReset(..., readOnly: true)`) or the Railway dashboard (**`map-published` → Credentials → Add read-only credentials**):
+1. Provision the three buckets (`map-candidates`, `map-published`, `map-restricted`) in region `iad` with lifecycle expiry rules **only** on `map-candidates` (`builds/` 14 days, `tmp/` 3 days).
+2. Enable native read-only credentials on `map-published` (**completed on `production` `2026-12-16T00:52:29.685Z`**; read-only credentials are intentionally **not** created on `map-candidates` or `map-restricted`).
+3. Deploy `maps-delivery` (`#190`) referencing `${{map-published.READ_ONLY_ACCESS_KEY_ID}}` and `${{map-published.READ_ONLY_SECRET_ACCESS_KEY}}` (as declared in `deploy/railway/maps/.railway/railway.ts`).
 
 ### Independent Credential Rotation Procedure
 
@@ -155,7 +155,59 @@ Executed via `python3.12 -B -m unittest discover -s tests/maps -v` (`LiveLocalS3
 
 ---
 
-## 6. Storage & Transfer Cost Model (Railway Dec 2026 Rates)
+## 6. Live Railway Provisioning & Verification Evidence (`2026-12-16`)
+
+Executed under Owner Decisions **Q1a** & **Q3a** (`2026-12-16`) against Railway project `data-catalog` (`fc8ed281-ca3d-4d88-bb30-27974c2c5df2`), environment `production` (`d0c1bbbd-6563-4211-8eec-a29b9abdec84`), using pure-stdlib `maps.storage` (`S3V4Client`, `ScopedObjectStore`, `restore_edition_isolated`, `switch_manifest_pointer`, `fixture_cost_report`). All S3 credentials were fetched strictly in memory via `bucketS3Credentials` and never logged, written to disk, or committed.
+
+### Provisioned Railway Object Storage Topology (Non-Secret Metadata)
+
+| Display Name | Railway Bucket ID | Globally Unique S3 Bucket Name | Endpoint & URL Style | Region (`env` / S3) | Lifecycle `expiryRules` | Native Credentials |
+| --- | --- | --- | --- | --- | --- | --- |
+| **`map-candidates`** | `7056bf9c-370f-48f9-8fc5-6ef738a7ba19` | `map-candidates-ym4ace3fl` | `https://t3.storageapi.dev` (`virtual-host`) | `iad` / `auto` | `expire-builds-14d` (`builds/`, 14d)<br>`expire-tmp-3d` (`tmp/`, 3d) | Read-Write only |
+| **`map-published`** | `fe2d62e1-4011-4deb-8de5-f5789db64e4a` | `map-published-qo46kkfkhwu` | `https://t3.storageapi.dev` (`virtual-host`) | `iad` / `auto` | None (retention managed by `select_prunable_editions()`) | Read-Write + **Read-Only** (`createdAt: 2026-12-16T00:52:29.685Z`) |
+| **`map-restricted`** | `29300563-ec57-4828-9b0b-9026ca0f46e8` | `map-restricted-0s-zohmvf6` | `https://t3.storageapi.dev` (`virtual-host`) | `iad` / `auto` | None (permanent Town archival) | Read-Write only |
+
+- **Environment Patch Commit:** `commitChanges/d0c1bbbd-6563-4211-8eec-a29b9abdec84/d124a1b5-5d5f-4e79-890b-25d045a9faf8`.
+- **Untouched Existing Infrastructure Verified:** `catalog-candidates` (`019bcc9e-c862-424c-9dba-60b4c28316ae`, region `iad`, `3` objects, `5,956,932 B`, `isAccessSuspended: false`) and PR `#179` cron services (`forecast-monitor` `af25eb1d-f558-47de-8b52-11a9679f5762`, `catalog-health` `8889da48-f4ae-4d95-8c66-a7250c1adeb1`, `forecast-refresh` `1d67ec1f-9f68-4a29-ad12-44ebbf3ff533`) were untouched before and after provisioning.
+
+### Live 4-Principal × 3-Bucket Access, Immutability & Anonymous-Denial Results
+
+| Principal / Credential Set | `map-candidates` | `map-published` | `map-restricted` |
+| --- | --- | --- | --- |
+| **`builder` (`map-candidates` R/W + `map-published` R/W)** | `PUT`, `HEAD`, `GET`, `LIST`, `DELETE` → **`200`/`204`** (`builds/verify-189/*`, `x-amz-meta-sha256` verified) | `put_immutable` (`2026-12-14.1`, `2026-12-15.1`), `switch_manifest_pointer` (`current.json`) → **`200`**;<br>duplicate `put_immutable` (`If-None-Match: *`) → **`412 PreconditionFailed`**;<br>stale pointer `If-Match` → **`412 PreconditionFailed`** | `GET`, `LIST`, `PUT` (using both `map-candidates` R/W and `map-published` R/W) → **`403 AccessDenied`** (6/6) |
+| **`delivery` (`map-published` native `READ_ONLY_*`)** | Raw `GET`, `LIST` → **`403 AccessDenied`** (2/2) | `HEAD` → **`200`** (`16,384 B`);<br>full `GET` → **`200`** (exact SHA-256);<br>`open_range(0, 1023)` → **`206 Partial Content`** (`bytes 0-1023/16384`, `1,024 B`);<br>`If-None-Match` → **`304 NotModified`**;<br>out-of-range → **`416 RangeNotSatisfiable`**;<br>raw `PUT` & `DELETE` → **`403 AccessDenied`** (2/2) | Raw `GET`, `LIST`, `PUT` → **`403 AccessDenied`** (3/3) |
+| **`steward` (`map-restricted` R/W)** | Scoped to steward zone only | Scoped to steward zone only | `PUT`, `HEAD`, `GET`, `DELETE`, `LIST` (`originals/fixture.restricted/2026-12-14.1/isolation-marker.txt`, `75 B`) → **`200`/`204`** |
+| **`anonymous` (unauthenticated HTTPS, zero `Authorization`)** | `GET /?list-type=2`, `GET`, `PUT` → **`403 AccessDenied`** (3/3) | `GET /?list-type=2`, `GET`, `PUT` → **`403 AccessDenied`** (3/3) | `GET /?list-type=2`, `GET`, `PUT` → **`403 AccessDenied`** (3/3) |
+
+### Live Isolated Earlier-Edition Restore Drill (`map-published` via Read-Only Delivery Credentials)
+
+Executed `restore_edition_isolated(pub_delivery, "2026-12-14.1", isolated_temp_dir)` directly against live Railway bucket `map-published-qo46kkfkhwu`:
+
+| Live Restore Drill Metric | Verified Result |
+| --- | --- |
+| Live active edition before & after restore | `2026-12-15.1` → `2026-12-15.1` (`current_pointer_unchanged: true`) |
+| Live `manifests/current.json` ETag before & after | `"2aa0002992b04eb0f881cf24d7a1abd7"` (identical, `309 B`) |
+| Restored manifest (`manifests/2026-12-14.1/manifest.json`) | `1,861 B`, SHA-256 `fd10d7623b1b9315c0666fa031449a9de0c07a0db5d9c66eb83c75e64fa91dfe` |
+| Restored hosted asset (`editions/fixture.storage/2026-12-14.1/fixture.bin`) | `16,384 B`, SHA-256 `feffadf24304f82e2ab6e512271d3f78081033641b34e0afa4dadb3b26f9cae6` (`verified_checksums: 1`) |
+| Direct-access provider asset skipped | `imagery.aerial` (`delivery_mode: "direct"`, `redistribution: "prohibited"`) |
+| Total isolated restore bytes written | `18,245 B` (`1,861 B` manifest + `16,384 B` hosted fixture) |
+
+### Post-Verification Live Bucket State & Retained Verification Keys
+
+- **`map-candidates-ym4ace3fl`**: Peak verification fixture `2` objects / `8,256 B` (`bucketInstanceDetails` before cleanup: `objectCount: 2, sizeBytes: 8256`). Temporary `builds/verify-189/*` objects deleted cleanly; strongly consistent S3 `ListObjectsV2` verified **`0` objects remaining**.
+- **`map-restricted-0s-zohmvf6`**: Peak synthetic non-sensitive isolation marker `1` object / `75 B` (`bucketInstanceDetails` before cleanup: `objectCount: 1, sizeBytes: 75`). Temporary marker deleted cleanly; strongly consistent S3 `ListObjectsV2` verified **`0` objects remaining**.
+- **`map-published-qo46kkfkhwu`**: `5` public verification fixture objects (`44,991 B`, `bucketInstanceDetails`: `objectCount: 5, sizeBytes: 44991`) retained for `#190` delivery service and independent reviewer verification:
+  - `editions/fixture.storage/2026-12-14.1/fixture.bin` (`16,384 B`, ETag `"50b880553b1d2f87922fc93d73b54ad7"`)
+  - `editions/fixture.storage/2026-12-15.1/fixture.bin` (`24,576 B`, ETag `"94befc57cf1f1382c784e3e20239758f"`)
+  - `manifests/2026-12-14.1/manifest.json` (`1,861 B`, ETag `"f744340f5190aa2685f78c895457a6ae"`)
+  - `manifests/2026-12-15.1/manifest.json` (`1,861 B`, ETag `"fef4780de720774f2178b7e8fe4a37a3"`)
+  - `manifests/current.json` (`309 B`, ETag `"2aa0002992b04eb0f881cf24d7a1abd7"`, active edition `2026-12-15.1`)
+- **Platform Telemetry Note:** Railway's `bucketInstanceDetails` stats counter updates asynchronously behind Tigris metering and can briefly display pre-deletion counts immediately after `DeleteObject`, while S3 `ListObjectsV2` reflects deletions immediately.
+- **Live Tigris Client Hardening (`maps/storage/s3v4.py`):** Live testing against `https://t3.storageapi.dev` surfaced occasional transient TCP/TLS timeouts during rapid bursts of single-shot connections. `S3V4Client` now sends hop-by-hop `Connection: close` (outside SigV4 `SignedHeaders`) and performs bounded exponential-backoff retries (`max_retries=2`) on transient connect/transport/`429`/`5xx` failures for safe/idempotent requests, while never retrying `4xx` responses or conditional writes (`If-Match` / `If-None-Match`) after transmission.
+
+---
+
+## 7. Storage & Transfer Cost Model (Railway Dec 2026 Rates)
 
 ### Official Unit Rates (`maps/storage/cost.py`, `BYTES_PER_GB = 1_000_000_000`)
 
@@ -168,20 +220,22 @@ Executed via `python3.12 -B -m unittest discover -s tests/maps -v` (`LiveLocalS3
 | **Service Compute — RAM / CPU** | **`$10 / GB-mo` · `$20 / vCPU-mo`** | `maps-delivery` baseline `0.25 GB RAM` + `0.05 avg vCPU` = `$3.50 / mo`. |
 | **Railway Pro Plan Included Credit** | **`$20.00 / month`** | Shared across the Town Railway workspace. |
 
-### Measured Fixture Storage & Transfer Cost (`fixture_cost_report`)
+### Measured Live Railway Fixture Storage & Transfer Cost (`fixture_cost_report`)
 
-Measured directly from the local 3-bucket isolated restore drill (`2` published editions + `1` candidate artifact + `1` restricted original):
+Measured directly from the live 3-bucket Railway verification run (`bucketInstanceDetails` peak bytes before temporary cleanup: `2` published editions + `1` candidate build + `1` restricted marker):
 
-| Fixture Metric | Measured Bytes | Decimal GB | Exact Cost (USD) | Railway Billed Cost (USD) |
+| Live Fixture Metric | Measured Bytes | Decimal GB | Exact Cost (USD) | Railway Billed Cost (USD) |
 | --- | ---: | ---: | ---: | ---: |
-| `map-published` stored | `101,067 B` | `0.000101067` | — | — |
-| `map-candidates` stored | `32,768 B` | `0.000032768` | — | — |
-| `map-restricted` stored | `15,360 B` | `0.000015360` | — | — |
-| **Total fixture storage** | **`149,195 B`** | **`0.000149195`** | **`$0.000002 / mo`** | **`$0.015 / mo`** (`1 GB-mo` floor) |
-| Builder / steward upload transfer | `149,195 B` | `0.000149195` | `$0.000007` | `$0.000007` |
-| Bucket egress (restore + reads) | `52,192 B` | `0.000052192` | `$0.000000` | `$0.000000` |
-| Delivery service proxy egress (if proxied) | `52,192 B` | `0.000052192` | `$0.000003` | `$0.000003` |
-| **Fixture storage + transfer subtotal** | — | — | **`$0.000012`** | **`$0.015010`** |
+| `map-published` stored (`5` objects) | `44,991 B` | `0.000044991` | — | — |
+| `map-candidates` peak stored (`2` objects; cleaned to `0`) | `8,256 B` | `0.000008256` | — | — |
+| `map-restricted` peak stored (`1` marker; cleaned to `0`) | `75 B` | `0.000000075` | — | — |
+| **Total live fixture storage (peak)** | **`53,322 B`** | **`0.000053322`** | **`$0.0000008 / mo`** | **`$0.015 / mo`** (`1 GB-mo` floor) |
+| Builder / steward upload transfer | `53,322 B` | `0.000053322` | `$0.0000027` | `$0.0000027` |
+| Bucket egress (verification reads + range + restore) | `44,229 B` | `0.000044229` | `$0.0000000` | `$0.0000000` |
+| Delivery service proxy egress (if proxied) | `44,229 B` | `0.000044229` | `$0.0000022` | `$0.0000022` |
+| **Live fixture storage + transfer subtotal** | — | — | **`$0.0000057`** | **`$0.015005`** |
+
+*(The local `LocalS3V4Server` regression test drill in `tests/maps/test_storage.py` separately measures `149,195 B` stored / `52,192 B` served = `$0.015010` billed.)*
 
 ### Projected Monthly Cost Scenarios (`python3.12 -B -m maps.storage.cost`)
 
@@ -197,12 +251,12 @@ Measured directly from the local 3-bucket isolated restore drill (`2` published 
 
 ---
 
-## 7. Known Limitations, Ownership & Operator Approval Checklist
+## 8. Known Limitations, Ownership & Verification Checklist
 
 ### Known Limitations
-1. **Live Railway Provisioning Held (Q1–Q3):** Live Railway buckets (`map-candidates`, `map-published`, `map-restricted`) and `maps-delivery` have **not** yet been created in the Town's Railway workspace. All S3v4 signing, ACL denial, credential rotation, isolated restore, and cost evidence in this iteration was verified locally against `LocalS3V4Server`.
-2. **Multi-Partial IaC Coordination with PR `#179`:** `deploy/railway/maps/.railway/railway.ts` exports `export const partial = "maps";` so it never proposes deleting PR `#179`'s `catalog-candidates` bucket or forecast crons. Before running `railway config apply` against the shared `data-catalog` project, ensure `deploy/railway/catalog/.railway/railway.ts` (PR `#179`) also exports `export const partial = "catalog";` (Railway prohibits mixing partial and non-partial IaC files in the same environment) or unify both configs, and always inspect `railway config plan --detailed-exit-code` first.
-3. **One-Time Manual RO Credential Step:** `READ_ONLY_ACCESS_KEY_ID` / `READ_ONLY_SECRET_ACCESS_KEY` must be enabled once via the Railway dashboard on `map-published` before deploying `maps-delivery`.
+1. **Multi-Partial IaC Coordination with PR `#179`:** `deploy/railway/maps/.railway/railway.ts` exports `export const partial = "maps";` so it never proposes deleting PR `#179`'s `catalog-candidates` bucket or forecast crons. Before running `railway config apply` against the shared `data-catalog` project, ensure `deploy/railway/catalog/.railway/railway.ts` (PR `#179`) also exports `export const partial = "catalog";` (Railway prohibits mixing partial and non-partial IaC files in the same environment) or unify both configs, and always inspect `railway config plan --detailed-exit-code` first.
+2. **Delivery Service (`#190`) & Automated Builder (`#192`) Scope:** This issue (`#189`) provisions and verifies the three isolated Railway Object Storage buckets and scoped credentials. The public HTTP Range/CORS delivery service (`maps-delivery`) is deployed in `#190`, and scheduled build/publish automation is deployed in `#192`.
+3. **Single `production` Railway Environment:** The `data-catalog` Railway project currently operates a single environment (`production`, `d0c1bbbd-6563-4211-8eec-a29b9abdec84`); candidate isolation is enforced via the separate `map-candidates` bucket and distinct credentials rather than a separate Railway staging environment.
 
 ### Ownership
 
@@ -211,8 +265,9 @@ Measured directly from the local 3-bucket isolated restore drill (`2` published 
 | Storage topology, billing authorization, bucket credentials & restricted archival | `@petergene` |
 | Operational monitoring, nautical/forecast release approval & rollback sign-off | `@provincetown-harbormaster` |
 
-### Operator Approval Checklist Before Live Railway Apply
-- [ ] Approve estimated incremental monthly Railway usage (`~$4.83/mo` V5.1 baseline; `~$7.68/mo` V5.4 moderate; `$20/mo` Pro credit shared across workspace).
-- [ ] Confirm IaC partial coordination (`partial = "maps"` alongside `partial = "catalog"` or unified root config) and inspect `railway config plan --detailed-exit-code` in non-production `staging` first.
-- [ ] Enable **Add read-only credentials** on `map-published` in `staging`, then deploy `maps-delivery` (`#190`) and execute anonymous `403` verification + isolated edition restore drill against live staging buckets before enabling `production`.
-- [ ] Confirm `map-restricted` credentials are stored only in authorized steward access controls and never attached to `maps-delivery`, `maps-builder`, or GitHub Actions public workflows.
+### Provisioning & Security Verification Checklist
+- [x] Owner approval recorded (`2026-12-16`, Decisions Q1a & Q3a) for live Railway bucket provisioning and estimated incremental monthly usage (`~$4.83/mo` V5.1 baseline; `~$7.68/mo` V5.4 moderate; `$20/mo` Pro credit shared across workspace).
+- [x] Provisioned isolated `map-candidates`, `map-published`, and `map-restricted` buckets in Railway project `data-catalog` (`production`, region `iad`) with lifecycle expiry rules **only** on `map-candidates` (`builds/` 14d, `tmp/` 3d) and zero mutations to `catalog-candidates` or PR `#179` services.
+- [x] Enabled native Read-Only credentials on `map-published` (`2026-12-16T00:52:29.685Z`) and verified live `200`/`206`/`304`/`416` reads, `412` immutability, `403` write/delete/cross-bucket denials, `403` anonymous listing/read/write denials across all three buckets, and live isolated earlier-edition restore (`2026-12-14.1`) without mutating `manifests/current.json` (`2026-12-15.1`).
+- [x] Confirmed `map-restricted` holds zero objects after verification cleanup and its credentials are never referenced by `maps-delivery`, `maps-builder`, or public workflows.
+- [ ] Deploy `maps-delivery` (`#190`) bound strictly to `${{map-published.READ_ONLY_*}}` and verify signed-out browser Range/CORS reads against the retained public fixture editions.

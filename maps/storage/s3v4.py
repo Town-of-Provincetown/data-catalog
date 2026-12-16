@@ -5,7 +5,9 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import re
+import socket
 import ssl
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping, Sequence
 from urllib.parse import quote, urlsplit
@@ -21,7 +23,7 @@ from maps.storage.errors import (
     redact_secrets,
 )
 from maps.storage.policy import BucketConfig
-from maps.storage.sigv4 import sha256_hex, sign_s3_request
+from maps.storage.sigv4 import canonical_query_string, sha256_hex, sign_s3_request
 from maps.storage.store import (
     ByteStream,
     ListObjectsResult,
@@ -32,6 +34,17 @@ from maps.storage.store import (
 
 _CONTENT_RANGE_TOTAL_RE = re.compile(r"\Abytes\s+(?:\d+-\d+|\*)/(\d+)\Z", re.IGNORECASE)
 _META_KEY_RE = re.compile(r"\A[a-z0-9_-]{1,64}\Z")
+_TRANSIENT_TRANSPORT_ERRORS = (
+    TimeoutError,
+    socket.timeout,
+    ConnectionResetError,
+    ConnectionAbortedError,
+    BrokenPipeError,
+    http.client.RemoteDisconnected,
+    http.client.BadStatusLine,
+    ssl.SSLEOFError,
+)
+_RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 
 def _encode_key_segments(key: str) -> str:
@@ -87,11 +100,24 @@ def _parse_total_from_content_range(header: str | None) -> int | None:
 class S3V4Client:
     """Zero-dependency S3v4 client supporting path-style, virtual-hosted-style, and streaming ranges."""
 
-    def __init__(self, config: BucketConfig, *, timeout_seconds: float = 30.0) -> None:
+    def __init__(
+        self,
+        config: BucketConfig,
+        *,
+        timeout_seconds: float = 30.0,
+        max_retries: int = 2,
+        retry_backoff_seconds: float = 0.2,
+    ) -> None:
         if timeout_seconds <= 0:
             raise StorageConfigurationError("timeout_seconds must be positive")
+        if max_retries < 0:
+            raise StorageConfigurationError("max_retries must be non-negative")
+        if retry_backoff_seconds < 0:
+            raise StorageConfigurationError("retry_backoff_seconds must be non-negative")
         self._config = config
         self._timeout = float(timeout_seconds)
+        self._max_retries = int(max_retries)
+        self._retry_backoff = float(retry_backoff_seconds)
 
         parsed = urlsplit(config.endpoint)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -261,45 +287,97 @@ class S3V4Client:
         extra_headers: Mapping[str, str] | None = None,
         body: bytes = b"",
     ) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]:
+        upper_method = method.upper()
         path = self._request_path(key)
         headers: dict[str, str] = {"host": self._host_header}
         if extra_headers:
             for k, v in extra_headers.items():
                 headers[k.lower()] = str(v)
 
-        signed = sign_s3_request(
-            method,
-            path,
-            query_params,
-            headers,
-            body,
-            access_key_id=self._config.access_key_id,
-            secret_access_key=self._config.secret_access_key,
-            region=self._signing_region,
-        )
-
-        from maps.storage.sigv4 import canonical_query_string
-
         qs = canonical_query_string(query_params)
         target = f"{path}?{qs}" if qs else path
 
-        conn = self._open_connection()
-        try:
-            conn.putrequest(method, target, skip_host=True, skip_accept_encoding=True)
-            for name, value in signed.items():
-                conn.putheader(name, value)
-            if method in ("PUT", "POST") or body:
-                conn.putheader("content-length", str(len(body)))
-            conn.endheaders(body if body else None)
-            resp = conn.getresponse()
-            return conn, resp
-        except Exception as exc:
-            conn.close()
-            safe = redact_secrets(
-                f"S3 transport error during {method} {key!r}: {exc}",
-                extra_secrets=(self._config.access_key_id, self._config.secret_access_key),
+        is_conditional_write = upper_method == "PUT" and (
+            "if-match" in headers or "if-none-match" in headers
+        )
+        retry_after_send = upper_method in ("HEAD", "GET", "DELETE") or (
+            upper_method == "PUT" and not is_conditional_write
+        )
+
+        last_exc: Exception | None = None
+        for attempt in range(self._max_retries + 1):
+            signed = sign_s3_request(
+                upper_method,
+                path,
+                query_params,
+                headers,
+                body,
+                access_key_id=self._config.access_key_id,
+                secret_access_key=self._config.secret_access_key,
+                region=self._signing_region,
             )
-            raise StorageRequestError(safe) from exc
+
+            conn = self._open_connection()
+            sent = False
+            try:
+                conn.connect()
+                conn.putrequest(
+                    upper_method, target, skip_host=True, skip_accept_encoding=True
+                )
+                for name, value in signed.items():
+                    conn.putheader(name, value)
+                conn.putheader("connection", "close")
+                if upper_method in ("PUT", "POST") or body:
+                    conn.putheader("content-length", str(len(body)))
+                sent = True
+                conn.endheaders(body if body else None)
+                resp = conn.getresponse()
+                if (
+                    resp.status in _RETRYABLE_STATUSES
+                    and retry_after_send
+                    and attempt < self._max_retries
+                ):
+                    try:
+                        resp.read()
+                    finally:
+                        resp.close()
+                        conn.close()
+                    if self._retry_backoff > 0:
+                        time.sleep(self._retry_backoff * (2**attempt))
+                    continue
+                return conn, resp
+            except _TRANSIENT_TRANSPORT_ERRORS as exc:
+                conn.close()
+                last_exc = exc
+                can_retry = (not sent or retry_after_send) and attempt < self._max_retries
+                if can_retry:
+                    if self._retry_backoff > 0:
+                        time.sleep(self._retry_backoff * (2**attempt))
+                    continue
+                safe = redact_secrets(
+                    f"S3 transport error during {upper_method} {key!r}: {exc}",
+                    extra_secrets=(
+                        self._config.access_key_id,
+                        self._config.secret_access_key,
+                    ),
+                )
+                raise StorageRequestError(safe) from exc
+            except Exception as exc:
+                conn.close()
+                safe = redact_secrets(
+                    f"S3 transport error during {upper_method} {key!r}: {exc}",
+                    extra_secrets=(
+                        self._config.access_key_id,
+                        self._config.secret_access_key,
+                    ),
+                )
+                raise StorageRequestError(safe) from exc
+
+        safe = redact_secrets(
+            f"S3 transport error during {upper_method} {key!r}: {last_exc}",
+            extra_secrets=(self._config.access_key_id, self._config.secret_access_key),
+        )
+        raise StorageRequestError(safe) from last_exc
 
     def head_object(self, key: str) -> ObjectMetadata:
         conn, resp = self._send("HEAD", key)

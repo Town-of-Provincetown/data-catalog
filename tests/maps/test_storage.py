@@ -8,9 +8,11 @@ import json
 import math
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -39,6 +41,7 @@ from maps.storage import (
     StorageError,
     StorageOperation,
     StoragePermissionError,
+    StorageRequestError,
     TopologyConfig,
     canonical_query_string,
     canonical_uri,
@@ -981,6 +984,127 @@ class LiveLocalS3IntegrationTests(unittest.TestCase):
         self.assertGreater(cost_rep["total_storage_bytes"], 0)
         self.assertGreater(cost_rep["uploaded_bytes"], 0)
         self.assertGreater(cost_rep["served_bytes"], 0)
+
+    def test_s3v4_connection_close_and_safe_transient_retries(self) -> None:
+        base_cfg = BucketConfig(
+            zone=BucketZone.PUBLISHED,
+            endpoint="http://127.0.0.1:1",
+            bucket="retry-bucket",
+            region="auto",
+            access_key_id="TEST_RETRY_KEY_0001",
+            secret_access_key="test-retry-secret-value-0001",
+            addressing_style="path",
+        )
+        with self.assertRaises(StorageConfigurationError):
+            S3V4Client(base_cfg, max_retries=-1)
+        with self.assertRaises(StorageConfigurationError):
+            S3V4Client(base_cfg, retry_backoff_seconds=-0.1)
+
+        # Spin up a real TCP socket server simulating Tigris transient drops / 503s
+        responses: list[bytes | None] = []
+        captured_requests: list[bytes] = []
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(16)
+        port = listener.getsockname()[1]
+        stop_event = threading.Event()
+        listener.settimeout(0.2)
+
+        def _serve() -> None:
+            while not stop_event.is_set():
+                try:
+                    conn, _ = listener.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    conn.settimeout(2.0)
+                    raw = b""
+                    while b"\r\n\r\n" not in raw:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        raw += chunk
+                    captured_requests.append(raw)
+                    action = responses.pop(0) if responses else None
+                    if action is not None:
+                        conn.sendall(action)
+
+        thread = threading.Thread(target=_serve, daemon=True)
+        thread.start()
+        try:
+            cfg = BucketConfig(
+                zone=BucketZone.PUBLISHED,
+                endpoint=f"http://127.0.0.1:{port}",
+                bucket="retry-bucket",
+                region="auto",
+                access_key_id="TEST_RETRY_KEY_0001",
+                secret_access_key="test-retry-secret-value-0001",
+                addressing_style="path",
+            )
+            client = S3V4Client(
+                cfg,
+                timeout_seconds=5.0,
+                max_retries=2,
+                retry_backoff_seconds=0.0,
+            )
+
+            # 1. GET recovers from connection drop (None) + HTTP 503 -> HTTP 200 on attempt 3
+            body = b"recovered-payload"
+            responses.extend(
+                [
+                    None,
+                    (
+                        b"HTTP/1.1 503 Service Unavailable\r\n"
+                        b"Content-Length: 0\r\nConnection: close\r\n\r\n"
+                    ),
+                    (
+                        b"HTTP/1.1 200 OK\r\n"
+                        b'ETag: "abc123"\r\n'
+                        b"Content-Type: application/octet-stream\r\n"
+                        + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                        + body
+                    ),
+                ]
+            )
+            resp = client.get_object("editions/fixture.storage/2026-12-14.1/a.bin")
+            self.assertEqual(resp.body, body)
+            self.assertEqual(len(captured_requests), 3)
+            first_req_text = captured_requests[0].decode("latin1").lower()
+            self.assertIn("connection: close\r\n", first_req_text)
+            # Connection is hop-by-hop and must NOT be in SigV4 SignedHeaders
+            auth_line = [
+                line for line in first_req_text.splitlines() if line.startswith("authorization:")
+            ][0]
+            self.assertNotIn("connection", auth_line)
+
+            # 2. HTTP 403 must NOT retry (fails immediately on attempt 1)
+            captured_requests.clear()
+            err_xml = b"<Error><Code>AccessDenied</Code><Message>Denied</Message></Error>"
+            responses.append(
+                b"HTTP/1.1 403 Forbidden\r\n"
+                + f"Content-Length: {len(err_xml)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + err_xml
+            )
+            with self.assertRaises(StoragePermissionError):
+                client.get_object("editions/fixture.storage/2026-12-14.1/a.bin")
+            self.assertEqual(len(captured_requests), 1)
+
+            # 3. Conditional PUT (If-None-Match: *) must NOT retry after request transmission
+            captured_requests.clear()
+            responses.append(None)
+            with self.assertRaises(StorageRequestError):
+                client.put_object(
+                    "editions/fixture.storage/2026-12-14.1/a.bin",
+                    b"immutable-bytes",
+                    if_none_match="*",
+                )
+            self.assertEqual(len(captured_requests), 1)
+        finally:
+            stop_event.set()
+            listener.close()
+            thread.join(timeout=2.0)
 
 
 class FilesystemStoreAndRetentionTests(unittest.TestCase):

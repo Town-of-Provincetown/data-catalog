@@ -11,7 +11,10 @@ from __future__ import annotations
 import importlib.util
 import inspect
 import json
+import os
 import re
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -192,6 +195,160 @@ class VerifierRejectionTests(unittest.TestCase):
             # Bit-flipped archive rejected even WITHOUT sha256/manifest!
             corrupt_nosha = verify_pmtiles(corrupt_pm)
             self.assertFalse(corrupt_nosha["ok"])
+
+    def test_verify_and_cli_reject_archive_missing_roads_and_boundaries(self) -> None:
+        subset_layers = ("earth", "water", "places")
+        ptown_z0 = (0, 0, 0)
+        ptown_z14 = lonlat_to_zxy(-70.184311611, 42.050976855, 14)
+        tiles = {
+            ptown_z0: _make_mvt_tile(subset_layers, "z0"),
+            ptown_z14: _make_mvt_tile(subset_layers, "pt14"),
+        }
+        meta = {
+            "name": "Fixture NE Incomplete Layers",
+            "vector_layers": [
+                {"id": lyr, "minzoom": 0, "maxzoom": 14, "fields": {}} for lyr in subset_layers
+            ],
+        }
+        raw = build_pmtiles_v3(
+            tiles,
+            metadata=meta,
+            bounds=NE_BOUNDS,
+            center=(-70.1846, 42.0528, 10),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        with tempfile.TemporaryDirectory(prefix="test_194_missing_layers_") as tmp:
+            troot = Path(tmp)
+            pm = troot / "protomaps-new-england.pmtiles"
+            pm.write_bytes(raw)
+            sha = sha256_file(pm)
+
+            mf_doc = build_protomaps_manifest(sha256=sha, size_bytes=len(raw))
+            mf_path = troot / "manifest.json"
+            mf_path.write_text(json.dumps(mf_doc, indent=2), encoding="utf-8")
+
+            # Also build a manifest stripped to 3 layers to confirm CLI itself enforces all 5 BASEMAP_LAYERS.
+            mf_3_doc = build_protomaps_manifest(sha256=sha, size_bytes=len(raw))
+            mf_3_doc["assets"][0]["source_layers"] = list(subset_layers)
+            mf_3_path = troot / "manifest_3layers.json"
+            mf_3_path.write_text(json.dumps(mf_3_doc, indent=2), encoding="utf-8")
+
+            res_direct = validate_pmtiles(
+                pm,
+                expected_sha256=sha,
+                expected_minzoom=NE_MINZOOM,
+                expected_maxzoom=NE_MAXZOOM,
+                required_layers=BASEMAP_LAYERS,
+                expected_bounds=NE_BOUNDS,
+            )
+            self.assertFalse(res_direct["ok"])
+            self.assertIn("roads", res_direct["error"])
+            self.assertIn("boundaries", res_direct["error"])
+
+            res_manifest = validate_pmtiles(pm, manifest_path=mf_path)
+            self.assertFalse(res_manifest["ok"])
+            self.assertIn("roads", res_manifest["error"])
+            self.assertIn("boundaries", res_manifest["error"])
+
+            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+            for m_path in (mf_path, mf_3_path):
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        "-m",
+                        "maps.builders.protomaps_ne",
+                        "verify",
+                        "--archive",
+                        str(pm),
+                        "--manifest",
+                        str(m_path),
+                    ],
+                    cwd=REPO_ROOT,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(proc.returncode, 0, f"CLI accepted incomplete archive: {proc.stdout}")
+                payload = json.loads(proc.stdout)
+                self.assertFalse(payload["ok"])
+                self.assertIn("roads", payload["error"])
+                self.assertIn("boundaries", payload["error"])
+
+    def test_verify_and_cli_reject_pierkeeper_metadata_even_with_matching_sha(self) -> None:
+        ptown_z0 = (0, 0, 0)
+        ptown_z14 = lonlat_to_zxy(-70.184311611, 42.050976855, 14)
+        tiles = {
+            ptown_z0: _make_mvt_tile(BASEMAP_LAYERS, "z0"),
+            ptown_z14: _make_mvt_tile(BASEMAP_LAYERS, "pt14"),
+        }
+        meta = {
+            "name": "Fixture NE Forbidden Metadata",
+            "attribution": "Derived from PierKeeper legacy bundle",
+            "vector_layers": [
+                {"id": lyr, "minzoom": 0, "maxzoom": 14, "fields": {}} for lyr in BASEMAP_LAYERS
+            ],
+        }
+        raw = build_pmtiles_v3(
+            tiles,
+            metadata=meta,
+            bounds=NE_BOUNDS,
+            center=(-70.1846, 42.0528, 10),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        with tempfile.TemporaryDirectory(prefix="test_194_pk_") as tmp:
+            troot = Path(tmp)
+            pm = troot / "protomaps-new-england.pmtiles"
+            pm.write_bytes(raw)
+            sha = sha256_file(pm)
+
+            mf_doc = build_protomaps_manifest(sha256=sha, size_bytes=len(raw))
+            mf_path = troot / "manifest.json"
+            mf_path.write_text(json.dumps(mf_doc, indent=2), encoding="utf-8")
+
+            res_sha = validate_pmtiles(
+                pm,
+                expected_sha256=sha,
+                expected_minzoom=NE_MINZOOM,
+                expected_maxzoom=NE_MAXZOOM,
+                required_layers=BASEMAP_LAYERS,
+                expected_bounds=NE_BOUNDS,
+            )
+            self.assertFalse(res_sha["ok"])
+            self.assertIn("pierkeeper", res_sha["error"].lower())
+
+            res_nosha = validate_pmtiles(pm)
+            self.assertFalse(res_nosha["ok"])
+            self.assertIn("pierkeeper", res_nosha["error"].lower())
+
+            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "maps.builders.protomaps_ne",
+                    "verify",
+                    "--archive",
+                    str(pm),
+                    "--manifest",
+                    str(mf_path),
+                ],
+                cwd=REPO_ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0, f"CLI accepted pierkeeper metadata: {proc.stdout}")
+            payload = json.loads(proc.stdout)
+            self.assertFalse(payload["ok"])
+            self.assertIn("pierkeeper", payload["error"].lower())
 
 
 @unittest.skipUnless(_HAS_PMTILES_WRITER, "Optional pmtiles writer wheel not installed in catalog venv")

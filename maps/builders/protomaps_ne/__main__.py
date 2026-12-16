@@ -15,6 +15,7 @@ from typing import Sequence
 
 from maps.builders.global_basemap._tiles import verify_pmtiles
 from maps.builders.protomaps_ne.build import (
+    BASEMAP_LAYERS,
     DEFAULT_EDITION,
     DEFAULT_FETCH_WORKERS,
     DEFAULT_MAX_CHUNK_BYTES,
@@ -107,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             manifest_path=manifest_arg,
             expected_minzoom=NE_MINZOOM,
             expected_maxzoom=NE_MAXZOOM,
-            required_layers=("earth", "water", "places"),
+            required_layers=BASEMAP_LAYERS,
             expected_bounds=NE_BOUNDS,
         )
         print(json.dumps(res, indent=2))

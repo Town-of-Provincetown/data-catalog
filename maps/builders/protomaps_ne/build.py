@@ -751,7 +751,7 @@ def build_protomaps_ne(
         expected_sha256=write_info["sha256"],
         expected_minzoom=min_zoom,
         expected_maxzoom=max_zoom,
-        required_layers=("earth", "water", "places"),
+        required_layers=tuple(retained_layers),
         expected_bounds=bounds,
         sample_tiles=sample_tiles,
         strict=True,

@@ -18,8 +18,18 @@ from maps.pipeline.config import (
     parse_positive_finite_float,
     validate_alert_webhook_url,
 )
-from maps.pipeline.errors import PipelineConfigError, redact_obj, redact_pipeline_text
-from maps.pipeline.io import parse_timestamp_utc, reject_if_restricted_path, utc_now_iso
+from maps.pipeline.errors import (
+    PipelineConfigError,
+    PipelineRejectionError,
+    redact_obj,
+    redact_pipeline_text,
+)
+from maps.pipeline.io import (
+    assert_max_json_depth,
+    parse_timestamp_utc,
+    reject_if_restricted_path,
+    utc_now_iso,
+)
 from maps.pipeline.verify import verify_published
 from maps.storage.cost import RailwayPricingRates
 from maps.storage.store import ObjectStore, ScopedObjectStore
@@ -216,7 +226,13 @@ def dispatch_alert_webhook(
 
     extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
     scrubbed_payload = redact_obj(dict(payload), extra_secrets=extras)
-    serialized = json.dumps(scrubbed_payload, sort_keys=True, allow_nan=False)
+    try:
+        serialized = json.dumps(scrubbed_payload, sort_keys=True, allow_nan=False)
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Alert webhook payload nesting depth exceeds serialization limit",
+            code="invalid_webhook_payload",
+        ) from exc
     body_bytes = serialized.encode("utf-8")
 
     parsed = urlsplit(validated_url)
@@ -434,7 +450,18 @@ def _railway_graphql(
         )
     try:
         parsed = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
+        assert_max_json_depth(
+            parsed,
+            source="Railway GraphQL response",
+            code="railway_graphql_error",
+        )
+    except (
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        RecursionError,
+        ValueError,
+        PipelineRejectionError,
+    ) as exc:
         raise PipelineConfigError(
             redact_pipeline_text(
                 f"Railway GraphQL returned invalid JSON: {exc}",

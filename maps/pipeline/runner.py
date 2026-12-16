@@ -19,6 +19,7 @@ from maps.pipeline.errors import (
     redact_pipeline_text,
 )
 from maps.pipeline.io import (
+    assert_max_json_depth,
     build_builder_s3_stores,
     build_monitor_s3_store,
     ensure_safe_directory,
@@ -183,6 +184,11 @@ def run_worker_build(
                         "Candidate manifest must be a JSON object",
                         code="invalid_manifest",
                     )
+                assert_max_json_depth(
+                    manifest_obj,
+                    source=str(manifest_path),
+                    code="invalid_manifest",
+                )
                 raw_ed = manifest_obj.get("edition")
                 target_ed = target_ed or (str(raw_ed) if raw_ed is not None else "")
                 stage_report = stage_candidate_s3(

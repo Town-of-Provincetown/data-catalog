@@ -19,14 +19,17 @@ from maps.pipeline.config import (
 )
 from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
 from maps.pipeline.io import (
+    assert_max_json_depth,
     ensure_safe_directory,
     iter_all_objects,
     parse_timestamp_utc,
+    path_is_inside_directory,
     read_bytes_safe,
     read_current_pointer_local,
     read_current_pointer_s3,
     reject_if_restricted_path,
     resolve_hosted_asset_storage_key,
+    resolve_restricted_dir_guard,
     safe_join_relative,
 )
 from maps.storage.errors import ObjectNotFoundError, StorageError
@@ -156,18 +159,19 @@ def apply_retention(
     now = now_dt.astimezone(timezone.utc) if now_dt is not None else datetime.now(timezone.utc)
 
     # Enforce restricted-directory boundary BEFORE any stat/read/delete on published_dir or candidate_dir.
-    reject_if_restricted_path(published_dir, restricted_dir, label="published_dir")
-    reject_if_restricted_path(candidate_dir, restricted_dir, label="candidate_dir")
+    restricted_guard = resolve_restricted_dir_guard(restricted_dir)
+    reject_if_restricted_path(published_dir, restricted_guard, label="published_dir")
+    reject_if_restricted_path(candidate_dir, restricted_guard, label="candidate_dir")
 
     pub_root = ensure_safe_directory(published_dir, label="published_dir", create=False)
-    reject_if_restricted_path(pub_root, restricted_dir, label="published_dir")
+    reject_if_restricted_path(pub_root, restricted_guard, label="published_dir")
     cand_root = (
         ensure_safe_directory(candidate_dir, label="candidate_dir", create=False)
         if candidate_dir is not None and Path(candidate_dir).exists()
         else None
     )
     if cand_root is not None:
-        reject_if_restricted_path(cand_root, restricted_dir, label="candidate_dir")
+        reject_if_restricted_path(cand_root, restricted_guard, label="candidate_dir")
 
     current_doc = read_current_pointer_local(pub_root)
     active_edition, pointer_pinned = _pinned_editions_from_pointer(current_doc)
@@ -273,6 +277,7 @@ def apply_retention(
                 f"Refusing retention cleanup: retained manifest {m_key!r} is unreadable ({exc})",
                 code="unreadable_retained_manifest",
             ) from exc
+        assert_max_json_depth(parsed_m, source=m_key, code="unreadable_retained_manifest")
         if not isinstance(parsed_m, Mapping):
             raise PipelineRejectionError(
                 f"Refusing retention cleanup: retained manifest {m_key!r} root must be a JSON object",
@@ -288,6 +293,7 @@ def apply_retention(
             try:
                 raw_old = read_bytes_safe(pub_root, old_mkey)
                 parsed_old = parse_json_strict(raw_old.decode("utf-8"), source=old_mkey)
+                assert_max_json_depth(parsed_old, source=old_mkey, code="unreadable_retained_manifest")
             except (
                 FileNotFoundError,
                 UnicodeDecodeError,
@@ -364,14 +370,27 @@ def apply_retention(
         tmp_cutoff = now - timedelta(days=tmp_days)
         prunable_set = set(prunable_editions)
 
-        for dirpath, dirnames, filenames in os.walk(cand_root, topdown=False, followlinks=False):
+        for dirpath, dirnames, filenames in os.walk(cand_root, topdown=True, followlinks=False):
             cur_dir = Path(dirpath)
-            if cur_dir.is_symlink():
+            if cur_dir.is_symlink() or (
+                restricted_guard is not None and path_is_inside_directory(cur_dir, restricted_guard)
+            ):
+                dirnames[:] = []
                 continue
+            if restricted_guard is not None:
+                dirnames[:] = [
+                    d
+                    for d in sorted(dirnames)
+                    if not path_is_inside_directory(cur_dir / d, restricted_guard)
+                ]
+            else:
+                dirnames[:] = sorted(dirnames)
             for fname in sorted(filenames):
                 if fname.startswith("."):
                     continue
                 fpath = cur_dir / fname
+                if restricted_guard is not None and path_is_inside_directory(fpath, restricted_guard):
+                    continue
                 try:
                     st = os.lstat(fpath)
                 except OSError:
@@ -544,6 +563,7 @@ def apply_retention_s3(
                 f"Refusing retention cleanup: retained manifest {m_key!r} is unreadable ({exc})",
                 code="unreadable_retained_manifest",
             ) from exc
+        assert_max_json_depth(parsed_m, source=m_key, code="unreadable_retained_manifest")
         if not isinstance(parsed_m, Mapping):
             raise PipelineRejectionError(
                 f"Refusing retention cleanup: retained manifest {m_key!r} root must be a JSON object",

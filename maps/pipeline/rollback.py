@@ -12,6 +12,7 @@ from typing import Any
 from maps.manifest import ManifestLoadError, find_catalog_root, parse_json_strict
 from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
 from maps.pipeline.io import (
+    assert_max_json_depth,
     build_current_pointer,
     ensure_safe_directory,
     hash_local_file_safe,
@@ -138,6 +139,7 @@ def _validate_target_manifest(
             f"Rollback refused (Town CI/CD Condition #2): target manifest {manifest_key!r} is invalid JSON ({exc})",
             code="rollback_invalid_manifest",
         ) from exc
+    assert_max_json_depth(manifest, source=manifest_key, code="rollback_invalid_manifest")
     if not isinstance(manifest, dict):
         raise PipelineRejectionError(
             f"Rollback refused (Town CI/CD Condition #2): target manifest {manifest_key!r} must be a JSON object",
@@ -165,7 +167,13 @@ def _validate_target_manifest(
                 "Rollback refused (Town CI/CD Condition #2): catalog_root could not be resolved for schema validation",
                 code="rollback_missing_catalog_root",
             )
-        validate_manifest_with_catalog(manifest, catalog_root=effective_root)
+        try:
+            validate_manifest_with_catalog(manifest, catalog_root=effective_root)
+        except RecursionError as exc:
+            raise PipelineRejectionError(
+                f"Rollback refused (Town CI/CD Condition #2): target manifest {manifest_key!r} nesting depth exceeded ({exc})",
+                code="rollback_invalid_manifest",
+            ) from exc
     return manifest, manifest_sha
 
 

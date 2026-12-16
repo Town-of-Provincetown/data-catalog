@@ -75,6 +75,48 @@ _MAX_PMTILES_LEAF_ENTRIES = 4096
 _MAX_PMTILES_LEAF_DEPTH = 3
 _MAX_PMTILES_GZIP_MEMBERS = 16
 _GZIP_FEED_CHUNK_BYTES = _STREAM_CHUNK_BYTES
+MAX_JSON_NESTING_DEPTH = 64
+
+
+def assert_max_json_depth(
+    obj: Any,
+    *,
+    max_depth: int = MAX_JSON_NESTING_DEPTH,
+    source: str = "json",
+    code: str = "invalid_manifest",
+) -> None:
+    """Iteratively reject excessively nested JSON structures without using Python call recursion."""
+    limit = max(1, int(max_depth))
+    if not isinstance(obj, (Mapping, list, tuple)):
+        return
+    stack: list[tuple[Any, int]] = [(obj, 1)]
+    while stack:
+        current, depth = stack.pop()
+        if depth > limit:
+            raise PipelineRejectionError(
+                f"{source}: JSON nesting depth exceeds maximum allowed ({limit})",
+                code=code,
+            )
+        if isinstance(current, Mapping):
+            next_depth = depth + 1
+            for val in current.values():
+                if isinstance(val, (Mapping, list, tuple)):
+                    if next_depth > limit:
+                        raise PipelineRejectionError(
+                            f"{source}: JSON nesting depth exceeds maximum allowed ({limit})",
+                            code=code,
+                        )
+                    stack.append((val, next_depth))
+        elif isinstance(current, (list, tuple)):
+            next_depth = depth + 1
+            for item in current:
+                if isinstance(item, (Mapping, list, tuple)):
+                    if next_depth > limit:
+                        raise PipelineRejectionError(
+                            f"{source}: JSON nesting depth exceeds maximum allowed ({limit})",
+                            code=code,
+                        )
+                    stack.append((item, next_depth))
 
 
 def utc_now_iso() -> str:
@@ -986,7 +1028,13 @@ def build_current_pointer(
 
 def serialize_json_canonical(payload: Mapping[str, Any]) -> bytes:
     """Serialize a dict deterministically as formatted UTF-8 JSON bytes (no NaN/Infinity)."""
-    return (json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    try:
+        return (json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "JSON payload nesting depth exceeds serialization limit",
+            code="invalid_manifest",
+        ) from exc
 
 
 def read_current_pointer_local(published_root: Path) -> dict[str, Any] | None:
@@ -1002,6 +1050,7 @@ def read_current_pointer_local(published_root: Path) -> dict[str, Any] | None:
             f"Invalid manifests/current.json: {exc}",
             code="invalid_current_pointer",
         ) from exc
+    assert_max_json_depth(doc, source="manifests/current.json", code="invalid_current_pointer")
     if not isinstance(doc, dict):
         raise PipelineRejectionError(
             "manifests/current.json root must be a JSON object",
@@ -1136,6 +1185,7 @@ def read_current_pointer_s3(
             f"Invalid manifests/current.json: {exc}",
             code="invalid_current_pointer",
         ) from exc
+    assert_max_json_depth(doc, source="manifests/current.json", code="invalid_current_pointer")
     if not isinstance(doc, dict):
         raise PipelineRejectionError(
             "manifests/current.json root must be a JSON object",
@@ -1265,7 +1315,8 @@ def read_verification_record_local(
             continue
         try:
             parsed = parse_json_strict(raw.decode("utf-8"), source=key)
-        except (UnicodeDecodeError, ManifestLoadError, RecursionError):
+            assert_max_json_depth(parsed, source=key, code="invalid_verification_record")
+        except (UnicodeDecodeError, ManifestLoadError, RecursionError, PipelineRejectionError):
             return {"edition": validated_ed, "passed": False, "source": key, "error": "invalid_json"}
         if isinstance(parsed, dict):
             return parsed
@@ -1304,7 +1355,8 @@ def read_verification_record_s3(
         return None
     try:
         parsed = parse_json_strict(resp.body.decode("utf-8"), source=hist_key)
-    except (UnicodeDecodeError, ManifestLoadError, RecursionError):
+        assert_max_json_depth(parsed, source=hist_key, code="invalid_verification_record")
+    except (UnicodeDecodeError, ManifestLoadError, RecursionError, PipelineRejectionError):
         return {"edition": edition, "passed": False, "source": hist_key, "error": "invalid_json"}
     return parsed if isinstance(parsed, dict) else None
 
@@ -1626,6 +1678,11 @@ def verify_pmtiles_v3_stream(
                 f"Corrupted PMTiles metadata section in {label!r}: {exc}",
                 code="invalid_pmtiles",
             ) from exc
+        assert_max_json_depth(
+            parsed_meta,
+            source=f"PMTiles metadata in {label!r}",
+            code="invalid_pmtiles",
+        )
         if not isinstance(parsed_meta, dict):
             raise PipelineRejectionError(
                 f"PMTiles metadata JSON must be an object in {label!r}",
@@ -1939,17 +1996,38 @@ def verify_pmtiles_v3_s3_object(
     )
 
 
-def read_local_directory_bytes(root: Path | None) -> int:
+def read_local_directory_bytes(
+    root: Path | None,
+    *,
+    restricted_dir: Path | str | None = None,
+) -> int:
     """Sum total bytes of all regular non-symlink files inside a local storage directory."""
     if root is None or not root.is_dir():
         return 0
+    restricted_guard = resolve_restricted_dir_guard(restricted_dir)
+    if restricted_guard is not None and path_is_inside_directory(root, restricted_guard):
+        return 0
     total = 0
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+        cur_dir = Path(dirpath)
+        if restricted_guard is not None and path_is_inside_directory(cur_dir, restricted_guard):
+            dirnames[:] = []
+            continue
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if not d.startswith(".")
+            and (
+                restricted_guard is None
+                or not path_is_inside_directory(cur_dir / d, restricted_guard)
+            )
+        )
         for fname in sorted(filenames):
             if fname.startswith("."):
                 continue
-            fpath = Path(dirpath) / fname
+            fpath = cur_dir / fname
+            if restricted_guard is not None and path_is_inside_directory(fpath, restricted_guard):
+                continue
             try:
                 st = os.lstat(fpath)
             except OSError:

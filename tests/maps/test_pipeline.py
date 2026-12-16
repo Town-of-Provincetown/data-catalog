@@ -54,6 +54,8 @@ from maps.pipeline import (
 )
 from maps.pipeline.errors import redact_obj, redact_pipeline_text
 from maps.pipeline.io import (
+    MAX_JSON_NESTING_DEPTH,
+    assert_max_json_depth,
     build_builder_s3_stores,
     build_current_pointer,
     build_monitor_s3_store,
@@ -67,6 +69,7 @@ from maps.pipeline.io import (
     write_current_pointer_local,
     write_verification_records_local,
 )
+from maps.pipeline.monitor import _railway_graphql
 from maps.pipeline.runner import log_event
 from maps.server.app import MapsDeliveryApp
 from maps.server.config import DeliveryConfig
@@ -4285,6 +4288,472 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
         scrubbed_json = redact_pipeline_text(f'["Authorization: Bearer {tok}"]')
         self.assertNotIn(tok, scrubbed_json)
         self.assertEqual(json.loads(scrubbed_json), ["Authorization: [REDACTED]"])
+
+    # ------------------------------------------------------------------
+    # Iteration 5 Final Surgical Remediation Regressions (B-W4-1..2, NB-W4-1/3/4)
+    # ------------------------------------------------------------------
+
+    def test_iter5_b_w4_1_verify_published_rejects_empty_and_non_object_assets_local_s3_http(self) -> None:
+        """B-W4-1: verify_published(catalog_root=None) rejects [123], ['bad'], [None], [valid, 123], [{}], and [] across Local, S3, and HTTP."""
+        from maps.storage.fs_store import FilesystemObjectStore
+        from maps.storage.store import ScopedObjectStore
+
+        ed = "2026-12-16.1"
+        valid_manifest = _make_manifest(edition=ed, payload=self.pm1)
+        valid_asset = valid_manifest["assets"][0]
+        corrupt_asset_cases: list[tuple[str, list[Any]]] = [
+            ("int_item", [123]),
+            ("str_item", ["bad"]),
+            ("null_item", [None]),
+            ("mixed_valid_and_int", [valid_asset, 123]),
+            ("empty_list", []),
+            ("empty_object_missing_delivery_mode", [{}]),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 1. Local + real MapsDeliveryHTTPServer (HTTP)
+            pub_loc = root / "pub_loc"
+            pub_loc.mkdir()
+            _seed_local_published(pub_loc, edition=ed, payload=self.pm1, set_current=True)
+            fs_store = FilesystemObjectStore(pub_loc, zone=BucketZone.PUBLISHED)
+            deliv_store = ScopedObjectStore(fs_store, role=PrincipalRole.DELIVERY, zone=BucketZone.PUBLISHED)
+            d_cfg = DeliveryConfig(env="development", host="127.0.0.1", port=8080, allowed_origins=(ALLOWED_ORIGIN,))
+            srv = create_server(MapsDeliveryApp(deliv_store, d_cfg), host="127.0.0.1", port=0)
+            th = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+            th.start()
+            try:
+                # Baseline valid manifest passes both Local and HTTP with catalog_root=None.
+                self.assertTrue(verify_published(published_dir=pub_loc, catalog_root=None)["ok"])
+                self.assertTrue(verify_published(base_url=srv.base_url, catalog_root=None)["ok"])
+
+                for case_name, bad_assets in corrupt_asset_cases:
+                    with self.subTest(mode="local_and_http", case=case_name):
+                        m_doc = {
+                            "schema_version": 1,
+                            "manifest_id": "provincetown-maps-corrupt",
+                            "edition": ed,
+                            "published_at": "2026-12-16T00:00:00Z",
+                            "assets": bad_assets,
+                        }
+                        m_bytes = (json.dumps(m_doc) + "\n").encode("utf-8")
+                        (pub_loc / "manifests" / ed / "manifest.json").write_bytes(m_bytes)
+                        write_current_pointer_local(
+                            pub_loc, build_current_pointer(ed, manifest_sha256=sha256_hex(m_bytes))
+                        )
+
+                        rep_local = verify_published(published_dir=pub_loc, catalog_root=None)
+                        self.assertFalse(rep_local["ok"], f"Local false-green for {case_name}: {rep_local}")
+                        self.assertFalse(rep_local["checks"]["edition_manifest"]["ok"])
+                        self.assertGreater(rep_local["failure_count"], 0)
+
+                        rep_http = verify_published(base_url=srv.base_url, catalog_root=None)
+                        self.assertFalse(rep_http["ok"], f"HTTP false-green for {case_name}: {rep_http}")
+                        self.assertFalse(rep_http["checks"]["edition_manifest"]["ok"])
+                        self.assertGreater(rep_http["failure_count"], 0)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                th.join(timeout=5.0)
+
+            # 2. Real LocalS3V4Server (S3)
+            s3, cfg = self._start_s3_pair(root / "s3_env")
+            try:
+                cand_store, pub_store = build_builder_s3_stores(cfg)
+                stage_candidate_s3(cand_store, build_id="bw41-init", manifest=valid_manifest, artifacts={"nautical.chart": self.pm1})
+                publish_candidate_s3(cand_store, pub_store, build_id="bw41-init", edition=ed, catalog_root=REPO_ROOT)
+                raw_pub = pub_store._backend  # noqa: SLF001
+
+                for case_name, bad_assets in corrupt_asset_cases:
+                    with self.subTest(mode="s3", case=case_name):
+                        m_doc = {
+                            "schema_version": 1,
+                            "manifest_id": "provincetown-maps-corrupt",
+                            "edition": ed,
+                            "published_at": "2026-12-16T00:00:00Z",
+                            "assets": bad_assets,
+                        }
+                        m_bytes = (json.dumps(m_doc) + "\n").encode("utf-8")
+                        raw_pub.put_object(
+                            f"manifests/{ed}/manifest.json",
+                            m_bytes,
+                            content_type="application/json",
+                        )
+                        ptr_bytes = (
+                            json.dumps(build_current_pointer(ed, manifest_sha256=sha256_hex(m_bytes))) + "\n"
+                        ).encode("utf-8")
+                        raw_pub.put_object(
+                            "manifests/current.json",
+                            ptr_bytes,
+                            content_type="application/json",
+                        )
+                        rep_s3 = verify_published(published_store=pub_store, catalog_root=None)
+                        self.assertFalse(rep_s3["ok"], f"S3 false-green for {case_name}: {rep_s3}")
+                        self.assertFalse(rep_s3["checks"]["edition_manifest"]["ok"])
+                        self.assertGreater(rep_s3["failure_count"], 0)
+            finally:
+                s3.stop()
+
+    def test_iter5_b_w4_2_medium_depth_json_recursion_guard_across_all_entrypoints(self) -> None:
+        """B-W4-2: depth=1200..2000 nested JSON never causes uncaught RecursionError across any pipeline entrypoint, check_pierkeeper_runtime_urls, or redact_obj."""
+        # 1. Iterative assert_max_json_depth boundary checks (depth 64 ok, depth 65 & 5000 rejected).
+        ok_nested: Any = 1
+        for _ in range(MAX_JSON_NESTING_DEPTH):
+            ok_nested = [ok_nested]
+        assert_max_json_depth(ok_nested, max_depth=MAX_JSON_NESTING_DEPTH, source="ok")
+
+        too_deep_65: Any = [ok_nested]
+        with self.assertRaises(PipelineRejectionError) as ctx_d65:
+            assert_max_json_depth(too_deep_65, max_depth=MAX_JSON_NESTING_DEPTH, source="d65")
+        self.assertEqual(ctx_d65.exception.code, "invalid_manifest")
+
+        # 2. Iterative check_pierkeeper_runtime_urls at depth=2000 (benign passes, forbidden caught).
+        p_tok = "pier"
+        k_tok = "keeper"
+        deep_benign: Any = "https://maps.provincetown-ma.gov/v1/maps/editions/a/2026-12-16.1/a.pmtiles"
+        deep_forbidden: Any = f"https://{p_tok}{k_tok}.provincetown-ma.gov/api/tiles"
+        for _ in range(2000):
+            deep_benign = {"k": [deep_benign]}
+            deep_forbidden = {"k": [deep_forbidden]}
+        check_pierkeeper_runtime_urls({"edition": "2026-12-20.1", "extra": deep_benign})
+        with self.assertRaises(PipelineRejectionError) as ctx_pk_deep:
+            check_pierkeeper_runtime_urls({"edition": "2026-12-20.1", "extra": deep_forbidden})
+        self.assertEqual(ctx_pk_deep.exception.code, "pierkeeper_runtime_url")
+
+        # 3. Iterative redact_obj at depth=2000 redacts deep sensitive keys & Bearer secrets cleanly.
+        deep_secret = "SUPER_DEEP_SECRET_2000"
+        deep_obj: Any = {
+            "apiKey": deep_secret,
+            "note": f"Authorization: Bearer {deep_secret}",
+            "safe": "visible",
+        }
+        for _ in range(2000):
+            deep_obj = {"wrap": [deep_obj]}
+        redacted_deep = redact_obj(deep_obj)
+        cursor = redacted_deep
+        for _ in range(2000):
+            cursor = cursor["wrap"][0]
+        self.assertEqual(cursor["apiKey"], "[REDACTED]")
+        self.assertNotIn(deep_secret, cursor["note"])
+        self.assertEqual(cursor["safe"], "visible")
+
+        # Build both depth=1200 array manifest (chal1 repro) and depth=1500 dict manifest (chal2 repro).
+        arr_1200_str = (
+            '{"edition":"2026-12-20.1","assets":[{"id":"x"}],"x":'
+            + ("[" * 1200)
+            + '"v"'
+            + ("]" * 1200)
+            + "}\n"
+        )
+        dict_1500_str = (
+            '{"schema_version":1,"edition":"2026-12-16.1","assets":[],"extra":'
+            + ('{"k":' * 1500)
+            + "1"
+            + ("}" * 1500)
+            + "}\n"
+        )
+        arr_1200_obj = json.loads(arr_1200_str)
+        dict_1500_obj = json.loads(dict_1500_str)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cand = root / "cand"
+            pub = root / "pub"
+            cand.mkdir()
+            pub.mkdir()
+
+            mp_arr = cand / "arr1200.json"
+            mp_arr.write_text(arr_1200_str, encoding="utf-8")
+            mp_dict = cand / "dict1500.json"
+            mp_dict.write_text(dict_1500_str, encoding="utf-8")
+
+            # 4. stage_candidate & publish_edition (file path and dict) reject cleanly with invalid_manifest.
+            for fn_name, call in (
+                ("stage_path_1200", lambda: stage_candidate(cand, manifest_path=mp_arr)),
+                ("stage_dict_1500", lambda: stage_candidate(cand, manifest=dict_1500_obj)),
+                ("publish_path_1200", lambda: publish_edition(cand, pub, manifest_path=mp_arr, catalog_root=REPO_ROOT)),
+                ("publish_dict_1500", lambda: publish_edition(cand, pub, manifest=dict_1500_obj, catalog_root=REPO_ROOT)),
+            ):
+                with self.subTest(entrypoint=fn_name):
+                    with self.assertRaises(PipelineRejectionError) as ctx_ep:
+                        call()
+                    self.assertEqual(ctx_ep.exception.code, "invalid_manifest")
+
+            # 5. verify_published(catalog_root=REPO_ROOT) & run_pipeline_monitor(catalog_root=REPO_ROOT)
+            # handle depth=1500 published manifest cleanly and dispatch critical alert webhook!
+            pub_mon = root / "pub_mon"
+            pub_mon.mkdir()
+            ed1 = "2026-12-16.1"
+            mb_1500 = dict_1500_str.encode("utf-8")
+            (pub_mon / "manifests" / ed1).mkdir(parents=True)
+            (pub_mon / "manifests" / ed1 / "manifest.json").write_bytes(mb_1500)
+            write_current_pointer_local(
+                pub_mon, build_current_pointer(ed1, manifest_sha256=sha256_hex(mb_1500))
+            )
+            ver_rep = verify_published(published_dir=pub_mon, catalog_root=REPO_ROOT)
+            self.assertFalse(ver_rep["ok"])
+            self.assertGreater(ver_rep["failure_count"], 0)
+
+            with _CaptureWebhookServer() as hook:
+                mon_rep = run_pipeline_monitor(
+                    published_dir=pub_mon,
+                    catalog_root=REPO_ROOT,
+                    webhook_url=hook.url,
+                    allow_insecure_loopback_webhook=True,
+                )
+                self.assertFalse(mon_rep["ok"])
+                self.assertEqual(mon_rep["severity"], "critical")
+                self.assertTrue(mon_rep["webhook"]["dispatched"])
+                self.assertEqual(len(hook.received), 1)
+
+            # 6. rollback_edition & apply_retention reject depth=1500 local manifests cleanly.
+            pub_rb = root / "pub_rb"
+            pub_rb.mkdir()
+            _seed_local_published(pub_rb, edition="2026-12-16.1", payload=self.pm1, set_current=True)
+            _seed_local_published(
+                pub_rb,
+                edition="2026-12-16.2",
+                payload=self.pm2,
+                set_current=True,
+                previous_edition="2026-12-16.1",
+            )
+            (pub_rb / "manifests" / "2026-12-16.1" / "manifest.json").write_bytes(mb_1500)
+            with self.assertRaises(PipelineRejectionError) as ctx_rb_loc:
+                rollback_edition(
+                    pub_rb,
+                    "2026-12-16.1",
+                    expected_current="2026-12-16.2",
+                    catalog_root=REPO_ROOT,
+                )
+            self.assertEqual(ctx_rb_loc.exception.code, "rollback_invalid_manifest")
+
+            with self.assertRaises(PipelineRejectionError) as ctx_ret_loc:
+                apply_retention(pub_rb, retain=2, dry_run=False)
+            self.assertEqual(ctx_ret_loc.exception.code, "unreadable_retained_manifest")
+
+            # 7. S3 entrypoints: stage_candidate_s3, publish_candidate_s3, S3 run_worker_build (writing failure-report.json!),
+            # rollback_published_s3, apply_retention_s3, and verify_published(published_store=...).
+            s3, cfg = self._start_s3_pair(root / "s3_env")
+            try:
+                cand_store, pub_store = build_builder_s3_stores(cfg, allow_retention_delete=True)
+                with self.assertRaises(PipelineRejectionError) as ctx_s3_stage:
+                    stage_candidate_s3(cand_store, build_id="b-s3-deep", manifest=arr_1200_obj)
+                self.assertEqual(ctx_s3_stage.exception.code, "invalid_manifest")
+
+                # Upload deep manifest directly to map-candidates & verify publish_candidate_s3 rejects cleanly.
+                cand_store.put_object(
+                    "builds/b-s3-raw/manifests/2026-12-20.1/manifest.json",
+                    arr_1200_str.encode("utf-8"),
+                    content_type="application/json",
+                )
+                with self.assertRaises(PipelineRejectionError) as ctx_s3_pub:
+                    publish_candidate_s3(
+                        cand_store,
+                        pub_store,
+                        build_id="b-s3-raw",
+                        edition="2026-12-20.1",
+                        catalog_root=REPO_ROOT,
+                    )
+                self.assertEqual(ctx_s3_pub.exception.code, "invalid_manifest")
+
+                # S3 run_worker_build MUST reject cleanly AND write builds/b-arr-s3/reports/failure-report.json!
+                log_buf = io.StringIO()
+                with self.assertRaises(PipelineRejectionError) as ctx_s3_wrk:
+                    run_worker_build(
+                        cfg,
+                        build_id="b-arr-s3",
+                        manifest_path=mp_arr,
+                        log_stream=log_buf,
+                    )
+                self.assertEqual(ctx_s3_wrk.exception.code, "invalid_manifest")
+                fail_rep_raw = cand_store.get_object("builds/b-arr-s3/reports/failure-report.json").body
+                fail_rep = json.loads(fail_rep_raw.decode("utf-8"))
+                self.assertFalse(fail_rep["ok"])
+                self.assertEqual(fail_rep["rejection"]["code"], "invalid_manifest")
+                self.assertIn("worker_build_rejected", log_buf.getvalue())
+
+                # S3 rollback_published_s3, verify_published, and apply_retention_s3 on depth=1500 manifest.
+                m_ok1 = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+                m_ok2 = _make_manifest(edition="2026-12-16.2", payload=self.pm2)
+                stage_candidate_s3(cand_store, build_id="ok1", manifest=m_ok1, artifacts={"nautical.chart": self.pm1})
+                publish_candidate_s3(cand_store, pub_store, build_id="ok1", edition="2026-12-16.1", catalog_root=REPO_ROOT)
+                stage_candidate_s3(cand_store, build_id="ok2", manifest=m_ok2, artifacts={"nautical.chart": self.pm2})
+                publish_candidate_s3(cand_store, pub_store, build_id="ok2", edition="2026-12-16.2", catalog_root=REPO_ROOT)
+                raw_pub = pub_store._backend  # noqa: SLF001
+                raw_pub.put_object(
+                    "manifests/2026-12-16.1/manifest.json",
+                    mb_1500,
+                    content_type="application/json",
+                )
+                with self.assertRaises(PipelineRejectionError) as ctx_rb_s3:
+                    rollback_published_s3(
+                        pub_store,
+                        "2026-12-16.1",
+                        expected_current="2026-12-16.2",
+                        catalog_root=REPO_ROOT,
+                    )
+                self.assertEqual(ctx_rb_s3.exception.code, "rollback_invalid_manifest")
+
+                with self.assertRaises(PipelineRejectionError) as ctx_ret_s3:
+                    apply_retention_s3(pub_store, retain=2, dry_run=False)
+                self.assertEqual(ctx_ret_s3.exception.code, "unreadable_retained_manifest")
+
+                raw_pub.put_object(
+                    "manifests/2026-12-16.2/manifest.json",
+                    ('{"schema_version":1,"edition":"2026-12-16.2","assets":[],"extra":' + ('{"k":' * 1500) + '1' + ('}' * 1500) + '}\n').encode("utf-8"),
+                    content_type="application/json",
+                )
+                ver_s3_rep = verify_published(published_store=pub_store, catalog_root=REPO_ROOT)
+                self.assertFalse(ver_s3_rep["ok"])
+                self.assertGreater(ver_s3_rep["failure_count"], 0)
+            finally:
+                s3.stop()
+
+        # 8. _railway_graphql rejects depth=1500 JSON cleanly as PipelineConfigError(code="railway_graphql_error").
+        deep_gql_body = ('{"data":' + ('{"k":' * 1500) + "1" + ("}" * 1500) + "}").encode("utf-8")
+
+        class _FakeResp:
+            status = 200
+
+            def read(self) -> bytes:
+                return deep_gql_body
+
+            def close(self) -> None:
+                pass
+
+        class _FakeConn:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def request(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def getresponse(self) -> _FakeResp:
+                return _FakeResp()
+
+            def close(self) -> None:
+                pass
+
+        with mock.patch("http.client.HTTPSConnection", _FakeConn):
+            with self.assertRaises(PipelineConfigError) as ctx_gql:
+                _railway_graphql("query { ping }", {}, api_token="FAKE_TOKEN_123456")
+            self.assertEqual(ctx_gql.exception.code, "railway_graphql_error")
+
+    def test_iter5_nb_w4_1_cross_delimiter_benign_urls_and_bypasses(self) -> None:
+        """NB-W4-1: Benign URLs with 'pier' before '?'/'#' and 'keeper' after produce 0 false positives while bypasses stay blocked."""
+        p_tok = "pier"
+        k_tok = "keeper"
+        benign_urls = [
+            f"https://tiles.example.org/macmillan-{p_tok}?{k_tok}=harbormaster",
+            f"https://tiles.example.org/macmillan-{p_tok}#{k_tok}",
+            f"https://tiles.example.org/tiles?site={p_tok}#{k_tok}",
+        ]
+        for ok_url in benign_urls:
+            with self.subTest(benign_url=ok_url):
+                m_ok = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+                m_ok["assets"][0]["rights"]["terms_url"] = ok_url
+                check_pierkeeper_runtime_urls(m_ok)
+
+        # Confirm Wave 3 B-R7-1 %20 / {z} / _xn-- bypasses remain 100% blocked.
+        pct_p = "%70ier" + k_tok
+        coord_z = f"https://tiles.example.org/%{{z}}0ier{k_tok}/{{z}}/{{x}}/{{y}}.pbf"
+        for bad_url in (
+            f"https://tiles.example.org/a%20b/{pct_p}",
+            coord_z,
+            "https://tiles.example.org/proxy_xn--ierkeeper-k3h/tiles",
+        ):
+            with self.subTest(blocked_url=bad_url):
+                m_bad = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+                m_bad["assets"][0]["rights"]["terms_url"] = bad_url
+                with self.assertRaises(PipelineRejectionError) as ctx_bad:
+                    check_pierkeeper_runtime_urls(m_bad)
+                self.assertEqual(ctx_bad.exception.code, "pierkeeper_runtime_url")
+
+    def test_iter5_nb_w4_3_retention_and_accounting_prune_nested_restricted_subdir(self) -> None:
+        """NB-W4-3: apply_retention and read_local_directory_bytes never descend into or delete inside a nested MAPS_RESTRICTED_DIR."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub = root / "pub"
+            cand = root / "cand"
+            pub.mkdir()
+            cand.mkdir()
+            _seed_local_published(pub, edition="2026-12-16.1", payload=self.pm1, set_current=True)
+
+            # Inverted misconfiguration: MAPS_RESTRICTED_DIR nested inside candidate_dir/builds/nested_restricted.
+            nested_restr = cand / "builds" / "nested_restricted"
+            nested_restr.mkdir(parents=True)
+            victim = nested_restr / "restricted_survey.xyz"
+            victim.write_bytes(b"PROTECTED_SURVEY_BYTES_1234567890")
+
+            # Sibling expired build MUST still be pruned cleanly!
+            stale_sibling = cand / "builds" / "expired-build-01" / "old.pmtiles"
+            stale_sibling.parent.mkdir(parents=True)
+            stale_sibling.write_bytes(b"STALE_CANDIDATE_DATA")
+
+            old_ts = time.time() - 30 * 86400
+            os.utime(victim, (old_ts, old_ts))
+            os.utime(stale_sibling, (old_ts, old_ts))
+
+            with mock.patch.dict(os.environ, {"MAPS_RESTRICTED_DIR": str(nested_restr)}):
+                # read_local_directory_bytes excludes nested_restricted bytes.
+                cand_bytes = read_local_directory_bytes(cand)
+                self.assertEqual(cand_bytes, len(b"STALE_CANDIDATE_DATA"))
+
+                res = apply_retention(pub, candidate_dir=cand, retain=2, candidate_expiry_days=14, dry_run=False)
+                self.assertTrue(res["ok"])
+                self.assertTrue(victim.is_file(), "Nested restricted file MUST remain untouched")
+                self.assertEqual(victim.read_bytes(), b"PROTECTED_SURVEY_BYTES_1234567890")
+                self.assertFalse(stale_sibling.exists(), "Sibling expired build MUST be pruned")
+                self.assertIn("builds/expired-build-01/old.pmtiles", res["deleted_candidate_keys"])
+                self.assertNotIn("builds/nested_restricted/restricted_survey.xyz", res["deleted_candidate_keys"])
+
+    def test_iter5_nb_w4_4_nbo_w4_redaction_single_bracket_idempotent_and_camelcase_raw(self) -> None:
+        """NB-W4-4 / NBO-W4-1..2: Clean single-bracket redaction on token=Bearer, valid JSON, idempotency, and raw camelCase key parity."""
+        secret = "Secret123456"
+        # 1. Exact single ']' (no double ']]') on token=Bearer / password=Basic and valid JSON arrays.
+        self.assertEqual(redact_pipeline_text(f"token=Bearer {secret}"), "token=[REDACTED]")
+        self.assertEqual(redact_pipeline_text(f"password=Basic {secret}"), "password=[REDACTED]")
+        json_tok = redact_pipeline_text(f'["token=Bearer {secret}"]')
+        self.assertEqual(json_tok, '["token=[REDACTED]"]')
+        self.assertEqual(json.loads(json_tok), ["token=[REDACTED]"])
+        # Idempotency: calling redact_pipeline_text twice does not add trailing ']'.
+        self.assertEqual(
+            redact_pipeline_text(redact_pipeline_text(f"token=Bearer {secret}")),
+            "token=[REDACTED]",
+        )
+
+        # 2. Raw unstructured camelCase/kebab-case sensitive key parity (including short Bearer values).
+        for raw, leaked in (
+            ("apiKey=RAWVALUE123", "RAWVALUE123"),
+            ("apiKey=Bearer pw12", "pw12"),
+            ("accessKey=RAWVALUE123", "RAWVALUE123"),
+            ("accessKeyId=RAWVALUE123", "RAWVALUE123"),
+            ("secretKey=RAWVALUE123", "RAWVALUE123"),
+            ("secretAccessKey=RAWVALUE123", "RAWVALUE123"),
+            ("x-api-key: RAWVALUE123", "RAWVALUE123"),
+        ):
+            with self.subTest(raw_camel=raw):
+                out = redact_pipeline_text(raw)
+                self.assertNotIn(leaked, out)
+                self.assertIn("[REDACTED]", out)
+                self.assertNotIn("]]", out)
+
+        # 3. Non-sensitive operational keys remain preserved verbatim.
+        self.assertEqual(redact_pipeline_text("storageKey=abc manifestKey=def manifestSha256=deadbeef"), "storageKey=abc manifestKey=def manifestSha256=deadbeef")
+        structured = redact_obj(
+            {
+                "storageKey": "abc",
+                "manifestKey": "def",
+                "continuationToken": "next-page-9",
+                "manifestSha256": "0" * 64,
+                "apiKey": "RAWVALUE123",
+            }
+        )
+        self.assertEqual(structured["storageKey"], "abc")
+        self.assertEqual(structured["manifestKey"], "def")
+        self.assertEqual(structured["continuationToken"], "next-page-9")
+        self.assertEqual(structured["manifestSha256"], "0" * 64)
+        self.assertEqual(structured["apiKey"], "[REDACTED]")
 
 
 if __name__ == "__main__":

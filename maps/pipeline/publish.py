@@ -23,6 +23,7 @@ from maps.manifest import (
 )
 from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
 from maps.pipeline.io import (
+    assert_max_json_depth,
     build_current_pointer,
     build_verification_record,
     copy_file_immutable_local,
@@ -379,9 +380,6 @@ def _matches_single_form(text: str) -> bool:
         lower = text.lower()
         if _FORBIDDEN_RUNTIME_TOKEN in lower:
             return True
-        combined_parts = f"{parsed.netloc}{parsed.path}{parsed.query}{parsed.fragment}".lower()
-        if _FORBIDDEN_RUNTIME_TOKEN in combined_parts:
-            return True
         if "%" in lower and _COORD_PERCENT_RE.search(lower) is not None:
             if _coord_percent_matches_token(lower, _FORBIDDEN_RUNTIME_TOKEN):
                 return True
@@ -480,32 +478,62 @@ def _url_targets_forbidden_runtime(raw_url: str) -> bool:
 
 
 def check_pierkeeper_runtime_urls(manifest: Mapping[str, Any]) -> None:
-    """Recursively reject any manifest URL or string field referencing the forbidden runtime host/API."""
+    """Iteratively reject any manifest URL or string field referencing the forbidden runtime host/API."""
 
-    def _scan_node(node: Any, *, field_path: str, asset_id: str | None) -> None:
-        if isinstance(node, str):
-            text = node.strip()
-            if text and _url_targets_forbidden_runtime(text):
-                label = f"asset {asset_id!r} field {field_path!r}" if asset_id else f"field {field_path!r}"
-                details: dict[str, Any] = {"field": field_path}
-                if asset_id is not None:
-                    details["asset_id"] = asset_id
-                raise PipelineRejectionError(
-                    f"Pre-publish gate rejected {label}: references a forbidden runtime host",
-                    code="pierkeeper_runtime_url",
-                    details=details,
-                )
-            return
-        if isinstance(node, Mapping):
-            for key, val in node.items():
-                key_str = str(key)
-                child_path = f"{field_path}.{key_str}" if field_path else key_str
-                _scan_node(val, field_path=child_path, asset_id=asset_id)
-            return
-        if isinstance(node, (list, tuple)):
-            for idx, item in enumerate(node):
-                child_path = f"{field_path}[{idx}]"
-                _scan_node(item, field_path=child_path, asset_id=asset_id)
+    def _scan_node(root_node: Any, *, field_path: str, asset_id: str | None) -> None:
+        visited_containers: set[int] = set()
+        # Stack items: (node, path_ref) where path_ref is a linked chain (parent_ref, segment)
+        # materialized only when a forbidden URL is detected (O(N) time, O(depth) memory, zero recursion).
+        stack: list[tuple[Any, tuple[Any, str] | None]] = [
+            (root_node, (None, field_path) if field_path else None)
+        ]
+        while stack:
+            node, path_ref = stack.pop()
+            if isinstance(node, str):
+                text = node.strip()
+                if text and _url_targets_forbidden_runtime(text):
+                    parts: list[str] = []
+                    cur = path_ref
+                    while cur is not None:
+                        parent_ref, seg = cur
+                        parts.append(seg)
+                        cur = parent_ref
+                    parts.reverse()
+                    resolved_path = "".join(parts).lstrip(".")
+                    if len(resolved_path) > 512:
+                        resolved_path = resolved_path[:256] + "..." + resolved_path[-250:]
+                    label = (
+                        f"asset {asset_id!r} field {resolved_path!r}"
+                        if asset_id
+                        else f"field {resolved_path!r}"
+                    )
+                    details: dict[str, Any] = {"field": resolved_path}
+                    if asset_id is not None:
+                        details["asset_id"] = asset_id
+                    raise PipelineRejectionError(
+                        f"Pre-publish gate rejected {label}: references a forbidden runtime host",
+                        code="pierkeeper_runtime_url",
+                        details=details,
+                    )
+                continue
+            if isinstance(node, Mapping):
+                obj_id = id(node)
+                if obj_id in visited_containers:
+                    continue
+                visited_containers.add(obj_id)
+                items = list(node.items())
+                for key, val in reversed(items):
+                    key_str = str(key)
+                    seg = f".{key_str}" if path_ref is not None else key_str
+                    stack.append((val, (path_ref, seg)))
+                continue
+            if isinstance(node, (list, tuple)):
+                obj_id = id(node)
+                if obj_id in visited_containers:
+                    continue
+                visited_containers.add(obj_id)
+                for idx in range(len(node) - 1, -1, -1):
+                    stack.append((node[idx], (path_ref, f"[{idx}]")))
 
     assets = manifest.get("assets")
     if isinstance(assets, list):
@@ -535,7 +563,7 @@ def check_pierkeeper_runtime_urls(manifest: Mapping[str, Any]) -> None:
                                 field_path=f"source_editions[{se_idx}].url",
                                 asset_id=asset_id,
                             )
-            # Recursively inspect every remaining nested string/list/mapping inside the asset.
+            # Iteratively inspect every remaining nested string/list/mapping inside the asset.
             _scan_node(asset, field_path="", asset_id=asset_id)
 
     # Also scan all top-level manifest fields outside assets.
@@ -551,6 +579,7 @@ def validate_manifest_with_catalog(
     catalog_root: Path | str | None = None,
 ) -> None:
     """Run PierKeeper runtime URL gate and full M1 #191 manifest/rights/schema validation."""
+    assert_max_json_depth(manifest, source="manifest", code="invalid_manifest")
     check_pierkeeper_runtime_urls(manifest)
     # Lazily import maps.validate so bare stdlib imports of maps.pipeline never fail.
     from maps.validate import validate_manifest
@@ -559,7 +588,13 @@ def validate_manifest_with_catalog(
         catalog_root if catalog_root is not None else find_catalog_root()
     )
 
-    errors = validate_manifest(manifest, catalog_root=resolved_root)
+    try:
+        errors = validate_manifest(manifest, catalog_root=resolved_root)
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            f"Manifest validation failed: JSON nesting depth exceeded ({exc})",
+            code="invalid_manifest",
+        ) from exc
     if errors:
         raise PipelineRejectionError(
             f"Manifest validation failed ({len(errors)} error(s)): {errors[0]}",
@@ -711,6 +746,7 @@ def publish_edition(
                 "Candidate manifest must be a JSON object",
                 code="invalid_manifest",
             )
+        assert_max_json_depth(manifest, source="candidate manifest", code="invalid_manifest")
         loaded_manifest = manifest
     else:
         if resolved_manifest_path is None:
@@ -739,6 +775,7 @@ def publish_edition(
                     f"Invalid staged candidate manifest: {exc}",
                     code="invalid_manifest",
                 ) from exc
+            assert_max_json_depth(parsed_m, source=rel_m, code="invalid_manifest")
             if not isinstance(parsed_m, dict):
                 raise PipelineRejectionError(
                     "Staged candidate manifest must be a JSON object",
@@ -782,6 +819,7 @@ def publish_edition(
                         f"Failed to load candidate manifest: {exc}",
                         code="invalid_manifest",
                     ) from exc
+                assert_max_json_depth(parsed_m, source=rel_inside_cand, code="invalid_manifest")
                 if not isinstance(parsed_m, dict):
                     raise PipelineRejectionError(
                         "Candidate manifest must be a JSON object",
@@ -811,6 +849,11 @@ def publish_edition(
                         f"Failed to load candidate manifest: {exc}",
                         code="invalid_manifest",
                     ) from exc
+                assert_max_json_depth(
+                    loaded_manifest,
+                    source=str(resolved_manifest_path),
+                    code="invalid_manifest",
+                )
 
     raw_ed = loaded_manifest.get("edition")
     try:
@@ -892,7 +935,13 @@ def publish_edition(
         asset_digests[storage_key] = expected_sha
 
     manifest_key = published_manifest_key(manifest_edition)
-    manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    try:
+        manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Candidate manifest nesting depth exceeds serialization limit",
+            code="invalid_manifest",
+        ) from exc
     manifest_sha = sha256_hex(manifest_bytes)
 
     # Gate 5: Immutability guard BEFORE any writes to published_dir (streaming check).
@@ -1039,6 +1088,7 @@ def publish_candidate_s3(
             f"Invalid candidate manifest JSON in S3: {exc}",
             code="invalid_manifest",
         ) from exc
+    assert_max_json_depth(loaded_manifest, source=cand_mkey, code="invalid_manifest")
     if not isinstance(loaded_manifest, dict):
         raise PipelineRejectionError(
             "Candidate manifest must be a JSON object",
@@ -1110,7 +1160,13 @@ def publish_candidate_s3(
         asset_digests[storage_key] = expected_sha
 
     manifest_key = published_manifest_key(validated_edition)
-    manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    try:
+        manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Candidate manifest nesting depth exceeds serialization limit",
+            code="invalid_manifest",
+        ) from exc
     manifest_sha = sha256_hex(manifest_bytes)
 
     # Gate 5: Immutability pre-check before any published writes (streaming hash for collisions).

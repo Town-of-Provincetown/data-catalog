@@ -19,6 +19,7 @@ from maps.pipeline.config import (
 )
 from maps.pipeline.errors import PipelineRejectionError, redact_obj, redact_pipeline_text
 from maps.pipeline.io import (
+    assert_max_json_depth,
     ensure_safe_directory,
     hash_local_file_safe,
     is_pmtiles_asset,
@@ -288,6 +289,8 @@ def verify_published(
             verified_bytes += len(body_h)
             measured_served_bytes += len(body_h)
             parsed_h = json.loads(body_h.decode("utf-8")) if st_h == 200 else None
+            if parsed_h is not None:
+                assert_max_json_depth(parsed_h, source="/healthz", code="invalid_healthz")
             health_ok = st_h == 200 and isinstance(parsed_h, Mapping) and parsed_h.get("status") == "ok"
             checks["healthz"] = {"ok": health_ok, "status": st_h}
             if not health_ok:
@@ -314,7 +317,9 @@ def verify_published(
                 )
                 checks["current_pointer"] = {"ok": False, "status": st_c}
             else:
-                pointer_doc = parse_json_strict(body_c.decode("utf-8"), source="current.json")
+                parsed_c = parse_json_strict(body_c.decode("utf-8"), source="current.json")
+                assert_max_json_depth(parsed_c, source="current.json", code="invalid_current_pointer")
+                pointer_doc = parsed_c
                 if not isinstance(pointer_doc, dict) or not pointer_doc.get("edition"):
                     failures.append(
                         {"check": "current_pointer", "error": "current.json missing edition"}
@@ -379,6 +384,7 @@ def verify_published(
                     checks["edition_manifest"] = {"ok": False, "status": st_m}
                 else:
                     parsed_m = parse_json_strict(body_m.decode("utf-8"), source=manifest_http_path)
+                    assert_max_json_depth(parsed_m, source=manifest_http_path, code="invalid_manifest")
                     if not isinstance(parsed_m, dict) or parsed_m.get("edition") != resolved_edition:
                         checks["edition_manifest"] = {"ok": False, "status": st_m}
                         failures.append(
@@ -429,6 +435,7 @@ def verify_published(
                 mbytes = read_bytes_safe(pub_root, mkey)
                 verified_bytes += len(mbytes)
                 parsed_local = parse_json_strict(mbytes.decode("utf-8"), source=mkey)
+                assert_max_json_depth(parsed_local, source=mkey, code="invalid_manifest")
                 if not isinstance(parsed_local, dict) or parsed_local.get("edition") != resolved_edition:
                     checks.setdefault(
                         "edition_manifest",
@@ -483,6 +490,7 @@ def verify_published(
                 mresp = published_store.get_object(mkey)
                 verified_bytes += len(mresp.body)
                 parsed_s3 = parse_json_strict(mresp.body.decode("utf-8"), source=mkey)
+                assert_max_json_depth(parsed_s3, source=mkey, code="invalid_manifest")
                 if not isinstance(parsed_s3, dict) or parsed_s3.get("edition") != resolved_edition:
                     checks.setdefault(
                         "edition_manifest",
@@ -535,21 +543,27 @@ def verify_published(
             validate_manifest_with_catalog(manifest_doc, catalog_root=catalog_root)
             checks["manifest_validation"] = {"ok": True}
             catalog_root_checked = True
-        except PipelineRejectionError as exc:
+        except (PipelineRejectionError, RecursionError) as exc:
             catalog_root_checked = True
+            err_code = exc.code if isinstance(exc, PipelineRejectionError) else "invalid_manifest"
+            err_reason = (
+                exc.reason
+                if isinstance(exc, PipelineRejectionError)
+                else redact_pipeline_text(f"{type(exc).__name__}: {exc}")
+            )
             val_entry: dict[str, Any] = {
                 "ok": False,
-                "code": exc.code,
-                "error": exc.reason,
+                "code": err_code,
+                "error": err_reason,
             }
-            if exc.details:
+            if isinstance(exc, PipelineRejectionError) and exc.details:
                 val_entry["details"] = exc.details
             checks["manifest_validation"] = val_entry
             failures.append(
                 {
                     "check": "manifest_validation",
-                    "code": exc.code,
-                    "error": exc.reason,
+                    "code": err_code,
+                    "error": err_reason,
                 }
             )
 
@@ -557,7 +571,7 @@ def verify_published(
     asset_probes: list[dict[str, Any]] = []
     if manifest_doc is not None:
         raw_assets = manifest_doc.get("assets")
-        if not isinstance(raw_assets, list):
+        if not isinstance(raw_assets, list) or not raw_assets:
             checks["edition_manifest"] = {
                 **checks.get("edition_manifest", {}),
                 "ok": False,
@@ -565,12 +579,37 @@ def verify_published(
             failures.append(
                 {
                     "check": "edition_manifest",
-                    "error": "Edition manifest 'assets' field must be a list",
+                    "error": "Edition manifest 'assets' must be a non-empty list",
                 }
             )
             raw_assets = []
-        for asset in raw_assets:
-            if not isinstance(asset, Mapping) or asset.get("delivery_mode") != "hosted":
+        for idx, asset in enumerate(raw_assets):
+            if not isinstance(asset, Mapping):
+                checks["edition_manifest"] = {
+                    **checks.get("edition_manifest", {}),
+                    "ok": False,
+                }
+                failures.append(
+                    {
+                        "check": "edition_manifest",
+                        "error": f"Edition manifest 'assets[{idx}]' must be a JSON object",
+                    }
+                )
+                continue
+            delivery_mode = asset.get("delivery_mode")
+            if delivery_mode == "direct":
+                continue
+            if delivery_mode != "hosted":
+                checks["edition_manifest"] = {
+                    **checks.get("edition_manifest", {}),
+                    "ok": False,
+                }
+                failures.append(
+                    {
+                        "check": "edition_manifest",
+                        "error": f"Edition manifest 'assets[{idx}]' has unsupported delivery_mode {delivery_mode!r}",
+                    }
+                )
                 continue
             try:
                 storage_key, asset_id, _asset_ed, filename = resolve_hosted_asset_storage_key(asset)
@@ -729,7 +768,9 @@ def verify_published(
         BucketZone.RESTRICTED.value: 0,
     }
     if pub_root is not None:
-        storage_bytes_by_zone[BucketZone.PUBLISHED.value] = read_local_directory_bytes(pub_root)
+        storage_bytes_by_zone[BucketZone.PUBLISHED.value] = read_local_directory_bytes(
+            pub_root, restricted_dir=restricted_dir
+        )
     elif published_list_client is not None:
         listed = read_s3_bucket_bytes(published_list_client)
         storage_bytes_by_zone[BucketZone.PUBLISHED.value] = (
@@ -744,7 +785,9 @@ def verify_published(
         storage_bytes_by_zone[BucketZone.PUBLISHED.value] = sum(asset_sizes_bytes.values())
 
     if cand_root is not None:
-        storage_bytes_by_zone[BucketZone.CANDIDATES.value] = read_local_directory_bytes(cand_root)
+        storage_bytes_by_zone[BucketZone.CANDIDATES.value] = read_local_directory_bytes(
+            cand_root, restricted_dir=restricted_dir
+        )
     elif candidates_store is not None:
         listed_cand = read_s3_bucket_bytes(candidates_store)
         if listed_cand is not None:

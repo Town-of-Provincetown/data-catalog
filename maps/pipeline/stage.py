@@ -13,6 +13,7 @@ from typing import Any
 from maps.manifest import ManifestLoadError, load_manifest_file, serialize_manifest
 from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
 from maps.pipeline.io import (
+    assert_max_json_depth,
     copy_file_atomic,
     ensure_safe_directory,
     path_is_inside_directory,
@@ -116,7 +117,13 @@ def _prepare_manifest_for_fault(
     manifest: dict[str, Any],
     inject_failure: str | None,
 ) -> tuple[dict[str, Any], int | None, str | None]:
-    mutated = copy.deepcopy(manifest)
+    try:
+        mutated = copy.deepcopy(manifest)
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Candidate manifest nesting depth exceeds maximum allowed",
+            code="invalid_manifest",
+        ) from exc
     first_idx, first_key = _find_first_hosted_asset(mutated)
     if inject_failure is None:
         return mutated, first_idx, first_key
@@ -270,13 +277,21 @@ def stage_candidate(
                 f"Failed to load candidate manifest: {exc}",
                 code="invalid_manifest",
             ) from exc
+        assert_max_json_depth(loaded_manifest, source=str(manifest_path), code="invalid_manifest")
     else:
         if not isinstance(manifest, dict):
             raise PipelineRejectionError(
                 "Candidate manifest must be a JSON object",
                 code="invalid_manifest",
             )
-        loaded_manifest = copy.deepcopy(manifest)
+        assert_max_json_depth(manifest, source="candidate manifest", code="invalid_manifest")
+        try:
+            loaded_manifest = copy.deepcopy(manifest)
+        except RecursionError as exc:
+            raise PipelineRejectionError(
+                "Candidate manifest nesting depth exceeds maximum allowed",
+                code="invalid_manifest",
+            ) from exc
 
     raw_edition = loaded_manifest.get("edition")
     try:
@@ -363,7 +378,13 @@ def stage_candidate(
         del raw_bytes
 
     manifest_key = f"{prefix}manifests/{edition}/manifest.json"
-    manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    try:
+        manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Candidate manifest nesting depth exceeds serialization limit",
+            code="invalid_manifest",
+        ) from exc
     write_bytes_atomic(cand_root, manifest_key, manifest_bytes)
     staged_files.append(manifest_key)
     total_size_bytes += len(manifest_bytes)
@@ -440,7 +461,14 @@ def stage_candidate_s3(
             "Candidate manifest must be a JSON object",
             code="invalid_manifest",
         )
-    loaded_manifest = copy.deepcopy(manifest)
+    assert_max_json_depth(manifest, source="candidate manifest", code="invalid_manifest")
+    try:
+        loaded_manifest = copy.deepcopy(manifest)
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Candidate manifest nesting depth exceeds maximum allowed",
+            code="invalid_manifest",
+        ) from exc
     try:
         edition = validate_edition(str(loaded_manifest.get("edition")))
     except ValueError as exc:
@@ -518,7 +546,13 @@ def stage_candidate_s3(
         del data
 
     cand_manifest_key = candidate_manifest_key(validated_build_id, edition)
-    manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    try:
+        manifest_bytes = serialize_manifest(loaded_manifest).encode("utf-8")
+    except RecursionError as exc:
+        raise PipelineRejectionError(
+            "Candidate manifest nesting depth exceeds serialization limit",
+            code="invalid_manifest",
+        ) from exc
     candidates_store.put_object(
         cand_manifest_key,
         manifest_bytes,

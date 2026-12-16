@@ -131,11 +131,41 @@ class BucketConfig:
             raise StorageConfigurationError(
                 f"Invalid bucket name for zone {self.zone.value!r}"
             )
-        parsed = urlsplit(self.endpoint)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname or _is_placeholder(self.endpoint):
+        if _is_placeholder(self.endpoint) or any(
+            ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in self.endpoint
+        ):
             raise StorageConfigurationError(
                 f"Invalid endpoint URL for zone {self.zone.value!r}: expected http(s)://host"
             )
+        parsed = urlsplit(self.endpoint)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise StorageConfigurationError(
+                f"Invalid endpoint URL for zone {self.zone.value!r}: expected http(s)://host"
+            )
+        if (
+            parsed.username is not None
+            or parsed.password is not None
+            or "@" in parsed.netloc
+        ):
+            raise StorageConfigurationError(
+                f"Endpoint URL for zone {self.zone.value!r} must not contain userinfo credentials"
+            )
+        if (
+            parsed.path not in ("", "/")
+            or parsed.query
+            or parsed.fragment
+            or "?" in self.endpoint
+            or "#" in self.endpoint
+        ):
+            raise StorageConfigurationError(
+                f"Endpoint URL for zone {self.zone.value!r} must not contain path, query, or fragment"
+            )
+        try:
+            _ = parsed.port
+        except ValueError as exc:
+            raise StorageConfigurationError(
+                f"Invalid endpoint port for zone {self.zone.value!r}"
+            ) from exc
         if not self.access_key_id or _is_placeholder(self.access_key_id):
             raise StorageConfigurationError(
                 f"Missing or placeholder access_key_id for zone {self.zone.value!r}"
@@ -168,6 +198,11 @@ class BucketConfig:
         )
 
 
+def _env_keys_with_prefix(environ: Mapping[str, str], prefix: str) -> list[str]:
+    """Return all environment variable names starting with prefix, even if blank."""
+    return sorted(key for key in environ if key.startswith(prefix))
+
+
 def _env_has_prefix(environ: Mapping[str, str], prefix: str) -> list[str]:
     return sorted(
         key
@@ -178,10 +213,39 @@ def _env_has_prefix(environ: Mapping[str, str], prefix: str) -> list[str]:
 
 def _first_env(environ: Mapping[str, str], names: tuple[str, ...]) -> str:
     for name in names:
-        val = environ.get(name, "").strip()
+        val = str(environ.get(name, "")).strip()
         if val:
             return val
     return ""
+
+
+def _resolve_credential_pair(
+    environ: Mapping[str, str],
+    pairs: tuple[tuple[str, str], ...],
+    *,
+    zone: BucketZone,
+    read_only_only: bool = False,
+) -> tuple[str, str]:
+    """Resolve (access_key_id, secret_access_key) as a strictly coupled namespace pair."""
+    for ak_name, sk_name in pairs:
+        ak_val = str(environ.get(ak_name, "")).strip()
+        sk_val = str(environ.get(sk_name, "")).strip()
+        if ak_val and sk_val:
+            return ak_val, sk_val
+        if bool(ak_val) != bool(sk_val):
+            raise StorageConfigurationError(
+                f"Incomplete credential pair for zone {zone.value!r}: "
+                f"{ak_name} and {sk_name} must both be set together"
+            )
+    if read_only_only and (
+        str(environ.get("ACCESS_KEY_ID", "")).strip()
+        or str(environ.get("SECRET_ACCESS_KEY", "")).strip()
+    ):
+        raise StorageConfigurationError(
+            f"Delivery role for zone {zone.value!r} refuses read-write fallback credentials "
+            "(ACCESS_KEY_ID/SECRET_ACCESS_KEY); configure paired MAPS_PUBLISHED_* or READ_ONLY_* credentials"
+        )
+    return "", ""
 
 
 def _load_zone_from_env(
@@ -208,28 +272,27 @@ def _load_zone_from_env(
         else (f"{prefix}REGION",)
     )
     if allow_railway_fallbacks and prefer_read_only_fallback:
-        ak_keys = (
-            f"{prefix}ACCESS_KEY_ID",
-            "READ_ONLY_ACCESS_KEY_ID",
-            "ACCESS_KEY_ID",
-        )
-        sk_keys = (
-            f"{prefix}SECRET_ACCESS_KEY",
-            "READ_ONLY_SECRET_ACCESS_KEY",
-            "SECRET_ACCESS_KEY",
+        cred_pairs: tuple[tuple[str, str], ...] = (
+            (f"{prefix}ACCESS_KEY_ID", f"{prefix}SECRET_ACCESS_KEY"),
+            ("READ_ONLY_ACCESS_KEY_ID", "READ_ONLY_SECRET_ACCESS_KEY"),
         )
     elif allow_railway_fallbacks:
-        ak_keys = (f"{prefix}ACCESS_KEY_ID", "ACCESS_KEY_ID")
-        sk_keys = (f"{prefix}SECRET_ACCESS_KEY", "SECRET_ACCESS_KEY")
+        cred_pairs = (
+            (f"{prefix}ACCESS_KEY_ID", f"{prefix}SECRET_ACCESS_KEY"),
+            ("ACCESS_KEY_ID", "SECRET_ACCESS_KEY"),
+        )
     else:
-        ak_keys = (f"{prefix}ACCESS_KEY_ID",)
-        sk_keys = (f"{prefix}SECRET_ACCESS_KEY",)
+        cred_pairs = ((f"{prefix}ACCESS_KEY_ID", f"{prefix}SECRET_ACCESS_KEY"),)
 
     endpoint = _first_env(environ, endpoint_keys)
     bucket = _first_env(environ, bucket_keys)
     region = _first_env(environ, region_keys) or "auto"
-    access_key_id = _first_env(environ, ak_keys)
-    secret_access_key = _first_env(environ, sk_keys)
+    access_key_id, secret_access_key = _resolve_credential_pair(
+        environ,
+        cred_pairs,
+        zone=zone,
+        read_only_only=allow_railway_fallbacks and prefer_read_only_fallback,
+    )
     addressing_style = (
         _first_env(environ, (f"{prefix}ADDRESSING_STYLE", "MAPS_S3_ADDRESSING_STYLE"))
         or "auto"
@@ -244,9 +307,9 @@ def _load_zone_from_env(
     if not bucket:
         missing.append(bucket_keys[0])
     if not access_key_id:
-        missing.append(ak_keys[0])
+        missing.append(cred_pairs[0][0])
     if not secret_access_key:
-        missing.append(sk_keys[0])
+        missing.append(cred_pairs[0][1])
     if missing:
         raise StorageConfigurationError(
             f"Missing required environment variable(s) for zone {zone.value!r}: "
@@ -321,8 +384,8 @@ class TopologyConfig:
     ) -> TopologyConfig:
         """Load delivery topology (map-published ONLY); fail fast if candidate/restricted vars exist."""
         env = os.environ if environ is None else environ
-        leaked_candidates = _env_has_prefix(env, "MAPS_CANDIDATES_")
-        leaked_restricted = _env_has_prefix(env, "MAPS_RESTRICTED_")
+        leaked_candidates = _env_keys_with_prefix(env, "MAPS_CANDIDATES_")
+        leaked_restricted = _env_keys_with_prefix(env, "MAPS_RESTRICTED_")
         if leaked_candidates or leaked_restricted:
             leaked = leaked_candidates + leaked_restricted
             raise StorageConfigurationError(
@@ -344,7 +407,7 @@ class TopologyConfig:
     ) -> TopologyConfig:
         """Load builder topology (distinct candidates + published); fail fast if restricted vars exist."""
         env = os.environ if environ is None else environ
-        leaked_restricted = _env_has_prefix(env, "MAPS_RESTRICTED_")
+        leaked_restricted = _env_keys_with_prefix(env, "MAPS_RESTRICTED_")
         if leaked_restricted:
             raise StorageConfigurationError(
                 "Builder service refuses to start with restricted bucket variables present: "

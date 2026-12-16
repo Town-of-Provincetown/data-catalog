@@ -16,13 +16,14 @@ EMPTY_PAYLOAD_SHA256 = (
 )
 ALGORITHM = "AWS4-HMAC-SHA256"
 
-_AMZ_DATE_RE = re.compile(r"\A(\d{8})T(\d{6})Z\Z")
-_HEX64_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
+_AMZ_DATE_RE = re.compile(r"\A([0-9]{8})T([0-9]{6})Z\Z", re.ASCII)
+_HEX64_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z", re.ASCII)
 _AUTH_RE = re.compile(
     r"\AAWS4-HMAC-SHA256\s+"
     r"Credential=(?P<credential>[^,\s]+),\s*"
     r"SignedHeaders=(?P<signed_headers>[^,\s]+),\s*"
-    r"Signature=(?P<signature>[0-9a-fA-F]{64})\Z"
+    r"Signature=(?P<signature>[0-9a-fA-F]{64})\Z",
+    re.ASCII,
 )
 _WHITESPACE_RE = re.compile(r"\s+")
 
@@ -114,6 +115,10 @@ def sign_s3_request(
     match = _AMZ_DATE_RE.match(amz_date)
     if not match:
         raise ValueError(f"Invalid amz_date format (expected YYYYMMDDTHHMMSSZ): {amz_date!r}")
+    try:
+        datetime.strptime(amz_date, "%Y%m%dT%H%M%SZ")
+    except ValueError as exc:
+        raise ValueError(f"Invalid calendar timestamp in amz_date: {amz_date!r}") from exc
     date_stamp = match.group(1)
     signing_region = region.strip() or "us-east-1"
 
@@ -207,7 +212,7 @@ def verify_s3_request(
     if (
         not access_key_id
         or len(date_stamp) != 8
-        or not date_stamp.isdigit()
+        or not (date_stamp.isascii() and date_stamp.isdigit())
         or not region
         or service != expected_service
         or terminator != "aws4_request"
@@ -265,10 +270,23 @@ def verify_s3_request(
             status=403,
         )
 
+    signed_header_set = set(signed_header_names)
     required_signed = {"host", "x-amz-date", "x-amz-content-sha256"}
-    if not required_signed.issubset(signed_header_names):
+    if not required_signed.issubset(signed_header_set):
         raise SigV4AuthError(
             "Required headers (host, x-amz-date, x-amz-content-sha256) must be signed",
+            code="AuthorizationHeaderMalformed",
+            status=403,
+        )
+
+    unsigned_amz = sorted(
+        name
+        for name in lower_headers
+        if name.startswith("x-amz-") and name not in signed_header_set
+    )
+    if unsigned_amz:
+        raise SigV4AuthError(
+            f"All x-amz-* headers must be signed; unsigned header(s): {', '.join(unsigned_amz)}",
             code="AuthorizationHeaderMalformed",
             status=403,
         )

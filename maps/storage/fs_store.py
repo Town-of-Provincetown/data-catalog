@@ -19,6 +19,7 @@ from maps.storage.errors import (
     RangeNotSatisfiableError,
     StorageError,
     StoragePermissionError,
+    StorageRequestError,
 )
 from maps.storage.keys import BucketZone, content_type_for_filename
 from maps.storage.sigv4 import sha256_hex
@@ -63,7 +64,7 @@ class FilesystemObjectStore:
         if not isinstance(zone, BucketZone):
             raise ValueError(f"Invalid bucket zone: {zone!r}")
         raw_root = Path(root)
-        if raw_root.exists() and raw_root.is_symlink():
+        if raw_root.is_symlink():
             raise StoragePermissionError(
                 "FilesystemObjectStore root must not be a symlink",
                 code="AccessDenied",
@@ -72,6 +73,12 @@ class FilesystemObjectStore:
         raw_root.mkdir(parents=True, exist_ok=True)
         self._root = raw_root.resolve()
         self._meta_root = self._root / _META_DIR_NAME
+        if self._meta_root.is_symlink():
+            raise StoragePermissionError(
+                "FilesystemObjectStore metadata directory must not be a symlink",
+                code="AccessDenied",
+                status=403,
+            )
         self._meta_root.mkdir(parents=True, exist_ok=True)
         self._zone = zone
         self._lock = threading.RLock()
@@ -153,13 +160,36 @@ class FilesystemObjectStore:
             raise StorageError(f"Failed to open object: {exc}") from exc
         return os.fdopen(fd, "rb")
 
+    def _assert_no_path_type_collision(self, base: Path, parts: list[str], key: str) -> None:
+        current = base
+        for part in parts[:-1]:
+            current = current / part
+            if current.exists() and not current.is_dir():
+                raise StorageRequestError(
+                    f"Key prefix collides with existing object: {key!r}",
+                    code="InvalidRequest",
+                    status=409,
+                )
+        leaf = current / parts[-1]
+        if leaf.is_dir():
+            raise StorageRequestError(
+                f"Key collides with existing directory prefix: {key!r}",
+                code="InvalidRequest",
+                status=409,
+            )
+
     def _atomic_write_bytes(self, dest: Path, data: bytes) -> None:
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+        except (FileExistsError, IsADirectoryError, NotADirectoryError) as exc:
+            raise StorageRequestError(
+                "Object key collides with existing file or directory prefix",
+                code="InvalidRequest",
+                status=409,
+            ) from exc
         # Re-verify parent chain has no symlinks after mkdir.
-        rel_parent = dest.parent.relative_to(
-            self._meta_root if dest.is_relative_to(self._meta_root) else self._root
-        )
         base = self._meta_root if dest.is_relative_to(self._meta_root) else self._root
+        rel_parent = dest.parent.relative_to(base)
         if rel_parent.parts:
             self._assert_no_symlinks(base, list(rel_parent.parts))
 
@@ -177,7 +207,20 @@ class FilesystemObjectStore:
                     code="AccessDenied",
                     status=403,
                 )
-            os.replace(tmp_path, dest)
+            if dest.is_dir():
+                raise StorageRequestError(
+                    "Object key collides with existing directory prefix",
+                    code="InvalidRequest",
+                    status=409,
+                )
+            try:
+                os.replace(tmp_path, dest)
+            except (IsADirectoryError, NotADirectoryError) as exc:
+                raise StorageRequestError(
+                    "Object key collides with existing directory or file prefix",
+                    code="InvalidRequest",
+                    status=409,
+                ) from exc
         except Exception:
             try:
                 tmp_path.unlink(missing_ok=True)
@@ -355,8 +398,29 @@ class FilesystemObjectStore:
         if_match: str | None = None,
         if_none_match: str | None = None,
     ) -> ObjectMetadata:
+        digest = sha256_hex(data)
+        custom_meta: dict[str, str] = {}
+        if metadata:
+            for k, v in metadata.items():
+                lk = str(k).strip().lower()
+                val = str(v)
+                if lk == "sha256" and val.strip().lower() != digest:
+                    raise StorageRequestError(
+                        f"Provided sha256 metadata {val!r} does not match payload digest {digest!r}",
+                        code="BadDigest",
+                        status=400,
+                    )
+                custom_meta[lk] = val
+        custom_meta["sha256"] = digest
+
         with self._lock:
-            data_path, meta_path = self._resolve_paths(key)
+            parts = _validate_fs_key(key)
+            data_path = self._assert_no_symlinks(self._root, parts)
+            meta_parts = parts[:-1] + [f"{parts[-1]}.meta.json"]
+            meta_path = self._assert_no_symlinks(self._meta_root, meta_parts)
+            self._assert_no_path_type_collision(self._root, parts, key)
+            self._assert_no_path_type_collision(self._meta_root, meta_parts, key)
+
             exists = data_path.is_file()
             existing_meta = (
                 self._read_metadata_locked(key, data_path, meta_path) if exists else None
@@ -384,14 +448,7 @@ class FilesystemObjectStore:
                         status=412,
                     )
 
-            digest = sha256_hex(data)
             etag = normalize_strong_etag(digest)
-            custom_meta = (
-                {str(k).strip().lower(): str(v) for k, v in metadata.items()}
-                if metadata
-                else {}
-            )
-            custom_meta.setdefault("sha256", digest)
             last_modified = _http_now()
 
             self._atomic_write_bytes(data_path, data)
@@ -418,9 +475,9 @@ class FilesystemObjectStore:
     def delete_object(self, key: str) -> None:
         with self._lock:
             data_path, meta_path = self._resolve_paths(key)
-            if data_path.exists():
+            if data_path.is_file():
                 data_path.unlink()
-            if meta_path.exists():
+            if meta_path.is_file():
                 meta_path.unlink()
             self._prune_empty_parents(data_path.parent, self._root)
             self._prune_empty_parents(meta_path.parent, self._meta_root)

@@ -20,13 +20,14 @@ from maps.storage.errors import (
     RangeNotSatisfiableError,
     StorageError,
     StoragePermissionError,
+    redact_secrets,
 )
 from maps.storage.fs_store import FilesystemObjectStore
 from maps.storage.keys import BucketZone
 from maps.storage.sigv4 import SigV4AuthError, verify_s3_request
 
-_BUCKET_NAME_RE = re.compile(r"\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\Z")
-_SINGLE_RANGE_RE = re.compile(r"\Abytes=(\d*)-(\d*)\Z")
+_BUCKET_NAME_RE = re.compile(r"\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\Z", re.ASCII)
+_SINGLE_RANGE_RE = re.compile(r"\Abytes=([0-9]*)-([0-9]*)\Z", re.ASCII)
 _S3_XMLNS = "http://s3.amazonaws.com/doc/2006-03-01/"
 
 
@@ -176,9 +177,9 @@ class CredentialRegistry:
         with self._lock:
             existing = self._principals.get(old_access_key_id)
             if existing is None:
-                raise KeyError(f"Unknown access_key_id for rotation: {old_access_key_id!r}")
+                raise KeyError("Unknown access_key_id for rotation")
             if new_access_key_id != old_access_key_id and new_access_key_id in self._principals:
-                raise ValueError(f"Target access_key_id already registered: {new_access_key_id!r}")
+                raise ValueError("Target access_key_id is already registered")
             del self._principals[old_access_key_id]
             rotated = Principal(
                 access_key_id=new_access_key_id,
@@ -295,12 +296,10 @@ class _S3RequestHandler(BaseHTTPRequestHandler):
         raw_len = self.headers.get("Content-Length")
         if not raw_len:
             return b""
-        try:
-            length = int(raw_len.strip())
-        except ValueError as exc:
-            raise ValueError("Invalid Content-Length header") from exc
-        if length < 0:
-            raise ValueError("Negative Content-Length header")
+        stripped = raw_len.strip()
+        if not (stripped.isascii() and stripped.isdigit()):
+            raise ValueError("Invalid Content-Length header")
+        length = int(stripped)
         if length == 0:
             return b""
         return self.rfile.read(length)
@@ -420,8 +419,15 @@ class _S3RequestHandler(BaseHTTPRequestHandler):
         except StoragePermissionError as exc:
             owner.metrics.record_denied()
             self._send_xml_error(403, exc.code or "AccessDenied", str(exc))
-        except (ValueError, StorageError) as exc:
+        except StorageError as exc:
+            status = exc.status if isinstance(exc.status, int) and 400 <= exc.status <= 599 else 400
+            self._send_xml_error(status, exc.code or "InvalidArgument", str(exc))
+        except ValueError as exc:
             self._send_xml_error(400, "InvalidArgument", str(exc))
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except OSError as exc:
+            self._send_xml_error(500, "InternalError", redact_secrets(str(exc)))
 
     def _do_list(
         self,
@@ -430,12 +436,11 @@ class _S3RequestHandler(BaseHTTPRequestHandler):
         query_map: Mapping[str, str],
     ) -> None:
         prefix = query_map.get("prefix", "")
-        raw_max = query_map.get("max-keys", "1000")
-        try:
-            max_keys = max(1, min(1000, int(raw_max)))
-        except ValueError:
+        raw_max = query_map.get("max-keys", "1000").strip()
+        if not (raw_max.isascii() and raw_max.isdigit()):
             self._send_xml_error(400, "InvalidArgument", "Invalid max-keys parameter")
             return
+        max_keys = max(1, min(1000, int(raw_max)))
         token = query_map.get("continuation-token") or None
         listing = store.list_objects(
             prefix=prefix, max_keys=max_keys, continuation_token=token

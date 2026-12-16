@@ -13,7 +13,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from maps.storage.errors import ObjectNotFoundError, StorageError, StoragePermissionError
+from maps.storage.errors import (
+    ObjectNotFoundError,
+    PreconditionFailedError,
+    StorageError,
+    StoragePermissionError,
+)
 from maps.storage.keys import (
     BucketZone,
     parse_published_edition_key,
@@ -26,7 +31,7 @@ from maps.storage.keys import (
 from maps.storage.sigv4 import sha256_hex
 from maps.storage.store import ScopedObjectStore, normalize_strong_etag
 
-_SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+_SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z", re.ASCII)
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 
 
@@ -151,9 +156,18 @@ def _read_current_pointer(
         payload = json.loads(resp.body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StorageError(f"Current pointer {pointer_key!r} contains invalid JSON") from exc
+    if not isinstance(payload, dict):
+        raise StorageError(f"Current pointer {pointer_key!r} must be a JSON object")
     edition = payload.get("edition")
     if edition is not None:
-        edition = validate_edition(str(edition))
+        if not isinstance(edition, str):
+            raise StorageError(f"Current pointer {pointer_key!r} 'edition' must be a string")
+        try:
+            edition = validate_edition(edition)
+        except ValueError as exc:
+            raise StorageError(
+                f"Current pointer {pointer_key!r} has invalid edition: {exc}"
+            ) from exc
     return edition, resp.metadata.etag
 
 
@@ -230,7 +244,7 @@ def restore_edition_isolated(
     validated_edition = validate_edition(edition)
 
     raw_target = Path(target_dir)
-    if raw_target.exists() and raw_target.is_symlink():
+    if raw_target.is_symlink():
         raise StoragePermissionError(
             "Restore target directory must not be a symlink",
             code="AccessDenied",
@@ -263,9 +277,14 @@ def restore_edition_isolated(
             raise StorageError("Manifest asset entry must be a JSON object")
         asset_id = str(asset.get("id", "")).strip()
         delivery_mode = asset.get("delivery_mode")
-        if delivery_mode != "hosted":
+        if delivery_mode == "direct":
             skipped_direct.append(asset_id or "<unknown>")
             continue
+        if delivery_mode != "hosted":
+            raise StorageError(
+                f"Asset {asset_id or '<unknown>'!r} has missing or invalid delivery_mode: "
+                f"{delivery_mode!r} (expected 'hosted' or 'direct')"
+            )
 
         storage_key = _resolve_hosted_asset_key(asset)
         expected_sha = str(asset.get("sha256", "")).strip().lower()
@@ -369,12 +388,24 @@ def switch_manifest_pointer(
     for asset in manifest["assets"]:
         if not isinstance(asset, dict):
             raise StorageError("Manifest asset entry must be a JSON object")
-        if asset.get("delivery_mode") != "hosted":
+        asset_id = str(asset.get("id", "")).strip()
+        delivery_mode = asset.get("delivery_mode")
+        if delivery_mode == "direct":
             continue
+        if delivery_mode != "hosted":
+            raise StorageError(
+                f"Asset {asset_id or '<unknown>'!r} has missing or invalid delivery_mode: "
+                f"{delivery_mode!r} (expected 'hosted' or 'direct')"
+            )
         storage_key = _resolve_hosted_asset_key(asset)
         expected_sha = str(asset.get("sha256", "")).strip().lower()
         expected_size = asset.get("size_bytes")
-        if not _SHA256_RE.match(expected_sha) or not isinstance(expected_size, int) or isinstance(expected_size, bool):
+        if (
+            not _SHA256_RE.match(expected_sha)
+            or not isinstance(expected_size, int)
+            or isinstance(expected_size, bool)
+            or expected_size < 0
+        ):
             raise StorageError(
                 f"Hosted asset {asset.get('id')!r} missing valid sha256/size_bytes"
             )
@@ -408,7 +439,16 @@ def switch_manifest_pointer(
     if_match: str | None = None
     if_none_match: str | None = None
     if expected_etag is not None:
-        if_match = normalize_strong_etag(expected_etag)
+        raw_expected = str(expected_etag).strip()
+        if raw_expected.startswith(("W/", "w/")):
+            raise PreconditionFailedError(
+                "Weak ETag is not permitted for conditional If-Match pointer switch",
+                code="PreconditionFailed",
+                status=412,
+            )
+        if not raw_expected:
+            raise ValueError("expected_etag must be a non-empty strong ETag")
+        if_match = normalize_strong_etag(raw_expected)
     elif current_etag is not None:
         if_match = normalize_strong_etag(current_etag)
     else:

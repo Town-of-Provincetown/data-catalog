@@ -14,6 +14,7 @@ from maps.storage.keys import (
     BucketZone,
     content_type_for_filename,
     is_immutable_published_key,
+    published_current_pointer_key,
     validate_edition,
     validate_key_for_zone,
     validate_prefix_for_zone,
@@ -463,6 +464,17 @@ class ScopedObjectStore:
     ) -> ObjectMetadata:
         self._authorize(StorageOperation.PUT)
         validated_key = validate_key_for_zone(self._zone, key)
+        if (
+            self._zone is BucketZone.PUBLISHED
+            and is_immutable_published_key(validated_key)
+            and (if_none_match is None or if_none_match.strip() != "*" or if_match is not None)
+        ):
+            raise StoragePermissionError(
+                f"Immutable published key {validated_key!r} requires if_none_match='*' "
+                "(or use put_immutable()) to prevent overwrite",
+                code="AccessDenied",
+                status=403,
+            )
         meta = self._backend.put_object(
             validated_key,
             data,
@@ -527,6 +539,16 @@ class ScopedObjectStore:
     def delete_object(self, key: str) -> None:
         self._authorize(StorageOperation.DELETE)
         validated_key = validate_key_for_zone(self._zone, key)
+        if (
+            self._role is PrincipalRole.BUILDER
+            and self._zone is BucketZone.PUBLISHED
+            and validated_key == published_current_pointer_key()
+        ):
+            raise StoragePermissionError(
+                "Builder retention delete must not remove live pointer 'manifests/current.json'",
+                code="AccessDenied",
+                status=403,
+            )
         self._backend.delete_object(validated_key)
 
     def list_objects(

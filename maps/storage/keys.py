@@ -16,14 +16,26 @@ class BucketZone(str, Enum):
     RESTRICTED = "map-restricted"
 
 
-ASSET_ID_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]{1,80}\Z")
-EDITION_RE = re.compile(r"\A(\d{4}-\d{2}-\d{2})\.(\d+)\Z")
-BUILD_ID_RE = re.compile(r"\A[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}\Z")
-FILENAME_RE = re.compile(r"\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\Z")
-SERVICE_NAME_RE = re.compile(r"\A[a-z0-9][a-z0-9_-]{1,63}\Z")
-BACKUP_TIMESTAMP_RE = re.compile(
-    r"\A(?:\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z|\d{8}T\d{6}Z|\d{4}-\d{2}-\d{2}\.\d+)\Z"
+ASSET_ID_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]{1,80}\Z", re.ASCII)
+EDITION_RE = re.compile(r"\A([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9]+)\Z", re.ASCII)
+BUILD_ID_RE = re.compile(r"\A[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}\Z", re.ASCII)
+FILENAME_RE = re.compile(r"\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\Z", re.ASCII)
+SERVICE_NAME_RE = re.compile(r"\A[a-z0-9][a-z0-9_-]{1,63}\Z", re.ASCII)
+_BACKUP_ISO_DASH_RE = re.compile(
+    r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2})-([0-9]{2})-([0-9]{2})Z\Z",
+    re.ASCII,
 )
+_BACKUP_COMPACT_RE = re.compile(
+    r"\A([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z\Z",
+    re.ASCII,
+)
+BACKUP_TIMESTAMP_RE = re.compile(
+    r"\A(?:[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}Z"
+    r"|[0-9]{8}T[0-9]{6}Z"
+    r"|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+)\Z",
+    re.ASCII,
+)
+_PREFIX_SAFE_RE = re.compile(r"\A[A-Za-z0-9._/-]*\Z", re.ASCII)
 
 _ZONE_ROOT_PREFIXES: dict[BucketZone, frozenset[str]] = {
     BucketZone.PUBLISHED: frozenset({"editions", "manifests"}),
@@ -99,9 +111,22 @@ def validate_service_name(value: str) -> str:
 
 
 def validate_backup_timestamp(value: str) -> str:
-    """Validate a restricted backup timestamp segment."""
-    if not isinstance(value, str) or not BACKUP_TIMESTAMP_RE.match(value) or ".." in value:
+    """Validate a restricted backup timestamp segment with real calendar date and UTC time."""
+    if not isinstance(value, str) or ".." in value or not BACKUP_TIMESTAMP_RE.match(value):
         raise ValueError(f"Invalid backup timestamp: {value!r}")
+    match = _BACKUP_ISO_DASH_RE.match(value) or _BACKUP_COMPACT_RE.match(value)
+    if match is not None:
+        year, month, day, hour, minute, second = (int(part) for part in match.groups())
+        try:
+            datetime.datetime(
+                year, month, day, hour, minute, second, tzinfo=datetime.timezone.utc
+            )
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid calendar date/time in backup timestamp: {value!r}"
+            ) from exc
+        return value
+    validate_edition(value)
     return value
 
 
@@ -260,12 +285,10 @@ def validate_prefix_for_zone(zone: BucketZone, prefix: str) -> str:
         raise ValueError(f"Prefix must be a string: {prefix!r}")
     if prefix == "":
         return ""
+    if not _PREFIX_SAFE_RE.match(prefix):
+        raise ValueError(f"Unsafe or non-ASCII characters in prefix: {prefix!r}")
     if prefix.startswith("/") or "//" in prefix:
         raise ValueError(f"Prefix must not start with '/' or contain '//': {prefix!r}")
-    if any(ch in prefix for ch in ("\\", "%", "\x00")):
-        raise ValueError(f"Unsafe characters in prefix: {prefix!r}")
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in prefix):
-        raise ValueError(f"Control characters in prefix: {prefix!r}")
     trimmed = prefix[:-1] if prefix.endswith("/") else prefix
     parts = trimmed.split("/")
     for part in parts:

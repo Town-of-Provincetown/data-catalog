@@ -32,8 +32,11 @@ from maps.storage.store import (
     normalize_strong_etag,
 )
 
-_CONTENT_RANGE_TOTAL_RE = re.compile(r"\Abytes\s+(?:\d+-\d+|\*)/(\d+)\Z", re.IGNORECASE)
-_META_KEY_RE = re.compile(r"\A[a-z0-9_-]{1,64}\Z")
+_CONTENT_RANGE_TOTAL_RE = re.compile(
+    r"\Abytes\s+(?:[0-9]+-[0-9]+|\*)/([0-9]+)\Z",
+    re.IGNORECASE | re.ASCII,
+)
+_META_KEY_RE = re.compile(r"\A[a-z0-9_-]{1,64}\Z", re.ASCII)
 _TRANSIENT_TRANSPORT_ERRORS = (
     TimeoutError,
     socket.timeout,
@@ -219,7 +222,12 @@ class S3V4Client:
             size = total_from_range
         else:
             raw_len = headers.get("content-length")
-            size = int(raw_len) if raw_len is not None and raw_len.isdigit() else fallback_size
+            clean_len = raw_len.strip() if raw_len is not None else ""
+            size = (
+                int(clean_len)
+                if clean_len.isascii() and clean_len.isdigit()
+                else fallback_size
+            )
         return ObjectMetadata(
             key=key,
             size=size,
@@ -338,9 +346,8 @@ class S3V4Client:
                     and attempt < self._max_retries
                 ):
                     try:
-                        resp.read()
-                    finally:
                         resp.close()
+                    finally:
                         conn.close()
                     if self._retry_backoff > 0:
                         time.sleep(self._retry_backoff * (2**attempt))
@@ -434,45 +441,53 @@ class S3V4Client:
             extra["if-none-match"] = if_none_match
 
         conn, resp = self._send("GET", key, extra_headers=extra)
-        headers = self._headers_to_lower_dict(resp)
-        if resp.status not in (200, 206):
-            try:
+        try:
+            headers = self._headers_to_lower_dict(resp)
+            if resp.status not in (200, 206):
                 err_body = resp.read()
-            finally:
-                resp.close()
-                conn.close()
-            self._raise_for_status(resp.status, headers, err_body, method="GET", key=key)
+                self._raise_for_status(resp.status, headers, err_body, method="GET", key=key)
 
-        metadata = self._parse_metadata(key, headers)
-        raw_cl = headers.get("content-length")
-        content_length = int(raw_cl) if raw_cl is not None and raw_cl.isdigit() else metadata.size
-        content_range = headers.get("content-range")
-        total_size = _parse_total_from_content_range(content_range)
-        if total_size is None:
-            total_size = metadata.size
+            metadata = self._parse_metadata(key, headers)
+            raw_cl = headers.get("content-length")
+            clean_cl = raw_cl.strip() if raw_cl is not None else ""
+            content_length = (
+                int(clean_cl)
+                if clean_cl.isascii() and clean_cl.isdigit()
+                else metadata.size
+            )
+            content_range = headers.get("content-range")
+            total_size = _parse_total_from_content_range(content_range)
+            if total_size is None:
+                total_size = metadata.size
 
-        def _close() -> None:
+            def _close() -> None:
+                try:
+                    resp.close()
+                finally:
+                    conn.close()
+
+            def _chunk_iter() -> Iterator[bytes]:
+                while True:
+                    chunk = resp.read(chunk_size)
+                    if not chunk:
+                        break
+                    yield chunk
+
+            return ByteStream(
+                metadata=metadata,
+                status=resp.status,
+                content_length=content_length,
+                chunks=_chunk_iter(),
+                close_callback=_close,
+                content_range=content_range,
+                total_size=total_size,
+            )
+        except Exception:
             try:
                 resp.close()
             finally:
                 conn.close()
-
-        def _chunk_iter() -> Iterator[bytes]:
-            while True:
-                chunk = resp.read(chunk_size)
-                if not chunk:
-                    break
-                yield chunk
-
-        return ByteStream(
-            metadata=metadata,
-            status=resp.status,
-            content_length=content_length,
-            chunks=_chunk_iter(),
-            close_callback=_close,
-            content_range=content_range,
-            total_size=total_size,
-        )
+            raise
 
     def open_range(
         self,
@@ -616,10 +631,15 @@ class S3V4Client:
                     entry[_strip_xml_ns(sub.tag)] = (sub.text or "").strip()
                 key_name = entry.get("Key", "")
                 if key_name:
+                    raw_size = entry.get("Size", "0").strip()
+                    if not (raw_size.isascii() and raw_size.isdigit()):
+                        raise StorageRequestError(
+                            f"Invalid object Size {raw_size!r} in ListObjectsV2 XML"
+                        )
                     items.append(
                         ObjectMetadata(
                             key=key_name,
-                            size=int(entry.get("Size", "0")),
+                            size=int(raw_size),
                             etag=normalize_strong_etag(entry.get("ETag", "")),
                             content_type="application/octet-stream",
                             last_modified=entry.get("LastModified", ""),

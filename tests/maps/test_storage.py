@@ -25,11 +25,13 @@ from maps.storage import (
     BucketConfig,
     BucketZone,
     CostScenario,
+    CredentialRegistry,
     FilesystemObjectStore,
     LocalS3V4Server,
     NotModifiedError,
     ObjectNotFoundError,
     PreconditionFailedError,
+    Principal,
     PrincipalRole,
     RailwayPricingRates,
     RangeNotSatisfiableError,
@@ -67,6 +69,7 @@ from maps.storage import (
     sign_s3_request,
     switch_manifest_pointer,
     validate_asset_id,
+    validate_backup_timestamp,
     validate_edition,
     validate_filename,
     validate_key_for_zone,
@@ -259,6 +262,52 @@ class KeyGrammarTests(unittest.TestCase):
         self.assertEqual(content_type_for_filename("tile.mvt"), "application/vnd.mapbox-vector-tile")
         self.assertEqual(content_type_for_filename("grid.bin"), "application/octet-stream")
 
+    def test_rejects_unicode_digits_invalid_backup_timestamps_and_unsafe_prefixes(self) -> None:
+        # Unicode digits (Arabic-Indic, Fullwidth, Devanagari) must be rejected everywhere.
+        for bad_edition in (
+            "2026-12-15.\u0661",
+            "2026-12-15.\uff12",
+            "2026-12-15.\u0967",
+            "\u0662\u0660\u0662\u0666-\u0661\u0662-\u0661\u0665.\u0661",
+        ):
+            with self.assertRaises(ValueError, msg=f"Should reject Unicode edition {bad_edition!r}"):
+                validate_edition(bad_edition)
+
+        # Valid calendar backup timestamps pass (including leap year 2024-02-29).
+        for good_ts in (
+            "2026-12-15T12-00-00Z",
+            "20261215T235959Z",
+            "2024-02-29T00-00-00Z",
+            "2026-12-15.1",
+        ):
+            self.assertEqual(validate_backup_timestamp(good_ts), good_ts)
+
+        # Invalid calendar dates, invalid times, and Unicode digits in backup timestamps fail.
+        for bad_ts in (
+            "\u0662\u0660\u0662\u0666-\u0661\u0662-\u0661\u0665T\u0660\u0660-\u0660\u0660-\u0660\u0660Z",
+            "2026-12-15.\u0661",
+            "2026-02-30.1",
+            "2026-99-99T99-99-99Z",
+            "2026-02-29T12-00-00Z",
+            "2026-12-15T24-00-00Z",
+            "2026-12-15T12-60-00Z",
+            "20261215T120060Z",
+        ):
+            with self.assertRaises(ValueError, msg=f"Should reject backup timestamp {bad_ts!r}"):
+                validate_backup_timestamp(bad_ts)
+
+        # Prefix grammar rejects spaces, ?, #, bidi overrides, and non-ASCII characters.
+        for bad_prefix in (
+            "editions/has space/",
+            "editions/a?b",
+            "editions/a#b",
+            "editions/a\u202eb/",
+            "editions/caf\u00e9/",
+            "editions/basemap.global/2026-12-15.\u0661/",
+        ):
+            with self.assertRaises(ValueError, msg=f"Should reject prefix {bad_prefix!r}"):
+                validate_prefix_for_zone(BucketZone.PUBLISHED, bad_prefix)
+
 
 class PolicyAndRedactionTests(unittest.TestCase):
     def test_role_policy_is_strict_and_immutable(self) -> None:
@@ -396,6 +445,177 @@ class PolicyAndRedactionTests(unittest.TestCase):
         self.assertNotIn("mysecret999", str(err))
         self.assertNotIn("/home/alice", str(err))
 
+    def test_delivery_rejects_rw_fallback_mixed_pairs_empty_forbidden_vars_and_bad_endpoints(
+        self,
+    ) -> None:
+        base_delivery = {
+            "ENDPOINT": "https://t3.storageapi.dev",
+            "BUCKET": "map-published-prod",
+            "REGION": "auto",
+        }
+        # Delivery MUST NEVER fall back to read-write ACCESS_KEY_ID / SECRET_ACCESS_KEY.
+        with self.assertRaises(StorageConfigurationError):
+            TopologyConfig.for_delivery_from_env(
+                {
+                    **base_delivery,
+                    "ACCESS_KEY_ID": "rw-admin-key-id",
+                    "SECRET_ACCESS_KEY": "rw-admin-secret-key",
+                }
+            )
+        with self.assertRaises(StorageConfigurationError):
+            TopologyConfig.for_delivery_from_env(
+                {
+                    **base_delivery,
+                    "READ_ONLY_ACCESS_KEY_ID": "",
+                    "READ_ONLY_SECRET_ACCESS_KEY": "   ",
+                    "ACCESS_KEY_ID": "rw-admin-key-id",
+                    "SECRET_ACCESS_KEY": "rw-admin-secret-key",
+                }
+            )
+
+        # Mixed / half-paired credentials across namespaces must be rejected.
+        mixed_cases = (
+            {
+                **base_delivery,
+                "MAPS_PUBLISHED_ACCESS_KEY_ID": "pub-ro-id-only",
+                "SECRET_ACCESS_KEY": "unrelated-rw-secret",
+            },
+            {
+                **base_delivery,
+                "MAPS_PUBLISHED_ACCESS_KEY_ID": "pub-ro-id-only",
+                "READ_ONLY_SECRET_ACCESS_KEY": "ro-secret-other-ns",
+            },
+            {
+                **base_delivery,
+                "MAPS_PUBLISHED_SECRET_ACCESS_KEY": "pub-ro-secret-only",
+                "READ_ONLY_ACCESS_KEY_ID": "ro-id",
+                "READ_ONLY_SECRET_ACCESS_KEY": "ro-secret",
+            },
+            {
+                **base_delivery,
+                "READ_ONLY_ACCESS_KEY_ID": "ro-id-only",
+                "SECRET_ACCESS_KEY": "unrelated-rw-secret",
+            },
+        )
+        for bad_env in mixed_cases:
+            with self.assertRaises(StorageConfigurationError, msg=f"Should reject mixed env {sorted(bad_env)}"):
+                TopologyConfig.for_delivery_from_env(bad_env)
+
+        # Empty or whitespace-only forbidden env vars MUST fail fast for delivery and builder.
+        valid_delivery = {
+            "MAPS_PUBLISHED_ENDPOINT": "https://t3.storageapi.dev",
+            "MAPS_PUBLISHED_BUCKET": "map-published-prod",
+            "MAPS_PUBLISHED_REGION": "auto",
+            "MAPS_PUBLISHED_ACCESS_KEY_ID": "pub-ro-id",
+            "MAPS_PUBLISHED_SECRET_ACCESS_KEY": "pub-ro-secret",
+        }
+        for leaked in (
+            {"MAPS_CANDIDATES_BUCKET": ""},
+            {"MAPS_CANDIDATES_ENDPOINT": "   "},
+            {"MAPS_RESTRICTED_BUCKET": ""},
+            {"MAPS_RESTRICTED_ACCESS_KEY_ID": "\t "},
+        ):
+            with self.assertRaises(StorageConfigurationError):
+                TopologyConfig.for_delivery_from_env({**valid_delivery, **leaked})
+
+        valid_builder = {
+            "MAPS_CANDIDATES_ENDPOINT": "https://t3.storageapi.dev",
+            "MAPS_CANDIDATES_BUCKET": "map-candidates-prod",
+            "MAPS_CANDIDATES_ACCESS_KEY_ID": "cand-rw-id",
+            "MAPS_CANDIDATES_SECRET_ACCESS_KEY": "cand-rw-secret",
+            "MAPS_PUBLISHED_ENDPOINT": "https://t3.storageapi.dev",
+            "MAPS_PUBLISHED_BUCKET": "map-published-prod",
+            "MAPS_PUBLISHED_ACCESS_KEY_ID": "pub-rw-id",
+            "MAPS_PUBLISHED_SECRET_ACCESS_KEY": "pub-rw-secret",
+        }
+        for leaked in ({"MAPS_RESTRICTED_BUCKET": ""}, {"MAPS_RESTRICTED_ENDPOINT": "   "}):
+            with self.assertRaises(StorageConfigurationError):
+                TopologyConfig.for_builder_from_env({**valid_builder, **leaked})
+        with self.assertRaises(StorageConfigurationError):
+            TopologyConfig.for_builder_from_env(
+                {k: v for k, v in valid_builder.items() if k != "MAPS_CANDIDATES_SECRET_ACCESS_KEY"}
+            )
+
+        # BucketConfig must reject endpoint URLs with userinfo, path, query, or fragment.
+        for bad_endpoint in (
+            "https://admin:SUPER_URL_PASSWORD_123@t3.storageapi.dev",
+            "https://tokenonly@t3.storageapi.dev",
+            "https://@t3.storageapi.dev",
+            "https://t3.storageapi.dev/bucket-path",
+            "https://t3.storageapi.dev?foo=bar",
+            "https://t3.storageapi.dev?",
+            "https://t3.storageapi.dev#frag",
+            "https://t3.storageapi.dev#",
+            "https://t3.storageapi.dev:notaport",
+        ):
+            with self.assertRaises(StorageConfigurationError, msg=f"Should reject endpoint {bad_endpoint!r}") as ctx:
+                BucketConfig(
+                    zone=BucketZone.PUBLISHED,
+                    bucket="map-published-test",
+                    endpoint=bad_endpoint,
+                    access_key_id="valid-id",
+                    secret_access_key="valid-secret",
+                )
+            self.assertNotIn("SUPER_URL_PASSWORD_123", str(ctx.exception))
+
+        # Trailing slash and IPv6 endpoints remain valid.
+        cfg_slash = BucketConfig(
+            zone=BucketZone.PUBLISHED,
+            bucket="map-published-test",
+            endpoint="https://t3.storageapi.dev/",
+            access_key_id="valid-id",
+            secret_access_key="valid-secret",
+        )
+        self.assertEqual(cfg_slash.endpoint, "https://t3.storageapi.dev/")
+
+    def test_redaction_covers_json_dict_bearer_basic_tigris_url_userinfo_and_rotation_errors(
+        self,
+    ) -> None:
+        synthetic_tid = "tid_" + "ABCDEF0123456789" * 3
+        synthetic_tsec = "tsec_" + "XYZ9876543210+abc/def" * 3 + "=="
+        samples = [
+            '{"secret_access_key": "MY_JSON_SECRET_999", "access_key_id": "MY_JSON_KEY_888"}',
+            "{'secret_access_key': 'PY_DICT_SECRET_777', 'access_key_id': 'PY_DICT_KEY_666'}",
+            "Authorization: Bearer super_secret_bearer_token_12345",
+            "Authorization: Basic dXNlcjpzdXBlcl9zZWNyZXQ==",
+            f"Unexpected Tigris error with {synthetic_tid} and {synthetic_tsec}!",
+            "Request failed for https://myuser:MY_URL_PASS_555@t3.storageapi.dev/bucket",
+            "Request failed for https://myuser:p@ssWORD_888@t3.storageapi.dev/bucket2",
+            "Request failed for http://solo_token_val@127.0.0.1:8080/x",
+        ]
+        combined = "\n".join(samples)
+        scrubbed = redact_secrets(combined)
+        for secret in (
+            "MY_JSON_SECRET_999",
+            "MY_JSON_KEY_888",
+            "PY_DICT_SECRET_777",
+            "PY_DICT_KEY_666",
+            "super_secret_bearer_token_12345",
+            "dXNlcjpzdXBlcl9zZWNyZXQ==",
+            synthetic_tid,
+            synthetic_tsec,
+            "MY_URL_PASS_555",
+            "ssWORD_888",
+            "solo_token_val",
+        ):
+            self.assertNotIn(secret, scrubbed, f"Secret leaked after redaction: {secret!r}")
+
+        # Safe URLs without userinfo (including '@' inside query string) are preserved.
+        safe_url = "https://t3.storageapi.dev/bucket?note=public"
+        self.assertEqual(redact_secrets(safe_url), safe_url)
+        self.assertIn("https://<redacted>@t3.storageapi.dev/bucket", scrubbed)
+
+        # CredentialRegistry.rotate_principal errors must not leak raw access_key_id.
+        reg = CredentialRegistry()
+        reg.add_principal(Principal("existing-secret-key-id-1", "sec-1", {"b": frozenset({"GetObject"})}))
+        reg.add_principal(Principal("existing-secret-key-id-2", "sec-2", {"b": frozenset({"GetObject"})}))
+        with self.assertRaises(KeyError) as missing_ctx:
+            reg.rotate_principal("missing-sensitive-key-id", "new-id", "new-sec")
+        self.assertNotIn("missing-sensitive-key-id", str(missing_ctx.exception))
+        with self.assertRaises(ValueError) as dup_ctx:
+            reg.rotate_principal("existing-secret-key-id-1", "existing-secret-key-id-2", "new-sec")
+        self.assertNotIn("existing-secret-key-id-2", str(dup_ctx.exception))
+
 
 class SigV4CryptoTests(unittest.TestCase):
     def test_sign_and_verify_round_trip_and_tamper_rejections(self) -> None:
@@ -509,6 +729,61 @@ class SigV4CryptoTests(unittest.TestCase):
                 now=fixed_now,
             )
         self.assertEqual(ctx.exception.code, "AccessDenied")
+
+    def test_rejects_unicode_amz_date_and_unsigned_x_amz_headers(self) -> None:
+        key_id = "ptown-sigv4-key"
+        secret = "ptown-sigv4-secret-material-42"
+        fixed_now = datetime(2026, 12, 15, 18, 30, 0, tzinfo=timezone.utc)
+        amz_date = fixed_now.strftime("%Y%m%dT%H%M%SZ")
+        body = b"unsigned-amz-header-test"
+        path = "/map-published/editions/basemap.global/2026-12-15.1/chart.pmtiles"
+
+        # Unicode digits and bogus calendar dates in amz_date rejected at signing time.
+        for bad_date in (
+            "\u0662\u0660\u0662\u0666\u0661\u0662\u0661\u0665T\u0661\u0668\u0663\u0660\u0660\u0660Z",
+            "20260230T120000Z",
+            "20261215T250000Z",
+        ):
+            with self.assertRaises(ValueError):
+                sign_s3_request(
+                    "PUT",
+                    path,
+                    None,
+                    {"Host": "t3.storageapi.dev"},
+                    body,
+                    access_key_id=key_id,
+                    secret_access_key=secret,
+                    region="auto",
+                    amz_date=bad_date,
+                )
+
+        # Injecting an unsigned x-amz-* header after signing must be rejected with 403.
+        signed = sign_s3_request(
+            "PUT",
+            path,
+            None,
+            {"Host": "t3.storageapi.dev"},
+            body,
+            access_key_id=key_id,
+            secret_access_key=secret,
+            region="auto",
+            amz_date=amz_date,
+        )
+        tampered = dict(signed)
+        tampered["x-amz-meta-sha256"] = "0" * 64
+        with self.assertRaises(SigV4AuthError) as ctx:
+            verify_s3_request(
+                "PUT",
+                path,
+                None,
+                tampered,
+                body,
+                lookup_secret=lambda k: secret if k == key_id else None,
+                expected_region="auto",
+                now=fixed_now,
+            )
+        self.assertEqual(ctx.exception.status, 403)
+        self.assertEqual(ctx.exception.code, "AuthorizationHeaderMalformed")
 
 
 class LiveLocalS3IntegrationTests(unittest.TestCase):
@@ -1101,10 +1376,193 @@ class LiveLocalS3IntegrationTests(unittest.TestCase):
                     if_none_match="*",
                 )
             self.assertEqual(len(captured_requests), 1)
+
+            # 4. Retryable 429 with truncated large body closes socket cleanly and retries to 200.
+            captured_requests.clear()
+            responses.extend(
+                [
+                    (
+                        b"HTTP/1.1 429 Too Many Requests\r\n"
+                        b"Content-Length: 999999\r\nConnection: close\r\n\r\n"
+                        b"truncated-throttle-body"
+                    ),
+                    (
+                        b"HTTP/1.1 200 OK\r\n"
+                        b'ETag: "abc123"\r\n'
+                        b"Content-Type: application/octet-stream\r\n"
+                        + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                        + body
+                    ),
+                ]
+            )
+            resp_429 = client.get_object("editions/fixture.storage/2026-12-14.1/a.bin")
+            self.assertEqual(resp_429.body, body)
+            self.assertEqual(len(captured_requests), 2)
         finally:
             stop_event.set()
             listener.close()
             thread.join(timeout=2.0)
+
+    def test_forged_sha256_unsigned_amz_and_dir_collision_over_local_s3(self) -> None:
+        # 1. Forged x-amz-meta-sha256 over signed HTTP PUT must return HTTP 400 BadDigest
+        # and NEVER persist corrupt bytes to fool switch_manifest_pointer.
+        edition = "2026-11-13.1"
+        asset_key = published_edition_key("basemap.global", edition, "chart.pmtiles")
+        corrupt_body = b"CORRUPT-BYTES-" * 100
+        forged_sha = "a" * 64
+        req_path = f"/{self.pub_bucket}/{asset_key}"
+        signed_forged = sign_s3_request(
+            "PUT",
+            req_path,
+            None,
+            {
+                "Host": f"{self.server.host}:{self.server.port}",
+                "Content-Type": "application/vnd.pmtiles",
+                "x-amz-meta-sha256": forged_sha,
+            },
+            corrupt_body,
+            access_key_id=self.builder_key[0],
+            secret_access_key=self.builder_key[1],
+            region="auto",
+        )
+        status, _, resp_body = _raw_http_request(
+            self.server.url, "PUT", req_path, headers=signed_forged, body=corrupt_body
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(ET.fromstring(resp_body).findtext("Code"), "BadDigest")
+        raw_builder = self._client(BucketZone.PUBLISHED, self.pub_bucket, self.builder_key)
+        with self.assertRaises(ObjectNotFoundError):
+            raw_builder.head_object(asset_key)
+
+        # 2. Unsigned injected x-amz-meta-sha256 over HTTP PUT must return HTTP 403.
+        signed_without_meta = sign_s3_request(
+            "PUT",
+            req_path,
+            None,
+            {
+                "Host": f"{self.server.host}:{self.server.port}",
+                "Content-Type": "application/vnd.pmtiles",
+            },
+            corrupt_body,
+            access_key_id=self.builder_key[0],
+            secret_access_key=self.builder_key[1],
+            region="auto",
+        )
+        signed_without_meta["x-amz-meta-sha256"] = forged_sha
+        status, _, resp_body = _raw_http_request(
+            self.server.url, "PUT", req_path, headers=signed_without_meta, body=corrupt_body
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(ET.fromstring(resp_body).findtext("Code"), "AuthorizationHeaderMalformed")
+
+        # 3. PUT colliding with an existing directory prefix returns clean HTTP 409 XML
+        # without crashing or dropping the LocalS3V4Server connection.
+        manifest_key = published_manifest_key("2026-12-15.1")
+        raw_builder.put_object(manifest_key, b'{"edition":"2026-12-15.1"}', content_type="application/json")
+        dir_collision_path = f"/{self.pub_bucket}/manifests/2026-12-15.1"
+        dir_body = b"collision"
+        signed_dir = sign_s3_request(
+            "PUT",
+            dir_collision_path,
+            None,
+            {"Host": f"{self.server.host}:{self.server.port}"},
+            dir_body,
+            access_key_id=self.builder_key[0],
+            secret_access_key=self.builder_key[1],
+            region="auto",
+        )
+        status, _, resp_body = _raw_http_request(
+            self.server.url, "PUT", dir_collision_path, headers=signed_dir, body=dir_body
+        )
+        self.assertEqual(status, 409)
+        self.assertEqual(ET.fromstring(resp_body).findtext("Code"), "InvalidRequest")
+        # Server remains completely healthy afterward.
+        self.assertEqual(raw_builder.head_object(manifest_key).size, 26)
+
+    def test_recovery_hardening_dangling_symlink_pointer_delivery_mode_and_weak_etag(self) -> None:
+        builder_pub = ScopedObjectStore(
+            self._client(BucketZone.PUBLISHED, self.pub_bucket, self.builder_key),
+            role=PrincipalRole.BUILDER,
+            zone=BucketZone.PUBLISHED,
+        )
+        delivery_pub = ScopedObjectStore(
+            self._client(BucketZone.PUBLISHED, self.pub_bucket, self.delivery_key),
+            role=PrincipalRole.DELIVERY,
+            zone=BucketZone.PUBLISHED,
+        )
+        payload = b"valid-edition-bytes-" * 64
+        edition = "2026-12-14.1"
+        builder_pub.put_immutable(
+            published_edition_key("basemap.global", edition, "global.pmtiles"), payload
+        )
+        manifest = _build_manifest_doc(
+            edition,
+            [("basemap.global", "global.pmtiles", payload, "vector")],
+            include_direct_aerial=True,
+        )
+        builder_pub.put_immutable(
+            published_manifest_key(edition), json.dumps(manifest).encode("utf-8")
+        )
+        sw = switch_manifest_pointer(builder_pub, edition, actor="release-bot")
+
+        # 1. Dangling symlink target_dir raises StoragePermissionError (never FileExistsError).
+        dangling_target = self.tmp_path / "dangling-restore-link"
+        nonexistent_ext = self.tmp_path / "should-never-be-created"
+        os.symlink(nonexistent_ext, dangling_target)
+        with self.assertRaises(StoragePermissionError):
+            restore_edition_isolated(delivery_pub, edition, dangling_target)
+        self.assertFalse(nonexistent_ext.exists())
+
+        # 2. Weak W/"..." ETag in switch_manifest_pointer(expected_etag=...) raises 412.
+        for weak_etag in (f"W/{sw.new_etag}", f"w/{sw.new_etag}"):
+            with self.assertRaises(PreconditionFailedError) as weak_ctx:
+                switch_manifest_pointer(
+                    builder_pub, edition, expected_etag=weak_etag, actor="operator"
+                )
+            self.assertEqual(weak_ctx.exception.status, 412)
+
+        # 3. Unknown/typo delivery_mode and negative size_bytes are rejected by BOTH functions.
+        typo_edition = "2026-12-15.1"
+        typo_manifest = _build_manifest_doc(
+            typo_edition,
+            [("basemap.global", "global.pmtiles", payload, "vector")],
+            include_direct_aerial=False,
+        )
+        typo_manifest["assets"][0]["delivery_mode"] = "HOSTED_TYPO"
+        typo_manifest["assets"][0]["sha256"] = "bad"
+        typo_manifest["assets"][0]["size_bytes"] = -1
+        builder_pub.put_immutable(
+            published_manifest_key(typo_edition), json.dumps(typo_manifest).encode("utf-8")
+        )
+        with self.assertRaises(StorageError):
+            restore_edition_isolated(delivery_pub, typo_edition, self.tmp_path / "restore-typo")
+        with self.assertRaises(StorageError):
+            switch_manifest_pointer(builder_pub, typo_edition, actor="operator")
+
+        neg_edition = "2026-12-16.1"
+        neg_manifest = _build_manifest_doc(
+            neg_edition,
+            [("basemap.global", "global.pmtiles", payload, "vector")],
+            include_direct_aerial=False,
+        )
+        neg_manifest["assets"][0]["size_bytes"] = -5
+        builder_pub.put_immutable(
+            published_manifest_key(neg_edition), json.dumps(neg_manifest).encode("utf-8")
+        )
+        with self.assertRaises(StorageError):
+            switch_manifest_pointer(builder_pub, neg_edition, actor="operator")
+
+        # 4. Non-object JSON in manifests/current.json raises StorageError (not AttributeError).
+        builder_pub.put_object(
+            published_current_pointer_key(),
+            b"[1, 2, 3]",
+            content_type="application/json",
+            if_match=sw.new_etag,
+        )
+        with self.assertRaises(StorageError):
+            restore_edition_isolated(delivery_pub, edition, self.tmp_path / "restore-bad-ptr")
+        with self.assertRaises(StorageError):
+            switch_manifest_pointer(builder_pub, edition, actor="operator")
 
 
 class FilesystemStoreAndRetentionTests(unittest.TestCase):
@@ -1180,6 +1638,80 @@ class FilesystemStoreAndRetentionTests(unittest.TestCase):
         # Rolled-back active edition (2026-12-11.1) is NEVER pruned even if older than newest 3!
         prunable_rolled_back = select_prunable_editions(editions, "2026-12-11.1", policy)
         self.assertEqual(prunable_rolled_back, ["2026-12-12.1"])
+
+    def test_dangling_symlink_forged_sha256_dir_collision_scoped_guards_and_ascii_ranges(
+        self,
+    ) -> None:
+        from maps.storage.local_s3 import _parse_single_http_range
+        from maps.storage.s3v4 import _parse_total_from_content_range
+
+        # 1. Range parsers reject Unicode digits.
+        with self.assertRaises(RangeNotSatisfiableError):
+            _parse_single_http_range("bytes=\u0660-\u0669", 1000)
+        self.assertIsNone(_parse_total_from_content_range("bytes \u0660-\u0669/\u0661\u0660\u0660"))
+        self.assertEqual(_parse_total_from_content_range("bytes 0-9/100"), 100)
+
+        with tempfile.TemporaryDirectory(prefix="m2_fs_hardening_") as tmp:
+            base = Path(tmp)
+            # 2. Dangling root symlink & pre-seeded ._meta symlink raise StoragePermissionError.
+            dangling_root = base / "dangling-root"
+            missing_target = base / "never-created"
+            os.symlink(missing_target, dangling_root)
+            with self.assertRaises(StoragePermissionError):
+                FilesystemObjectStore(dangling_root, zone=BucketZone.PUBLISHED)
+            self.assertFalse(missing_target.exists())
+
+            meta_symlink_root = base / "meta-sym-root"
+            meta_symlink_root.mkdir()
+            os.symlink(base / "outside-meta", meta_symlink_root / "._meta")
+            with self.assertRaises(StoragePermissionError):
+                FilesystemObjectStore(meta_symlink_root, zone=BucketZone.PUBLISHED)
+
+            # 3. Forged sha256 metadata rejected by FilesystemObjectStore.put_object.
+            store = FilesystemObjectStore(base / "pub", zone=BucketZone.PUBLISHED)
+            key = published_edition_key("basemap.global", "2026-12-15.1", "chart.pmtiles")
+            with self.assertRaises(StorageRequestError) as bad_ctx:
+                store.put_object(key, b"real-data", metadata={"SHA256": "0" * 64})
+            self.assertEqual(bad_ctx.exception.status, 400)
+            self.assertEqual(bad_ctx.exception.code, "BadDigest")
+            with self.assertRaises(ObjectNotFoundError):
+                store.head_object(key)
+
+            # 4. Directory / file path collisions raise StorageRequestError(409) cleanly.
+            manifest_key = published_manifest_key("2026-12-15.1")
+            store.put_object(manifest_key, b'{"edition":"2026-12-15.1"}')
+            with self.assertRaises(StorageRequestError) as dir_ctx:
+                store.put_object("manifests/2026-12-15.1", b"clash-with-dir")
+            self.assertEqual(dir_ctx.exception.status, 409)
+            with self.assertRaises(StorageRequestError) as file_ctx:
+                store.put_object(f"{manifest_key}/child.json", b"clash-with-file")
+            self.assertEqual(file_ctx.exception.status, 409)
+
+            # 5. ScopedObjectStore.put_object protects immutable published keys and
+            # delete_object protects manifests/current.json from BUILDER retention deletion.
+            scoped_builder = ScopedObjectStore(
+                store,
+                role=PrincipalRole.BUILDER,
+                zone=BucketZone.PUBLISHED,
+                allow_retention_delete=True,
+            )
+            with self.assertRaises(StoragePermissionError):
+                scoped_builder.put_object(key, b"overwrite-attempt")
+            scoped_builder.put_object(key, b"first-write", if_none_match="*")
+            with self.assertRaises(PreconditionFailedError):
+                scoped_builder.put_object(key, b"second-write", if_none_match="*")
+
+            scoped_builder.put_object(
+                published_current_pointer_key(),
+                b'{"edition":"2026-12-15.1"}',
+                content_type="application/json",
+            )
+            with self.assertRaises(StoragePermissionError):
+                scoped_builder.delete_object(published_current_pointer_key())
+            # Older edition manifest can still be pruned when allow_retention_delete=True.
+            scoped_builder.delete_object(manifest_key)
+            with self.assertRaises(ObjectNotFoundError):
+                store.head_object(manifest_key)
 
 
 class CostModelAndIaCStaticTests(unittest.TestCase):

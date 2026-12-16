@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "manifest_id": "invalid-v1-missing-hosted-checksum",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "description": "Negative fixture: delivery_mode 'hosted' omits required sha256 digest and size_bytes.",
+  "assets": [
+    {
+      "id": "basemap.missing-checksum-example",
+      "edition": "2026-12-14.1",
+      "kind": "vector",
+      "format": "pmtiles",
+      "quantity": "basemap",
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/basemap.missing-checksum-example/2026-12-14.1/basemap.pmtiles",
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "minzoom": 0,
+      "maxzoom": 14,
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "Protomaps / OpenStreetMap ODbL-1.0",
+        "attribution": "© OpenStreetMap contributors; NOAA ENC (not for navigation)",
+        "display_warning": "Not for navigation."
+      },
+      "parents": [
+        {
+          "id": "basemap.nautical",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+"""Strict loader, serialization, schema access, and catalog parent lookup for map manifests."""
+
+from __future__ import annotations
+
+import functools
+import json
+import math
+from pathlib import Path
+from typing import Any, Iterator
+
+SCHEMA_VERSION = 1
+MAX_MANIFEST_BYTES = 5 * 1024 * 1024
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+MANIFEST_SCHEMA_PATH = PACKAGE_DIR / "schema" / "v1" / "manifest.schema.json"
+DEFAULT_CATALOG_ROOT = PACKAGE_DIR.parent
+
+UNKNOWN_TOKENS: frozenset[str] = frozenset(
+    {"", "unknown", "pending", "tbd", "n/a", "unverified", "none"}
+)
+
+HEIGHT_QUANTITIES: frozenset[str] = frozenset(
+    {
+        "elevation",
+        "depth",
+        "bathymetry",
+        "topobathymetry",
+        "topobathy",
+        "water_level",
+        "inundation",
+        "reach",
+        "flood_reach",
+        "flood_depth",
+        "wave_height",
+        "sounding",
+        "surge",
+        "height",
+    }
+)
+
+LENGTH_UNITS: frozenset[str] = frozenset({"m", "ft", "ftUS"})
+
+INTEGER_DTYPE_RANGES: dict[str, tuple[int, int]] = {
+    "int8": (-128, 127),
+    "uint8": (0, 255),
+    "int16": (-32768, 32767),
+    "uint16": (0, 65535),
+    "int32": (-2147483648, 2147483647),
+    "uint32": (0, 4294967295),
+}
+
+
+class ManifestLoadError(ValueError):
+    """Raised when a manifest, schema, or catalog record file cannot be safely loaded."""
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ManifestLoadError(f"Duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(token: str) -> Any:
+    raise ManifestLoadError(f"Non-finite JSON numeric constant is forbidden: {token!r}")
+
+
+def _parse_finite_float(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ManifestLoadError(f"Non-finite JSON float is forbidden: {token!r}")
+    return value
+
+
+def parse_json_strict(text: str, source: str = "<string>") -> Any:
+    """Parse JSON text strictly, rejecting NUL bytes, duplicate keys, and NaN/Infinity."""
+    if "\0" in text:
+        raise ManifestLoadError(f"{source}: NUL byte is not allowed in JSON text")
+    try:
+        return json.loads(
+            text,
+            object_pairs_hook=_no_duplicate_keys,
+            parse_constant=_reject_constant,
+            parse_float=_parse_finite_float,
+        )
+    except ManifestLoadError:
+        raise
+    except json.JSONDecodeError as exc:
+        raise ManifestLoadError(f"{source}: invalid JSON ({exc.msg} at line {exc.lineno}, col {exc.colno})") from exc
+
+
+def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> str:
+    """Read a regular, non-symlink UTF-8 file up to max_bytes without NUL bytes."""
+    file_path = Path(path)
+    label = file_path.name or "<file>"
+    if file_path.is_symlink():
+        raise ManifestLoadError(f"{label}: symlinks are not allowed")
+    if not file_path.exists():
+        raise ManifestLoadError(f"{label}: file not found")
+    if not file_path.is_file():
+        raise ManifestLoadError(f"{label}: path is not a regular file")
+    size = file_path.stat().st_size
+    if size > max_bytes:
+        raise ManifestLoadError(f"{label}: file size {size} exceeds limit of {max_bytes} bytes")
+    raw = file_path.read_bytes()
+    if len(raw) > max_bytes:
+        raise ManifestLoadError(f"{label}: file size {len(raw)} exceeds limit of {max_bytes} bytes")
+    if b"\x00" in raw:
+        raise ManifestLoadError(f"{label}: NUL byte is not allowed")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ManifestLoadError(f"{label}: invalid UTF-8 encoding ({exc.reason})") from exc
+
+
+def load_json_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> Any:
+    """Strictly load a JSON file from disk."""
+    file_path = Path(path)
+    label = file_path.name or "<file>"
+    text = read_utf8_file_strict(file_path, max_bytes=max_bytes)
+    return parse_json_strict(text, source=label)
+
+
+def load_manifest_file(path: Path | str) -> dict[str, Any]:
+    """Strictly load a map manifest JSON file and verify its root is a JSON object."""
+    file_path = Path(path)
+    label = file_path.name or "<file>"
+    data = load_json_strict(file_path, max_bytes=MAX_MANIFEST_BYTES)
+    if not isinstance(data, dict):
+        raise ManifestLoadError(f"{label}: manifest root must be a JSON object")
+    return data
+
+
+def serialize_manifest(manifest: dict[str, Any]) -> str:
+    """Serialize a manifest deterministically as formatted UTF-8 JSON."""
+    return json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False) + "\n"
+
+
+@functools.lru_cache(maxsize=4)
+def _load_schema_cached(resolved_path: Path) -> dict[str, Any]:
+    data = load_json_strict(resolved_path, max_bytes=MAX_MANIFEST_BYTES)
+    if not isinstance(data, dict):
+        raise ManifestLoadError(f"{resolved_path.name}: schema root must be a JSON object")
+    return data
+
+
+def load_schema(schema_path: Path | str = MANIFEST_SCHEMA_PATH) -> dict[str, Any]:
+    """Load the map manifest JSON Schema (cached by resolved path)."""
+    resolved = Path(schema_path).resolve()
+    return _load_schema_cached(resolved)
+
+
+def _is_full_catalog_root(directory: Path) -> bool:
+    return (directory / "products").is_dir() and (
+        directory / "schemas" / "v1" / "record.schema.json"
+    ).is_file()
+
+
+def _is_catalog_root(directory: Path) -> bool:
+    return (directory / "products").is_dir() or (
+        directory / "releases" / "v1" / "index.json"
+    ).is_file()
+
+
+def find_catalog_root(start: Path | str | None = None) -> Path | None:
+    """Locate the enclosing data-catalog root directory, if present."""
+    seeds: list[Path] = []
+    if start is not None:
+        resolved = Path(start).resolve()
+        seeds.append(resolved if resolved.is_dir() else resolved.parent)
+    seeds.append(Path.cwd().resolve())
+    seeds.append(DEFAULT_CATALOG_ROOT.resolve())
+
+    for seed in seeds:
+        ancestors = (seed, *seed.parents)
+        for directory in ancestors:
+            if _is_full_catalog_root(directory):
+                return directory
+        for directory in ancestors:
+            if _is_catalog_root(directory):
+                return directory
+    return None
+
+
+def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict[str, Any]]:
+    """Index catalog records by (id, edition) from products/ or releases/v1/index.json.
+
+    Never falls back to another directory if the provided catalog_root is missing or invalid.
+    """
+    root = Path(catalog_root)
+    root_label = root.name or "<catalog_root>"
+    if not root.is_dir():
+        raise ManifestLoadError(f"Catalog root is not a directory: {root_label}")
+
+    products_dir = root / "products"
+    if products_dir.is_dir():
+        records: dict[tuple[str, str], dict[str, Any]] = {}
+        for path in sorted(products_dir.rglob("records/*/*.json")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(products_dir)
+            rel_parts = rel.parts
+            if len(rel_parts) != 4 or rel_parts[1] != "records":
+                continue
+            record = load_json_strict(path)
+            if not isinstance(record, dict):
+                raise ManifestLoadError(f"{rel}: catalog record must be a JSON object")
+            rec_id = record.get("id")
+            rec_edition = record.get("edition")
+            if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
+                raise ManifestLoadError(f"{rel}: catalog record missing string id/edition")
+            key = (rec_id, rec_edition)
+            if key in records:
+                raise ManifestLoadError(f"{rel}: duplicate catalog record {rec_id}@{rec_edition}")
+            records[key] = record
+        return records
+
+    release_index = root / "releases" / "v1" / "index.json"
+    if release_index.is_file():
+        payload = load_json_strict(release_index)
+        if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
+            raise ManifestLoadError("releases/v1/index.json: invalid release index format")
+        records = {}
+        for idx, record in enumerate(payload["records"]):
+            if not isinstance(record, dict):
+                raise ManifestLoadError(f"releases/v1/index.json: records[{idx}] is not an object")
+            rec_id = record.get("id")
+            rec_edition = record.get("edition")
+            if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
+                raise ManifestLoadError(f"releases/v1/index.json: records[{idx}] missing id/edition")
+            records[(rec_id, rec_edition)] = record
+        return records
+
+    raise ManifestLoadError(
+        f"Catalog root contains neither products/ nor releases/v1/index.json: {root_label}"
+    )
+
+
+def iter_assets(manifest: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Yield asset descriptor dicts from a manifest."""
+    assets = manifest.get("assets")
+    if not isinstance(assets, list):
+        return
+    for asset in assets:
+        if isinstance(asset, dict):
+            yield asset
+
+
+def get_asset(manifest: dict[str, Any], asset_id: str) -> dict[str, Any] | None:
+    """Return the first asset matching asset_id, or None if not present."""
+    for asset in iter_assets(manifest):
+        if asset.get("id") == asset_id:
+            return asset
+    return None

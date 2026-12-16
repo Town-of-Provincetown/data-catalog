@@ -1,0 +1,1038 @@
+"""Comprehensive unit and CLI tests for v1 map manifests and geographic metadata (#191)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+from maps import (
+    MANIFEST_SCHEMA_PATH,
+    PRIVATE,
+    SCHEMA_VERSION,
+    ManifestLoadError,
+    assert_valid_manifest,
+    find_catalog_root,
+    get_asset,
+    iter_assets,
+    load_catalog_records,
+    load_json_strict,
+    load_manifest_file,
+    load_schema,
+    serialize_manifest,
+    validate_manifest,
+    validate_manifest_file,
+)
+from scripts.catalog import checks as catalog_checks
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES_DIR = REPO_ROOT / "maps" / "examples" / "v1"
+INVALID_DIR = EXAMPLES_DIR / "invalid"
+EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+
+def _minimal_hosted_vector_manifest() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "manifest_id": "test-vector-basemap",
+        "edition": "2026-12-14.1",
+        "published_at": "2026-12-14T19:15:00Z",
+        "assets": [
+            {
+                "id": "basemap.test-layer",
+                "edition": "2026-12-14.1",
+                "kind": "vector",
+                "format": "pmtiles",
+                "quantity": "basemap",
+                "delivery_mode": "hosted",
+                "url": "https://maps.example.org/v1/maps/editions/basemap.test-layer/2026-12-14.1/layer.pmtiles",
+                "sha256": EMPTY_SHA256,
+                "size_bytes": 0,
+                "bounds": [-74.0, 40.5, -66.5, 47.6],
+                "minzoom": 0,
+                "maxzoom": 14,
+                "crs": "EPSG:3857",
+                "units": "unitless",
+                "rights": {
+                    "access": "public",
+                    "redistribution": "permitted",
+                    "license": "Protomaps / OpenStreetMap ODbL-1.0",
+                    "attribution": "© OpenStreetMap contributors; NOAA ENC (not for navigation)",
+                    "display_warning": "Not for navigation.",
+                },
+                "parents": [
+                    {"id": "basemap.nautical", "edition": "2026-12-14.1"},
+                ],
+            }
+        ],
+    }
+
+
+def _minimal_numeric_grid_manifest() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "manifest_id": "test-flood-grid",
+        "edition": "2026-12-14.1",
+        "published_at": "2026-12-14T19:15:00Z",
+        "assets": [
+            {
+                "id": "flood.reach-test",
+                "edition": "2026-12-14.1",
+                "kind": "numeric_grid",
+                "format": "int16-grid",
+                "quantity": "reach",
+                "delivery_mode": "hosted",
+                "url": "https://maps.example.org/v1/maps/editions/flood.reach-test/2026-12-14.1/reach.bin",
+                "sha256": "5f7a0c7221976a7cfa9ca7f60b95b5b75f384f2369ad302375e457c28d02bd1a",
+                "size_bytes": 393216,
+                "bounds": [-70.214095, 42.034171, -70.154509, 42.067774],
+                "resolution": {"value": 31.25, "units": "ftUS"},
+                "crs": "EPSG:2249",
+                "grid": {
+                    "width": 512,
+                    "height": 384,
+                    "cell_size": 31.25,
+                    "origin_x": 1005485.78,
+                    "origin_y": 2852356.57,
+                    "scale": 0.02,
+                    "offset": 0.0,
+                    "dtype": "int16",
+                    "byte_order": "little",
+                },
+                "vertical_datum": {
+                    "datum": "NAVD88",
+                    "epoch": "1988",
+                    "units": "ft",
+                    "positive": "up",
+                },
+                "units": "ft",
+                "nodata": -32768,
+                "rights": {
+                    "access": "public",
+                    "redistribution": "permitted",
+                    "license": "CC0-1.0",
+                    "attribution": "Town of Provincetown · USGS 3DEP · NOAA CUDEM",
+                },
+                "parents": [
+                    {"id": "flood.reach", "edition": "2026-12-14.1"},
+                ],
+            }
+        ],
+    }
+
+
+def _minimal_direct_imagery_manifest() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "manifest_id": "test-direct-imagery",
+        "edition": "2026-12-14.1",
+        "published_at": "2026-12-14T19:15:00Z",
+        "assets": [
+            {
+                "id": "imagery.aerial-test",
+                "edition": "2026-12-14.1",
+                "kind": "raster",
+                "format": "xyz",
+                "quantity": "imagery",
+                "delivery_mode": "direct",
+                "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/{z}/{y}/{x}",
+                "bounds": [-70.2585, 42.023, -70.1393, 42.0902],
+                "minzoom": 14,
+                "maxzoom": 17,
+                "crs": "EPSG:3857",
+                "units": "unitless",
+                "rights": {
+                    "access": "public",
+                    "redistribution": "prohibited",
+                    "license": "MassGIS public open data",
+                    "attribution": "MassGIS Spring 2023 Statewide Orthoimagery",
+                },
+                "parents": [
+                    {"id": "imagery.aerial", "edition": "2026-12-14.1"},
+                ],
+            }
+        ],
+    }
+
+
+class SchemaAndParityTests(unittest.TestCase):
+    def test_schema_is_valid_draft_2020_12(self) -> None:
+        schema = load_schema(MANIFEST_SCHEMA_PATH)
+        Draft202012Validator.check_schema(schema)
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema["properties"]["schema_version"]["const"], SCHEMA_VERSION)
+        self.assertIs(schema["additionalProperties"], False)
+
+    def test_private_regex_matches_catalog_checks_verbatim(self) -> None:
+        self.assertEqual(PRIVATE.pattern, catalog_checks.PRIVATE.pattern)
+
+    def test_additional_properties_rejected_at_every_level(self) -> None:
+        cases: list[tuple[str, Any]] = [
+            ("root", lambda m: m.__setitem__("extra_root", 1)),
+            ("asset", lambda m: m["assets"][0].__setitem__("extra_asset", 1)),
+            ("rights", lambda m: m["assets"][0]["rights"].__setitem__("extra_rights", "x")),
+            ("parent", lambda m: m["assets"][0]["parents"][0].__setitem__("extra_parent", "x")),
+            (
+                "supersedes",
+                lambda m: m.__setitem__(
+                    "supersedes",
+                    {"manifest_id": "old-manifest", "edition": "2026-12-13.1", "unexpected": True},
+                ),
+            ),
+        ]
+        for label, mutator in cases:
+            with self.subTest(level=label):
+                manifest = _minimal_hosted_vector_manifest()
+                mutator(manifest)
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(
+                    any("additionalProperties" in e for e in errors),
+                    f"Expected additionalProperties error for {label}, got {errors}",
+                )
+
+        grid_cases: list[tuple[str, Any]] = [
+            ("grid", lambda m: m["assets"][0]["grid"].__setitem__("extra_grid", 1)),
+            (
+                "vertical_datum",
+                lambda m: m["assets"][0]["vertical_datum"].__setitem__("extra_vd", "x"),
+            ),
+            ("resolution", lambda m: m["assets"][0]["resolution"].__setitem__("extra_res", 1)),
+        ]
+        for label, mutator in grid_cases:
+            with self.subTest(level=label):
+                manifest = _minimal_numeric_grid_manifest()
+                mutator(manifest)
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(
+                    any("additionalProperties" in e for e in errors),
+                    f"Expected additionalProperties error for {label}, got {errors}",
+                )
+
+
+class CheckedInExamplesTests(unittest.TestCase):
+    VALID_EXAMPLES = (
+        "vector-nautical.manifest.json",
+        "raster-imagery.manifest.json",
+        "raster-elevation.manifest.json",
+        "numeric-grid-flood.manifest.json",
+    )
+
+    INVALID_FIXTURES = (
+        ("invalid-bounds.manifest.json", "bounds"),
+        ("missing-vertical-datum.manifest.json", "vertical_datum"),
+        ("restricted-parent.manifest.json", "restricted"),
+        ("hosted-prohibited-redistribution.manifest.json", "redistribution"),
+        ("candidate-parent.manifest.json", "status='candidate'"),
+        ("missing-hosted-checksum.manifest.json", "sha256"),
+    )
+
+    def test_all_valid_examples_pass(self) -> None:
+        for filename in self.VALID_EXAMPLES:
+            path = EXAMPLES_DIR / filename
+            with self.subTest(example=filename):
+                self.assertTrue(path.is_file(), f"Missing example {path}")
+                errors = validate_manifest_file(path, catalog_root=REPO_ROOT)
+                self.assertEqual(errors, [], f"Example {filename} failed: {errors}")
+
+                loaded = load_manifest_file(path)
+                assert_valid_manifest(loaded, catalog_root=REPO_ROOT)
+                assets = list(iter_assets(loaded))
+                self.assertGreaterEqual(len(assets), 1)
+                first_id = assets[0]["id"]
+                self.assertIs(get_asset(loaded, first_id), assets[0])
+                self.assertIsNone(get_asset(loaded, "nonexistent.asset"))
+
+                # Deterministic serialization round-trip
+                serialized = serialize_manifest(loaded)
+                self.assertEqual(json.loads(serialized), loaded)
+
+    def test_all_invalid_fixtures_fail_with_expected_reason(self) -> None:
+        for filename, expected_substring in self.INVALID_FIXTURES:
+            path = INVALID_DIR / filename
+            with self.subTest(fixture=filename):
+                self.assertTrue(path.is_file(), f"Missing invalid fixture {path}")
+                errors = validate_manifest_file(path, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected {filename} to fail validation")
+                joined = "\n".join(errors)
+                self.assertIn(
+                    expected_substring,
+                    joined,
+                    f"Fixture {filename} errors did not mention {expected_substring!r}:\n{joined}",
+                )
+
+    def test_assert_valid_manifest_raises_on_invalid(self) -> None:
+        manifest = load_manifest_file(INVALID_DIR / "invalid-bounds.manifest.json")
+        with self.assertRaises(ValueError) as ctx:
+            assert_valid_manifest(manifest, catalog_root=REPO_ROOT)
+        self.assertIn("Invalid map manifest", str(ctx.exception))
+
+
+class BoundsAndNumericStrictnessTests(unittest.TestCase):
+    def test_invalid_wgs84_bounds_variants(self) -> None:
+        bad_bounds: list[tuple[str, Any]] = [
+            ("west_equals_east", [-70.2, 42.0, -70.2, 42.1]),
+            ("west_gt_east", [-70.1, 42.0, -70.2, 42.1]),
+            ("south_equals_north", [-70.2, 42.05, -70.1, 42.05]),
+            ("south_gt_north", [-70.2, 42.1, -70.1, 42.0]),
+            ("west_under_min", [-181.0, 42.0, -70.1, 42.1]),
+            ("east_over_max", [-70.2, 42.0, 180.5, 42.1]),
+            ("south_under_min", [-70.2, -91.0, -70.1, 42.1]),
+            ("north_over_max", [-70.2, 42.0, -70.1, 90.1]),
+            ("wrong_arity_3", [-70.2, 42.0, -70.1]),
+            ("wrong_arity_5", [-70.2, 42.0, -70.1, 42.1, 0.0]),
+            ("bool_in_bounds", [False, 42.0, 10.0, 42.1]),
+            ("nan_in_bounds", [float("nan"), 42.0, -70.1, 42.1]),
+            ("inf_in_bounds", [-70.2, 42.0, float("inf"), 42.1]),
+            ("neg_inf_in_bounds", [float("-inf"), 42.0, -70.1, 42.1]),
+        ]
+        for name, bounds in bad_bounds:
+            with self.subTest(case=name):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["bounds"] = bounds
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected bounds failure for {name}")
+
+    def test_source_edition_invalid_coverage_bounds_rejected(self) -> None:
+        manifest = _minimal_hosted_vector_manifest()
+        manifest["assets"][0]["source_editions"] = [
+            {
+                "provider": "NOAA",
+                "vintage": "2026-12",
+                "coverage_bounds": [-70.0, 42.1, -71.0, 42.0],
+            }
+        ]
+        errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+        self.assertTrue(any("source_editions[0]: bounds" in e for e in errors), errors)
+
+    def test_python_bool_as_int_rejected_across_numeric_fields(self) -> None:
+        def mutate_and_check(base: dict[str, Any], mutator: Any, label: str) -> None:
+            manifest = copy.deepcopy(base)
+            mutator(manifest)
+            errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+            self.assertTrue(errors, f"Expected bool-as-numeric rejection for {label}")
+
+        vec = _minimal_hosted_vector_manifest()
+        mutate_and_check(vec, lambda m: m.__setitem__("schema_version", True), "schema_version")
+        mutate_and_check(vec, lambda m: m["assets"][0].__setitem__("minzoom", False), "minzoom")
+        mutate_and_check(vec, lambda m: m["assets"][0].__setitem__("maxzoom", True), "maxzoom")
+        mutate_and_check(vec, lambda m: m["assets"][0].__setitem__("size_bytes", True), "size_bytes")
+        mutate_and_check(vec, lambda m: m["assets"][0].__setitem__("tile_size", True), "tile_size")
+        mutate_and_check(vec, lambda m: m["assets"][0].__setitem__("resolution", True), "resolution")
+        mutate_and_check(
+            vec,
+            lambda m: m["assets"][0].__setitem__("resolution", {"value": True, "units": "m"}),
+            "resolution.value",
+        )
+        mutate_and_check(vec, lambda m: m["assets"][0].__setitem__("nodata", True), "nodata")
+
+        grid = _minimal_numeric_grid_manifest()
+        for key in ("width", "height", "cell_size", "scale", "origin_x", "origin_y", "offset"):
+            mutate_and_check(
+                grid,
+                lambda m, k=key: m["assets"][0]["grid"].__setitem__(k, True),
+                f"grid.{key}",
+            )
+        mutate_and_check(
+            grid,
+            lambda m: m["assets"][0].__setitem__(
+                "temporal",
+                {
+                    "issued_at": "2026-12-14T18:00:00Z",
+                    "expires_at": "2026-12-15T18:00:00Z",
+                    "native_step_seconds": True,
+                },
+            ),
+            "temporal.native_step_seconds",
+        )
+
+
+class StrictLoaderAndDatesTests(unittest.TestCase):
+    def test_duplicate_keys_and_non_finite_json_rejected_from_disk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            dup = tmp_path / "dup.json"
+            dup.write_text('{"schema_version": 1, "schema_version": 1}\n', encoding="utf-8")
+            with self.assertRaises(ManifestLoadError):
+                load_manifest_file(dup)
+            errs = validate_manifest_file(dup, catalog_root=REPO_ROOT)
+            self.assertTrue(any("Duplicate JSON object key" in e for e in errs), errs)
+
+            nan_file = tmp_path / "nan.json"
+            nan_file.write_text('{"schema_version": 1, "x": NaN}\n', encoding="utf-8")
+            with self.assertRaises(ManifestLoadError):
+                load_manifest_file(nan_file)
+            errs = validate_manifest_file(nan_file, catalog_root=REPO_ROOT)
+            self.assertTrue(any("Non-finite" in e for e in errs), errs)
+
+            inf_file = tmp_path / "inf.json"
+            inf_file.write_text('{"schema_version": 1, "x": Infinity}\n', encoding="utf-8")
+            with self.assertRaises(ManifestLoadError):
+                load_manifest_file(inf_file)
+
+            nul_file = tmp_path / "nul.json"
+            nul_file.write_bytes(b'{"schema_version": 1}\x00')
+            with self.assertRaises(ManifestLoadError):
+                load_manifest_file(nul_file)
+            errs = validate_manifest_file(nul_file, catalog_root=REPO_ROOT)
+            self.assertTrue(any("NUL byte" in e for e in errs), errs)
+
+            bad_utf8 = tmp_path / "bad_utf8.json"
+            bad_utf8.write_bytes(b"\xff\xfe{}")
+            errs = validate_manifest_file(bad_utf8, catalog_root=REPO_ROOT)
+            self.assertTrue(any("UTF-8" in e for e in errs), errs)
+
+            list_root = tmp_path / "list.json"
+            list_root.write_text("[]\n", encoding="utf-8")
+            with self.assertRaises(ManifestLoadError):
+                load_manifest_file(list_root)
+            errs = validate_manifest_file(list_root, catalog_root=REPO_ROOT)
+            self.assertTrue(any("JSON object" in e for e in errs), errs)
+
+            target = tmp_path / "real.json"
+            target.write_text(serialize_manifest(_minimal_hosted_vector_manifest()), encoding="utf-8")
+            link = tmp_path / "link.json"
+            os.symlink(target, link)
+            with self.assertRaises(ManifestLoadError):
+                load_manifest_file(link)
+            errs = validate_manifest_file(link, catalog_root=REPO_ROOT)
+            self.assertTrue(any("symlinks" in e for e in errs), errs)
+
+            oversized = tmp_path / "oversized.json"
+            oversized.write_bytes(b" " * (5 * 1024 * 1024 + 16))
+            errs = validate_manifest_file(oversized, catalog_root=REPO_ROOT)
+            self.assertTrue(any("exceeds limit" in e for e in errs), errs)
+
+            small = tmp_path / "small.json"
+            small.write_text('{"a": "0123456789"}', encoding="utf-8")
+            with self.assertRaises(ManifestLoadError):
+                load_json_strict(small, max_bytes=8)
+
+    def test_invalid_calendar_dates_and_non_utc_timestamps(self) -> None:
+        bad_editions = ("2026-02-30.1", "2026-13-01.1", "2025-02-29.1", "2026-00-10.1")
+        for ed in bad_editions:
+            with self.subTest(edition=ed):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["edition"] = ed
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(any("$.edition" in e for e in errors), errors)
+
+                manifest2 = _minimal_hosted_vector_manifest()
+                manifest2["assets"][0]["edition"] = ed
+                errors2 = validate_manifest(manifest2, catalog_root=REPO_ROOT)
+                self.assertTrue(any("$.assets[0].edition" in e for e in errors2), errors2)
+
+        bad_timestamps = (
+            "2026-02-31T00:00:00Z",
+            "2026-12-14T19:15:00+00:00",
+            "2026-12-14 19:15:00Z",
+            "2026-12-14T19:15:00",
+            "2026-12-14T25:00:00Z",
+        )
+        for ts in bad_timestamps:
+            with self.subTest(published_at=ts):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["published_at"] = ts
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(any("published_at" in e for e in errors), errors)
+
+        # Nanosecond fractional UTC Z timestamp is accepted
+        manifest = _minimal_hosted_vector_manifest()
+        manifest["published_at"] = "2026-12-14T19:15:00.123456789Z"
+        self.assertEqual(validate_manifest(manifest, catalog_root=REPO_ROOT), [])
+
+
+class VerticalDatumAndHeightTests(unittest.TestCase):
+    def test_missing_vertical_datum_rejected_across_triggers(self) -> None:
+        # 1. Explicit contains_elevation_or_depth=True
+        m1 = _minimal_hosted_vector_manifest()
+        m1["assets"][0]["contains_elevation_or_depth"] = True
+        errs1 = validate_manifest(m1, catalog_root=REPO_ROOT)
+        self.assertTrue(any("vertical_datum" in e for e in errs1), errs1)
+
+        # 2. Terrarium format
+        m2 = _minimal_hosted_vector_manifest()
+        m2["assets"][0].update(
+            {
+                "kind": "raster",
+                "format": "terrarium",
+                "quantity": "shaded_relief",
+                "units": "m",
+                "nodata": -32768,
+                "parents": [{"id": "terrain.topobathy", "edition": "2026-12-14.1"}],
+            }
+        )
+        errs2 = validate_manifest(m2, catalog_root=REPO_ROOT)
+        self.assertTrue(any("vertical_datum" in e for e in errs2), errs2)
+
+        # 3. Numeric grid even without 'quantity' key
+        m3 = _minimal_numeric_grid_manifest()
+        del m3["assets"][0]["quantity"]
+        del m3["assets"][0]["vertical_datum"]
+        errs3 = validate_manifest(m3, catalog_root=REPO_ROOT)
+        self.assertTrue(any("vertical_datum" in e for e in errs3), errs3)
+
+        # 4. Parent with structured vertical + height keyword in asset id (without quantity)
+        m4 = _minimal_hosted_vector_manifest()
+        m4["assets"][0]["id"] = "basemap.nautical-shoals"
+        del m4["assets"][0]["quantity"]
+        errs4 = validate_manifest(m4, catalog_root=REPO_ROOT)
+        self.assertTrue(any("vertical_datum" in e for e in errs4), errs4)
+
+    def test_vertical_datum_unit_mismatch_and_contradiction_rejected(self) -> None:
+        m = _minimal_numeric_grid_manifest()
+        m["assets"][0]["units"] = "m"
+        m["assets"][0]["vertical_datum"]["units"] = "ft"
+        errors = validate_manifest(m, catalog_root=REPO_ROOT)
+        self.assertTrue(any("vertical_datum.units" in e for e in errors), errors)
+
+        m2 = _minimal_numeric_grid_manifest()
+        m2["assets"][0]["contains_elevation_or_depth"] = False
+        errors2 = validate_manifest(m2, catalog_root=REPO_ROOT)
+        self.assertTrue(any("contains_elevation_or_depth" in e for e in errors2), errors2)
+
+        m3 = _minimal_numeric_grid_manifest()
+        m3["assets"][0]["vertical_datum"]["epoch"] = "unknown"
+        errors3 = validate_manifest(m3, catalog_root=REPO_ROOT)
+        self.assertTrue(any("vertical_datum.epoch" in e for e in errors3), errors3)
+
+    def test_non_height_assets_may_omit_vertical_datum_and_vector_nodata(self) -> None:
+        # Planimetric vector basemap without vertical_datum or nodata
+        vec = _minimal_hosted_vector_manifest()
+        self.assertNotIn("vertical_datum", vec["assets"][0])
+        self.assertNotIn("nodata", vec["assets"][0])
+        self.assertEqual(validate_manifest(vec, catalog_root=REPO_ROOT), [])
+
+        # Direct imagery without vertical_datum
+        img = _minimal_direct_imagery_manifest()
+        self.assertEqual(validate_manifest(img, catalog_root=REPO_ROOT), [])
+
+        # Non-height wind numeric grid referencing forecast.wind.gfs (spatial.vertical == 'none')
+        wind_grid = {
+            "schema_version": 1,
+            "manifest_id": "test-wind-grid",
+            "edition": "2026-12-15.1",
+            "published_at": "2026-12-15T12:00:00Z",
+            "assets": [
+                {
+                    "id": "forecast.wind-gfs-grid",
+                    "edition": "2026-12-15.1",
+                    "kind": "numeric_grid",
+                    "format": "float32-grid",
+                    "quantity": "wind",
+                    "delivery_mode": "hosted",
+                    "url": "https://maps.example.org/v1/maps/editions/forecast.wind-gfs-grid/2026-12-15.1/wind.bin",
+                    "sha256": EMPTY_SHA256,
+                    "size_bytes": 0,
+                    "bounds": [-74.0, 40.5, -66.5, 47.6],
+                    "resolution": {"degrees": 0.25},
+                    "crs": "EPSG:4326",
+                    "grid": {
+                        "width": 30,
+                        "height": 28,
+                        "cell_size": 0.25,
+                        "origin_x": -74.0,
+                        "origin_y": 47.6,
+                        "scale": 1.0,
+                        "offset": 0.0,
+                        "dtype": "float32",
+                        "byte_order": "little",
+                    },
+                    "units": "kt",
+                    "nodata": None,
+                    "rights": {
+                        "access": "public",
+                        "redistribution": "permitted",
+                        "license": "U.S. Government Public Domain",
+                        "attribution": "NOAA NCEP GFS 0.25 deg",
+                    },
+                    "parents": [
+                        {"id": "forecast.wind.gfs", "edition": "2026-12-15.1"},
+                    ],
+                }
+            ],
+        }
+        self.assertEqual(validate_manifest(wind_grid, catalog_root=REPO_ROOT), [])
+
+    def test_missing_nodata_rejected_on_grid_and_height_raster(self) -> None:
+        m = _minimal_numeric_grid_manifest()
+        del m["assets"][0]["nodata"]
+        errs = validate_manifest(m, catalog_root=REPO_ROOT)
+        self.assertTrue(any("nodata" in e for e in errs), errs)
+
+        m2 = load_manifest_file(EXAMPLES_DIR / "raster-elevation.manifest.json")
+        del m2["assets"][0]["nodata"]
+        errs2 = validate_manifest(m2, catalog_root=REPO_ROOT)
+        self.assertTrue(any("nodata" in e for e in errs2), errs2)
+
+
+class CatalogParentPolicyTests(unittest.TestCase):
+    def test_restricted_candidate_excluded_reference_only_parents_rejected(self) -> None:
+        forbidden_parents = [
+            ("terrain.bathymetry-survey", "2026-12-14.1", "restricted"),
+            ("terrain.bathymetry-edited", "2026-12-14.1", "restricted"),
+            ("coast.eelgrass-survey", "2026-12-14.1", "restricted"),
+            ("infrastructure.asset-registry", "2026-12-14.1", "restricted"),
+            ("operations.asset-status", "2026-12-14.1", "restricted"),
+            ("chart.archive", "2026-12-14.1", "status='candidate'"),
+            ("weather.observed-harbor", "2026-12-15.1", "status='candidate'"),
+            ("harbor.mooring-evidence", "2026-12-14.0", "status='excluded'"),
+            ("property.structures-2025", "2026-12-14.1", "status='excluded'"),
+            ("basemap.street", "2026-12-14.1", "reference-only"),
+            ("nonexistent.record", "2026-12-14.1", "not found"),
+            ("basemap.nautical", "2099-01-01.1", "not found"),
+        ]
+        for parent_id, parent_ed, expected in forbidden_parents:
+            with self.subTest(parent=f"{parent_id}@{parent_ed}"):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["parents"] = [{"id": parent_id, "edition": parent_ed}]
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                joined = "\n".join(errors)
+                self.assertTrue(errors, f"Expected parent {parent_id}@{parent_ed} to fail")
+                self.assertIn(expected, joined, f"Expected {expected!r} in:\n{joined}")
+
+    def test_prohibited_redistribution_hosted_and_direct_laundering(self) -> None:
+        for parent_id in ("imagery.aerial", "imagery.satellite"):
+            with self.subTest(hosted_parent=parent_id):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0].update(
+                    {
+                        "kind": "raster",
+                        "format": "pmtiles",
+                        "quantity": "imagery",
+                        "parents": [{"id": parent_id, "edition": "2026-12-14.1"}],
+                    }
+                )
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(
+                    any("redistribution='prohibited'" in e for e in errors),
+                    errors,
+                )
+
+            with self.subTest(direct_laundering=parent_id):
+                manifest = _minimal_direct_imagery_manifest()
+                manifest["assets"][0]["parents"] = [{"id": parent_id, "edition": "2026-12-14.1"}]
+                manifest["assets"][0]["rights"]["redistribution"] = "permitted"
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(
+                    any("must declare rights.redistribution == 'prohibited'" in e for e in errors),
+                    errors,
+                )
+
+    def test_synthetic_parent_propagation(self) -> None:
+        manifest = _minimal_hosted_vector_manifest()
+        manifest["assets"][0]["parents"] = [{"id": "demo.wind-field", "edition": "2026-12-14.1"}]
+        del manifest["assets"][0]["rights"]["display_warning"]
+
+        errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+        self.assertTrue(any("must set synthetic: true" in e for e in errors), errors)
+        self.assertTrue(any("display_warning" in e for e in errors), errors)
+
+        manifest["assets"][0]["synthetic"] = True
+        manifest["assets"][0]["rights"]["display_warning"] = "Synthetic simulation fixture only."
+        self.assertEqual(validate_manifest(manifest, catalog_root=REPO_ROOT), [])
+
+    def test_duplicate_parents_and_catalog_root_fallback_behavior(self) -> None:
+        manifest = _minimal_hosted_vector_manifest()
+        manifest["assets"][0]["parents"] = [
+            {"id": "basemap.nautical", "edition": "2026-12-14.1"},
+            {"id": "basemap.nautical", "edition": "2026-12-14.1"},
+        ]
+        errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+        self.assertTrue(any("duplicate parent" in e for e in errors), errors)
+
+        # Explicit missing catalog_root MUST fail and never fall back silently
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_dir = Path(tmp) / "does-not-exist"
+            errors_missing = validate_manifest(
+                _minimal_hosted_vector_manifest(), catalog_root=missing_dir
+            )
+            self.assertTrue(
+                any("Catalog root is not a directory" in e for e in errors_missing),
+                errors_missing,
+            )
+
+            empty_dir = Path(tmp) / "empty-dir"
+            empty_dir.mkdir()
+            errors_empty = validate_manifest(
+                _minimal_hosted_vector_manifest(), catalog_root=empty_dir
+            )
+            self.assertTrue(
+                any("neither products/ nor releases/v1/index.json" in e for e in errors_empty),
+                errors_empty,
+            )
+
+            # Minimal release-only bundle with releases/v1/index.json works via fallback
+            release_only = Path(tmp) / "release-only"
+            (release_only / "releases" / "v1").mkdir(parents=True)
+            (release_only / "releases" / "v1" / "index.json").write_text(
+                (REPO_ROOT / "releases" / "v1" / "index.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            records = load_catalog_records(release_only)
+            self.assertIn(("basemap.nautical", "2026-12-14.1"), records)
+            self.assertEqual(
+                validate_manifest(_minimal_hosted_vector_manifest(), catalog_root=release_only),
+                [],
+            )
+            self.assertEqual(find_catalog_root(release_only), release_only.resolve())
+
+
+class UrlDeliveryAndPrivacyTests(unittest.TestCase):
+    def test_hosted_url_and_checksum_constraints(self) -> None:
+        bad_urls = [
+            "https://maps.example.org/v1/{z}/{x}/{y}.pbf",
+            "https://maps.example.org/v1/candidate/basemap.pmtiles",
+            "https://maps.example.org/v1/candidates/basemap.pmtiles",
+            "https://maps.example.org/v1/map-candidates/basemap.pmtiles",
+            "https://maps.example.org/v1/restricted/basemap.pmtiles",
+            "https://maps.example.org/v1/MAP-RESTRICTED/basemap.pmtiles",
+            "https://maps.example.org/v1/%72estricted/basemap.pmtiles",
+        ]
+        for url in bad_urls:
+            with self.subTest(url=url):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["url"] = url
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected hosted URL rejection for {url}")
+
+        # Bad sha256 / negative size_bytes
+        m_sha = _minimal_hosted_vector_manifest()
+        m_sha["assets"][0]["sha256"] = EMPTY_SHA256.upper()
+        self.assertTrue(validate_manifest(m_sha, catalog_root=REPO_ROOT))
+
+        m_size = _minimal_hosted_vector_manifest()
+        m_size["assets"][0]["size_bytes"] = -1
+        self.assertTrue(validate_manifest(m_size, catalog_root=REPO_ROOT))
+
+    def test_direct_tile_template_variants(self) -> None:
+        valid_templates = [
+            "https://tiles.example.org/tiles/{z}/{x}/{y}.png",
+            "https://tiles.example.org/tiles/{z}/{y}/{x}.jpg",
+            "https://tiles.example.org/tiles/{z}/{x}/{-y}.png",
+            "https://{s}.tiles.example.org/tiles/{z}/{x}/{y}{r}.png",
+            "https://tiles.example.org/tiles/{z}/{x}/{y}@{ratio}x.png",
+        ]
+        for tpl in valid_templates:
+            with self.subTest(valid_url=tpl):
+                manifest = _minimal_direct_imagery_manifest()
+                manifest["assets"][0]["url"] = tpl
+                self.assertEqual(validate_manifest(manifest, catalog_root=REPO_ROOT), [])
+
+        invalid_templates = [
+            "https://tiles.example.org/tiles/{z}/{ty}/{tx}.png",
+            "https://tiles.example.org/tiles/{z}/{x}.png",
+            "https://tiles.example.org/tiles/static.png",
+            "https://tiles.example.org/tiles/{z}/{x}/{y}/{unknown}.png",
+            "https://tiles.example.org/tiles/{z}/{x}/{y/{r}}.png",
+        ]
+        for tpl in invalid_templates:
+            with self.subTest(invalid_url=tpl):
+                manifest = _minimal_direct_imagery_manifest()
+                manifest["assets"][0]["url"] = tpl
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected template rejection for {tpl}")
+
+    def test_unsafe_and_private_urls_rejected(self) -> None:
+        unsafe_urls = [
+            "http://maps.example.org/v1/tile.pmtiles",
+            "https://localhost/v1/tile.pmtiles",
+            "https://127.0.0.1/v1/tile.pmtiles",
+            "https://192.168.1.50/v1/tile.pmtiles",
+            "https://10.0.0.12/v1/tile.pmtiles",
+            "https://172.16.4.2/v1/tile.pmtiles",
+            "https://[::1]/v1/tile.pmtiles",
+            "https://service.local/v1/tile.pmtiles",
+            "https://service.internal/v1/tile.pmtiles",
+            "https://service.lan/v1/tile.pmtiles",
+            "https://intranet/v1/tile.pmtiles",
+            "https://user:pass@maps.example.org/v1/tile.pmtiles",
+            "https://maps.example.org/v1/../secret/tile.pmtiles",
+            "https://maps.example.org/v1/%2e%2e/secret/tile.pmtiles",
+            "https://maps.example.org/v1/%252e%252e/secret/tile.pmtiles",
+            "https://maps.example.org/v1\\tile.pmtiles",
+        ]
+        for url in unsafe_urls:
+            with self.subTest(unsafe_url=url):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["url"] = url
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected unsafe URL rejection for {url}")
+
+        # Also enforced on rights.terms_url and source_editions[].url
+        m_terms = _minimal_hosted_vector_manifest()
+        m_terms["assets"][0]["rights"]["terms_url"] = "https://maps.example.org/%2e%2e/terms"
+        self.assertTrue(validate_manifest(m_terms, catalog_root=REPO_ROOT))
+
+        m_src = _minimal_hosted_vector_manifest()
+        m_src["assets"][0]["source_editions"] = [
+            {"provider": "NOAA", "vintage": "2026", "url": "https://172.16.0.1/enc.zip"}
+        ]
+        self.assertTrue(validate_manifest(m_src, catalog_root=REPO_ROOT))
+
+    def test_private_leakage_rejected_and_redacted(self) -> None:
+        # Dynamically assemble secrets/PII so no literal bad tokens exist in source.
+        secret_samples = [
+            ("local_path", "/" + "Users" + "/alice/private-bathy.pmtiles"),
+            ("email", "person" + "@" + "example-town.org"),
+            ("ssn", "123" + "-45-" + "6789"),
+            ("gh_token", "ghp_" + "A1B2C3D4E5F6G7H8I9J0K1L2"),
+            ("api_key", "api_key=" + "superSecretToken999"),
+            ("pem", "-----BEGIN " + "RSA PRIVATE KEY-----"),
+        ]
+        for label, token in secret_samples:
+            with self.subTest(leak=label):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["notes"] = f"leaked {token}"
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected privacy rejection for {label}")
+                for err in errors:
+                    self.assertNotIn(
+                        token,
+                        err,
+                        f"Privacy error leaked raw {label} value: {err}",
+                    )
+
+                with tempfile.TemporaryDirectory() as tmp:
+                    f = Path(tmp) / f"{label}.manifest.json"
+                    f.write_text(serialize_manifest(manifest), encoding="utf-8")
+                    file_errors = validate_manifest_file(f, catalog_root=REPO_ROOT)
+                    self.assertTrue(file_errors)
+                    for err in file_errors:
+                        self.assertNotIn(token, err)
+
+        # PII field names in rights.fields
+        for pii_field in ("owner" + "_name", "mailing_address", "mail_addr", "owner"):
+            with self.subTest(pii_field=pii_field):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["rights"]["fields"] = ["STRUCT_ID", pii_field]
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(errors, f"Expected PII field rejection for {pii_field}")
+
+
+class CrsGridZoomTemporalTests(unittest.TestCase):
+    def test_crs_validation(self) -> None:
+        for code in ("EPSG:4326", "EPSG:3857", "EPSG:2249", "EPSG:26986"):
+            with self.subTest(valid_crs=code):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["crs"] = code
+                self.assertEqual(validate_manifest(manifest, catalog_root=REPO_ROOT), [])
+
+        for bad_code in ("EPSG:999999", "EPSG:5703", "WGS84", "CRS:84"):
+            with self.subTest(invalid_crs=bad_code):
+                manifest = _minimal_hosted_vector_manifest()
+                manifest["assets"][0]["crs"] = bad_code
+                errors = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                self.assertTrue(any("crs" in e for e in errors), errors)
+
+        # Also validated on working_crs
+        m_work = _minimal_hosted_vector_manifest()
+        m_work["assets"][0]["working_crs"] = "EPSG:5703"
+        errors_work = validate_manifest(m_work, catalog_root=REPO_ROOT)
+        self.assertTrue(any("working_crs" in e for e in errors_work), errors_work)
+
+    def test_ids_kind_format_and_zoom_rules(self) -> None:
+        # Duplicate asset IDs
+        m_dup = _minimal_hosted_vector_manifest()
+        m_dup["assets"].append(copy.deepcopy(m_dup["assets"][0]))
+        errs_dup = validate_manifest(m_dup, catalog_root=REPO_ROOT)
+        self.assertTrue(any("duplicate asset id" in e for e in errs_dup), errs_dup)
+
+        # '..' in manifest_id and asset.id
+        m_dot = _minimal_hosted_vector_manifest()
+        m_dot["manifest_id"] = "bad..manifest"
+        self.assertTrue(any("manifest_id" in e for e in validate_manifest(m_dot, catalog_root=REPO_ROOT)))
+
+        m_adot = _minimal_hosted_vector_manifest()
+        m_adot["assets"][0]["id"] = "bad..asset"
+        self.assertTrue(any("assets[0].id" in e for e in validate_manifest(m_adot, catalog_root=REPO_ROOT)))
+
+        # Kind/format incompatibility
+        m_fmt = _minimal_hosted_vector_manifest()
+        m_fmt["assets"][0]["format"] = "int16-grid"
+        errs_fmt = validate_manifest(m_fmt, catalog_root=REPO_ROOT)
+        self.assertTrue(any("incompatible with kind" in e for e in errs_fmt), errs_fmt)
+
+        # Zoom errors
+        m_zoom = _minimal_hosted_vector_manifest()
+        m_zoom["assets"][0]["minzoom"] = 14
+        m_zoom["assets"][0]["maxzoom"] = 10
+        errs_zoom = validate_manifest(m_zoom, catalog_root=REPO_ROOT)
+        self.assertTrue(any("zoom" in e for e in errs_zoom), errs_zoom)
+
+        m_one_zoom = _minimal_numeric_grid_manifest()
+        m_one_zoom["assets"][0]["minzoom"] = 0
+        errs_one = validate_manifest(m_one_zoom, catalog_root=REPO_ROOT)
+        self.assertTrue(any("specified together" in e for e in errs_one), errs_one)
+
+    def test_numeric_grid_invariants(self) -> None:
+        # dtype mismatch vs format
+        m1 = _minimal_numeric_grid_manifest()
+        m1["assets"][0]["grid"]["dtype"] = "float32"
+        errs1 = validate_manifest(m1, catalog_root=REPO_ROOT)
+        self.assertTrue(any("requires dtype 'int16'" in e for e in errs1), errs1)
+
+        # multi-byte dtype forbids byte_order='none'
+        m2 = _minimal_numeric_grid_manifest()
+        m2["assets"][0]["grid"]["byte_order"] = "none"
+        errs2 = validate_manifest(m2, catalog_root=REPO_ROOT)
+        self.assertTrue(any("cannot use byte_order 'none'" in e for e in errs2), errs2)
+
+        # uint8-grid allows byte_order='none' and nodata=255
+        m3 = _minimal_numeric_grid_manifest()
+        m3["assets"][0]["format"] = "uint8-grid"
+        m3["assets"][0]["grid"]["dtype"] = "uint8"
+        m3["assets"][0]["grid"]["byte_order"] = "none"
+        m3["assets"][0]["nodata"] = 255
+        self.assertEqual(validate_manifest(m3, catalog_root=REPO_ROOT), [])
+
+        # Out-of-range integer nodata rejected
+        m4 = _minimal_numeric_grid_manifest()
+        m4["assets"][0]["nodata"] = 40000
+        errs4 = validate_manifest(m4, catalog_root=REPO_ROOT)
+        self.assertTrue(any("[-32768, 32767]" in e for e in errs4), errs4)
+
+        # Non-integer float nodata for int16 rejected
+        m5 = _minimal_numeric_grid_manifest()
+        m5["assets"][0]["nodata"] = -32768.5
+        errs5 = validate_manifest(m5, catalog_root=REPO_ROOT)
+        self.assertTrue(any("integer nodata" in e for e in errs5), errs5)
+
+        # 2-element cell_size valid; combining with cell_size_y rejected
+        m6 = _minimal_numeric_grid_manifest()
+        m6["assets"][0]["grid"]["cell_size"] = [31.25, 31.25]
+        self.assertEqual(validate_manifest(m6, catalog_root=REPO_ROOT), [])
+        m6["assets"][0]["grid"]["cell_size_y"] = 31.25
+        errs6 = validate_manifest(m6, catalog_root=REPO_ROOT)
+        self.assertTrue(any("cell_size_y" in e for e in errs6), errs6)
+
+    def test_temporal_invariants(self) -> None:
+        m = _minimal_hosted_vector_manifest()
+        m["assets"][0]["temporal"] = {
+            "run_id": "20261214T12Z",
+            "run_time": "2026-12-14T12:00:00Z",
+            "issued_at": "2026-12-14T13:00:00Z",
+            "expires_at": "2026-12-15T13:00:00Z",
+            "valid_from": "2026-12-14T12:00:00Z",
+            "valid_to": "2026-12-14T18:00:00Z",
+            "valid_times": ["2026-12-14T12:00:00Z", "2026-12-14T15:00:00Z", "2026-12-14T18:00:00Z"],
+            "native_step_seconds": 10800,
+        }
+        self.assertEqual(validate_manifest(m, catalog_root=REPO_ROOT), [])
+
+        # expires_at <= issued_at
+        m_exp = copy.deepcopy(m)
+        m_exp["assets"][0]["temporal"]["expires_at"] = "2026-12-14T13:00:00Z"
+        self.assertTrue(
+            any("expires_at" in e for e in validate_manifest(m_exp, catalog_root=REPO_ROOT))
+        )
+
+        # valid_from > valid_to
+        m_vf = copy.deepcopy(m)
+        m_vf["assets"][0]["temporal"]["valid_from"] = "2026-12-14T20:00:00Z"
+        self.assertTrue(
+            any("valid_from" in e for e in validate_manifest(m_vf, catalog_root=REPO_ROOT))
+        )
+
+        # non-increasing valid_times
+        m_vt = copy.deepcopy(m)
+        m_vt["assets"][0]["temporal"]["valid_times"] = [
+            "2026-12-14T12:00:00Z",
+            "2026-12-14T12:00:00Z",
+        ]
+        self.assertTrue(
+            any("strictly increasing" in e for e in validate_manifest(m_vt, catalog_root=REPO_ROOT))
+        )
+
+
+class CliSubprocessTests(unittest.TestCase):
+    def _run_cli(self, *args: str, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-B", "-m", "maps.validate", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_cli_valid_examples_exit_0_human_and_json(self) -> None:
+        paths = [str(EXAMPLES_DIR / name) for name in CheckedInExamplesTests.VALID_EXAMPLES]
+        proc = self._run_cli(*paths)
+        self.assertEqual(proc.returncode, 0, f"stderr={proc.stderr}\nstdout={proc.stdout}")
+        for name in CheckedInExamplesTests.VALID_EXAMPLES:
+            self.assertIn(name, proc.stdout)
+            self.assertIn("OK:", proc.stdout)
+
+        proc_json = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", *paths)
+        self.assertEqual(proc_json.returncode, 0, proc_json.stderr)
+        payload = json.loads(proc_json.stdout)
+        self.assertTrue(payload["valid"])
+        self.assertEqual(len(payload["results"]), len(paths))
+        self.assertTrue(all(item["valid"] and item["errors"] == [] for item in payload["results"]))
+
+    def test_cli_invalid_fixtures_exit_1(self) -> None:
+        for filename, expected_substring in CheckedInExamplesTests.INVALID_FIXTURES:
+            path = str(INVALID_DIR / filename)
+            with self.subTest(fixture=filename):
+                proc = self._run_cli(path)
+                self.assertEqual(proc.returncode, 1)
+                self.assertIn("INVALID:", proc.stderr)
+                self.assertIn(expected_substring, proc.stderr)
+
+                proc_json = self._run_cli("--json", path)
+                self.assertEqual(proc_json.returncode, 1)
+                payload = json.loads(proc_json.stdout)
+                self.assertFalse(payload["valid"])
+                self.assertEqual(len(payload["results"]), 1)
+                self.assertTrue(payload["results"][0]["errors"])
+
+    def test_cli_bad_args_exit_2(self) -> None:
+        proc = self._run_cli()
+        self.assertEqual(proc.returncode, 2)
+
+        proc2 = self._run_cli("--nonexistent-flag")
+        self.assertEqual(proc2.returncode, 2)
+
+
+class PreservationAndPrivacySelfCheckTests(unittest.TestCase):
+    def test_docs_and_examples_contain_no_private_content(self) -> None:
+        scan_files = [
+            REPO_ROOT / "docs" / "maps" / "manifests.md",
+            REPO_ROOT / "maps" / "schema" / "v1" / "manifest.schema.json",
+            *sorted(EXAMPLES_DIR.rglob("*.json")),
+            *sorted(EXAMPLES_DIR.rglob("*.md")),
+        ]
+        for path in scan_files:
+            with self.subTest(path=str(path.relative_to(REPO_ROOT))):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("\0", text)
+                self.assertIsNone(
+                    PRIVATE.search(text),
+                    f"PRIVATE regex matched {path.relative_to(REPO_ROOT)}",
+                )
+
+    def test_frozen_v1_parent_records_intact(self) -> None:
+        release_index = json.loads(
+            (REPO_ROOT / "releases" / "v1" / "index.json").read_text(encoding="utf-8")
+        )
+        v1_by_key = {(r["id"], r["edition"]): r for r in release_index["records"]}
+        live_records = load_catalog_records(REPO_ROOT)
+        for key, frozen_rec in v1_by_key.items():
+            self.assertIn(key, live_records, f"Frozen V1 record missing: {key}")
+            self.assertEqual(
+                live_records[key],
+                frozen_rec,
+                f"Frozen V1 record altered: {key}",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

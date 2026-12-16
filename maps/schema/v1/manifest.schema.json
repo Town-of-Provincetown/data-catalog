@@ -1,0 +1,928 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/maps/schema/v1/manifest.schema.json",
+  "title": "Provincetown Map Asset Manifest v1",
+  "description": "Versioned manifest and geographic metadata schema for Provincetown public map layers, tiles, imagery, elevation rasters, and numeric grids.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "manifest_id",
+    "edition",
+    "published_at",
+    "assets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "manifest_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+    },
+    "edition": {
+      "$ref": "#/$defs/manifest_edition"
+    },
+    "published_at": {
+      "$ref": "#/$defs/utc_timestamp"
+    },
+    "catalog_revision": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "status": {
+      "enum": [
+        "published",
+        "example"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "description": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "supersedes": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "manifest_id",
+        "edition"
+      ],
+      "properties": {
+        "manifest_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+        },
+        "edition": {
+          "$ref": "#/$defs/manifest_edition"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    }
+  },
+  "$defs": {
+    "manifest_edition": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}[.]\\d+$"
+    },
+    "utc_timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:[.]\\d{1,9})?Z$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "crs_code": {
+      "type": "string",
+      "pattern": "^EPSG:[1-9][0-9]*$"
+    },
+    "https_url": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$"
+    },
+    "height_quantity": {
+      "enum": [
+        "elevation",
+        "depth",
+        "bathymetry",
+        "topobathymetry",
+        "topobathy",
+        "water_level",
+        "inundation",
+        "reach",
+        "flood_reach",
+        "flood_depth",
+        "wave_height",
+        "sounding",
+        "surge",
+        "height"
+      ]
+    },
+    "wgs84_bounds": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        }
+      ],
+      "items": false
+    },
+    "parent_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "edition"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+        },
+        "edition": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"
+        }
+      }
+    },
+    "vertical_datum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "datum",
+        "epoch",
+        "units",
+        "positive"
+      ],
+      "properties": {
+        "datum": {
+          "enum": [
+            "NAVD88",
+            "MLLW",
+            "MLW",
+            "LMSL",
+            "MSL"
+          ]
+        },
+        "epoch": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "units": {
+          "enum": [
+            "m",
+            "ft",
+            "ftUS"
+          ]
+        },
+        "positive": {
+          "enum": [
+            "up",
+            "down"
+          ]
+        },
+        "station": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "uncertainty": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "resolution": {
+      "type": [
+        "number",
+        "object"
+      ],
+      "exclusiveMinimum": 0,
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "units": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "degrees": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "dependentRequired": {
+        "value": [
+          "units"
+        ],
+        "units": [
+          "value"
+        ]
+      }
+    },
+    "grid_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "cell_size",
+        "origin_x",
+        "origin_y",
+        "scale",
+        "offset",
+        "dtype",
+        "byte_order"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cell_size": {
+          "type": [
+            "number",
+            "array"
+          ],
+          "exclusiveMinimum": 0,
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "cell_size_y": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "origin_x": {
+          "type": "number"
+        },
+        "origin_y": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "offset": {
+          "type": "number"
+        },
+        "dtype": {
+          "enum": [
+            "int8",
+            "uint8",
+            "int16",
+            "uint16",
+            "int32",
+            "uint32",
+            "float32",
+            "float64"
+          ]
+        },
+        "byte_order": {
+          "enum": [
+            "little",
+            "big",
+            "none"
+          ]
+        },
+        "row_order": {
+          "enum": [
+            "north_to_south",
+            "south_to_north"
+          ]
+        },
+        "pixel_registration": {
+          "enum": [
+            "cell_center",
+            "grid_node"
+          ]
+        },
+        "units": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "axes": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "origin_convention": {
+          "enum": [
+            "top_left",
+            "bottom_left",
+            "center",
+            "town_frame_xz"
+          ]
+        },
+        "row_major": {
+          "type": "boolean"
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "redistribution",
+        "license",
+        "attribution"
+      ],
+      "properties": {
+        "access": {
+          "const": "public"
+        },
+        "redistribution": {
+          "enum": [
+            "permitted",
+            "prohibited",
+            "conditional"
+          ]
+        },
+        "license": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "attribution": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "display_warning": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "cache": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "fields": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "terms_url": {
+          "$ref": "#/$defs/https_url"
+        }
+      }
+    },
+    "source_edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "anyOf": [
+        {
+          "required": [
+            "edition"
+          ]
+        },
+        {
+          "required": [
+            "vintage"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "edition": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "vintage": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "updated_at": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "scale_band": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "cells": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "coverage_bounds": {
+          "$ref": "#/$defs/wgs84_bounds"
+        },
+        "url": {
+          "$ref": "#/$defs/https_url"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "temporal": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "run_time": {
+          "$ref": "#/$defs/utc_timestamp"
+        },
+        "issued_at": {
+          "$ref": "#/$defs/utc_timestamp"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/utc_timestamp"
+        },
+        "valid_from": {
+          "$ref": "#/$defs/utc_timestamp"
+        },
+        "valid_to": {
+          "$ref": "#/$defs/utc_timestamp"
+        },
+        "valid_times": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/utc_timestamp"
+          }
+        },
+        "native_step_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "edition",
+        "kind",
+        "format",
+        "delivery_mode",
+        "url",
+        "bounds",
+        "crs",
+        "units",
+        "rights",
+        "parents"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,80}$"
+        },
+        "edition": {
+          "$ref": "#/$defs/manifest_edition"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "vector",
+            "raster",
+            "numeric_grid",
+            "geojson"
+          ]
+        },
+        "format": {
+          "enum": [
+            "pmtiles",
+            "xyz",
+            "terrarium",
+            "int16-grid",
+            "uint8-grid",
+            "float32-grid",
+            "geojson",
+            "json"
+          ]
+        },
+        "delivery_mode": {
+          "enum": [
+            "hosted",
+            "direct"
+          ]
+        },
+        "url": {
+          "$ref": "#/$defs/https_url"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "bounds": {
+          "$ref": "#/$defs/wgs84_bounds"
+        },
+        "minzoom": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "maxzoom": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "resolution": {
+          "$ref": "#/$defs/resolution"
+        },
+        "grid": {
+          "$ref": "#/$defs/grid_spec"
+        },
+        "crs": {
+          "$ref": "#/$defs/crs_code"
+        },
+        "working_crs": {
+          "$ref": "#/$defs/crs_code"
+        },
+        "quantity": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "contains_elevation_or_depth": {
+          "type": "boolean"
+        },
+        "vertical_datum": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/vertical_datum"
+            }
+          ]
+        },
+        "units": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "nodata": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ]
+        },
+        "data_kind": {
+          "enum": [
+            "static",
+            "observation",
+            "astronomical",
+            "forecast",
+            "derived",
+            "scenario",
+            "simulation"
+          ]
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "source_layers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "feature_id_field": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "tile_size": {
+          "enum": [
+            256,
+            512
+          ]
+        },
+        "tile_scheme": {
+          "enum": [
+            "xyz",
+            "tms",
+            "wmts_zyx"
+          ]
+        },
+        "encoding": {
+          "enum": [
+            "mvt",
+            "png",
+            "webp",
+            "jpeg",
+            "terrarium",
+            "raw-binary",
+            "geojson",
+            "json"
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "temporal": {
+          "$ref": "#/$defs/temporal"
+        },
+        "rights": {
+          "$ref": "#/$defs/rights"
+        },
+        "parents": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/parent_ref"
+          }
+        },
+        "source_editions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/source_edition"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "delivery_mode"
+            ],
+            "properties": {
+              "delivery_mode": {
+                "const": "hosted"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sha256",
+              "size_bytes"
+            ],
+            "properties": {
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rights": {
+                "properties": {
+                  "redistribution": {
+                    "enum": [
+                      "permitted",
+                      "conditional"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "vector",
+                      "raster"
+                    ]
+                  }
+                }
+              },
+              {
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "format": {
+                    "enum": [
+                      "pmtiles",
+                      "xyz",
+                      "terrarium"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "minzoom",
+              "maxzoom"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "numeric_grid"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "grid",
+              "nodata"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "contains_elevation_or_depth"
+                ],
+                "properties": {
+                  "contains_elevation_or_depth": {
+                    "const": true
+                  }
+                }
+              },
+              {
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "format": {
+                    "const": "terrarium"
+                  }
+                }
+              },
+              {
+                "required": [
+                  "quantity"
+                ],
+                "properties": {
+                  "quantity": {
+                    "$ref": "#/$defs/height_quantity"
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "vertical_datum"
+            ],
+            "properties": {
+              "vertical_datum": {
+                "$ref": "#/$defs/vertical_datum"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "format": {
+                    "const": "terrarium"
+                  }
+                }
+              },
+              {
+                "allOf": [
+                  {
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "raster"
+                      }
+                    }
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "contains_elevation_or_depth"
+                        ],
+                        "properties": {
+                          "contains_elevation_or_depth": {
+                            "const": true
+                          }
+                        }
+                      },
+                      {
+                        "required": [
+                          "quantity"
+                        ],
+                        "properties": {
+                          "quantity": {
+                            "$ref": "#/$defs/height_quantity"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "nodata"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "manifest_id": "example-v1-raster-imagery",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "catalog_revision": "v1.0.0",
+  "title": "Direct-Access Satellite and Aerial Imagery (v1 Example)",
+  "description": "Direct-access public raster imagery manifest referencing frozen V1 records imagery.satellite@2026-12-14.1 and imagery.aerial@2026-12-14.1. Uses direct provider tile templates only (never hosted in Town object storage) because catalog parents specify redistribution: prohibited.",
+  "assets": [
+    {
+      "id": "imagery.satellite-gibs-bluemarble",
+      "edition": "2026-12-14.1",
+      "title": "NASA GIBS Blue Marble Shaded Relief & Bathymetry",
+      "kind": "raster",
+      "format": "xyz",
+      "encoding": "jpeg",
+      "tile_size": 256,
+      "tile_scheme": "wmts_zyx",
+      "quantity": "imagery",
+      "contains_elevation_or_depth": false,
+      "delivery_mode": "direct",
+      "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+      "bounds": [
+        -180.0,
+        -85.051129,
+        180.0,
+        85.051129
+      ],
+      "minzoom": 0,
+      "maxzoom": 8,
+      "resolution": {
+        "description": "256x256 px Web Mercator JPEG tiles (NASA GIBS GoogleMapsCompatible_Level8)"
+      },
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "rights": {
+        "access": "public",
+        "redistribution": "prohibited",
+        "license": "NASA Earthdata public domain (Blue Marble); direct WMTS streaming per imagery.satellite",
+        "attribution": "NASA Blue Marble (GIBS)",
+        "display_warning": "Fall back to local vector basemap when offline or provider is unavailable."
+      },
+      "parents": [
+        {
+          "id": "imagery.satellite",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "NASA Earthdata GIBS",
+          "source": "BlueMarble_ShadedRelief_Bathymetry (GoogleMapsCompatible_Level8)",
+          "vintage": "2024"
+        }
+      ]
+    },
+    {
+      "id": "imagery.satellite-eox-s2cloudless",
+      "edition": "2026-12-14.1",
+      "title": "EOxCloudless Sentinel-2 Global Mosaic",
+      "kind": "raster",
+      "format": "xyz",
+      "encoding": "jpeg",
+      "tile_size": 256,
+      "tile_scheme": "wmts_zyx",
+      "quantity": "imagery",
+      "contains_elevation_or_depth": false,
+      "delivery_mode": "direct",
+      "url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+      "bounds": [
+        -180.0,
+        -85.051129,
+        180.0,
+        85.051129
+      ],
+      "minzoom": 7,
+      "maxzoom": 13,
+      "resolution": {
+        "value": 10.0,
+        "units": "m"
+      },
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "rights": {
+        "access": "public",
+        "redistribution": "prohibited",
+        "license": "CC BY 4.0 (EOxCloudless Sentinel-2 by EOX IT Services GmbH); no bulk redistribution",
+        "attribution": "EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
+        "display_warning": "Annual cloudless Sentinel-2 mosaic (~10 m); may lag shoreline changes; not for cadastral or navigational positioning."
+      },
+      "parents": [
+        {
+          "id": "imagery.satellite",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "EOX IT Services GmbH",
+          "source": "s2cloudless_3857 WMTS",
+          "vintage": "2024"
+        }
+      ]
+    },
+    {
+      "id": "imagery.aerial-massgis-2023",
+      "edition": "2026-12-14.1",
+      "title": "MassGIS Spring 2023 Statewide Orthoimagery",
+      "kind": "raster",
+      "format": "xyz",
+      "encoding": "jpeg",
+      "tile_size": 256,
+      "tile_scheme": "wmts_zyx",
+      "quantity": "imagery",
+      "contains_elevation_or_depth": false,
+      "delivery_mode": "direct",
+      "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/{z}/{y}/{x}",
+      "bounds": [
+        -70.2585,
+        42.023,
+        -70.1393,
+        42.0902
+      ],
+      "minzoom": 14,
+      "maxzoom": 17,
+      "resolution": {
+        "description": "MassGIS Spring 2023 orthos sampled at z14 (~9.5 m), z16 (~2.4 m), z17 (~1.2 m)"
+      },
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "rights": {
+        "access": "public",
+        "redistribution": "prohibited",
+        "license": "MassGIS public open data (attribution required: Commonwealth of Massachusetts EOEA / MassGIS)",
+        "attribution": "MassGIS Spring 2023 Statewide Orthoimagery · Commonwealth of Massachusetts EOEA / MassGIS",
+        "display_warning": "Spring 2023 leaf-off capture over Massachusetts coverage only; HTTP 404 offshore; fall back to satellite or vector basemap outside coverage or offline."
+      },
+      "parents": [
+        {
+          "id": "imagery.aerial",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "MassGIS (Bureau of Geographic Information)",
+          "source": "hGdibHYSPO59RG1h/orthos2023/MapServer",
+          "vintage": "2023"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "manifest_id": "example-v1-raster-elevation",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "catalog_revision": "v1.0.0",
+  "title": "Provincetown Topobathymetry Terrarium & Hillshade (Illustrative v1 Example)",
+  "description": "Illustrative v1 elevation and shaded-relief raster manifest referencing frozen V1 record terrain.topobathy@2026-12-14.1 (strictly excluding restricted CCS survey originals). Hosted RFC 2606 URLs, zero byte sizes, and empty-byte SHA-256 digests are placeholders until elevation tile builders publish archives.",
+  "assets": [
+    {
+      "id": "terrain.topobathy-terrarium",
+      "edition": "2026-12-14.1",
+      "title": "Provincetown Fused Topobathymetry Terrarium Elevation",
+      "kind": "raster",
+      "format": "terrarium",
+      "encoding": "terrarium",
+      "tile_size": 256,
+      "quantity": "elevation",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/terrain.topobathy-terrarium/2026-12-14.1/topobathy-terrarium.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -70.32,
+        41.96,
+        -70.07,
+        42.15
+      ],
+      "minzoom": 10,
+      "maxzoom": 15,
+      "resolution": {
+        "description": "Derived from 3.125 ft core master (LOD0 250 ft, LOD1 62.5 ft, LOD2 25 ft); Terrarium RGB elevation (R*256 + G + B/256 - 32768 m)"
+      },
+      "crs": "EPSG:3857",
+      "working_crs": "EPSG:2249",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "units": "m",
+        "positive": "up",
+        "uncertainty": "USGS 3DEP 1m bare-earth + NOAA CUDEM 2021v1 + cleared pier crop (local 4.95 ft MLW/NAVD88 pier assumption)"
+      },
+      "units": "m",
+      "nodata": -32768,
+      "data_kind": "derived",
+      "synthetic": false,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
+        "attribution": "Town of Provincetown · USGS 3DEP · NOAA NCEI CUDEM 2021v1 · Center for Coastal Studies",
+        "display_warning": "Fused USGS 3DEP 1m, NOAA CUDEM 2021v1, and cleared CCS pier crop derivative (restricted CCS originals excluded). Not for navigation."
+      },
+      "parents": [
+        {
+          "id": "terrain.topobathy",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "USGS National Geospatial Program",
+          "source": "3DEP 1m MA_CentralEastern_2021_B21 (7 tiles)",
+          "vintage": "2021"
+        },
+        {
+          "provider": "NOAA NCEI",
+          "source": "CUDEM 2021v1 (1/9 and 1/3 arc-sec, 5 tiles)",
+          "vintage": "2021v1"
+        },
+        {
+          "provider": "Town of Provincetown / CCS",
+          "source": "Cleared MacMillan Pier 6 ft bathymetry crop derivative",
+          "vintage": "2025-10"
+        }
+      ]
+    },
+    {
+      "id": "terrain.topobathy-hillshade",
+      "edition": "2026-12-14.1",
+      "title": "Provincetown Topobathymetry Shaded Relief",
+      "kind": "raster",
+      "format": "pmtiles",
+      "encoding": "webp",
+      "tile_size": 256,
+      "quantity": "shaded_relief",
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/terrain.topobathy-hillshade/2026-12-14.1/topobathy-hillshade.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -70.32,
+        41.96,
+        -70.07,
+        42.15
+      ],
+      "minzoom": 10,
+      "maxzoom": 15,
+      "resolution": {
+        "description": "256x256 px Web Mercator shaded relief WebP tiles derived from topobathy DEM"
+      },
+      "crs": "EPSG:3857",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "units": "ft",
+        "positive": "up"
+      },
+      "units": "unitless",
+      "nodata": 0,
+      "data_kind": "derived",
+      "synthetic": false,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
+        "attribution": "Town of Provincetown · USGS 3DEP · NOAA NCEI CUDEM 2021v1 · Center for Coastal Studies",
+        "display_warning": "Visual shaded relief derived from fused topobathymetry; not for navigation or elevation measurement."
+      },
+      "parents": [
+        {
+          "id": "terrain.topobathy",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

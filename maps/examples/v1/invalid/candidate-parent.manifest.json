@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "manifest_id": "invalid-v1-candidate-parent",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "description": "Negative fixture: public manifest references unapproved candidate metadata record chart.archive@2026-12-14.1.",
+  "assets": [
+    {
+      "id": "chart.archive-raster-invalid",
+      "edition": "2026-12-14.1",
+      "kind": "raster",
+      "format": "pmtiles",
+      "quantity": "depth",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/chart.archive-raster-invalid/2026-12-14.1/chart-archive.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -70.299397,
+        41.950006,
+        -70.049533,
+        42.094953
+      ],
+      "minzoom": 10,
+      "maxzoom": 15,
+      "crs": "EPSG:3857",
+      "vertical_datum": {
+        "datum": "MLLW",
+        "epoch": "1983-2001",
+        "units": "ft",
+        "positive": "down"
+      },
+      "units": "ft",
+      "nodata": 0,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "NOAA Public Domain / BSB User Agreement",
+        "attribution": "NOAA Office of Coast Survey (historical chart; not for navigation)",
+        "display_warning": "Not for navigation."
+      },
+      "parents": [
+        {
+          "id": "chart.archive",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 import contextlib
 import errno
 import hashlib
@@ -72,6 +73,8 @@ _MAX_PMTILES_LEAF_SLICE_BYTES = 1 * 1024 * 1024
 _MAX_PMTILES_TOTAL_LEAF_BYTES = 4 * 1024 * 1024
 _MAX_PMTILES_LEAF_ENTRIES = 4096
 _MAX_PMTILES_LEAF_DEPTH = 3
+_MAX_PMTILES_GZIP_MEMBERS = 16
+_GZIP_FEED_CHUNK_BYTES = _STREAM_CHUNK_BYTES
 
 
 def utc_now_iso() -> str:
@@ -226,6 +229,39 @@ def path_is_inside_directory(path: Path | str, forbidden_dir: Path | str | None)
     except (OSError, ValueError, RuntimeError):
         pass
     return False
+
+
+def resolve_restricted_dir_guard(restricted_dir: Path | str | None = None) -> Path | str | None:
+    """Resolve the configured restricted directory path from explicit arg or environment."""
+    if restricted_dir is not None:
+        if isinstance(restricted_dir, str):
+            cleaned = restricted_dir.strip()
+            if cleaned:
+                return cleaned
+        else:
+            return restricted_dir
+    for env_name in ("MAPS_RESTRICTED_DIR", "RESTRICTED_DIR"):
+        raw = os.environ.get(env_name, "").strip()
+        if raw:
+            return raw
+    return None
+
+
+def reject_if_restricted_path(
+    path: Path | str | None,
+    restricted_dir: Path | str | None = None,
+    *,
+    label: str = "path",
+) -> None:
+    """Raise PipelineRejectionError(code='restricted_path_denied') if path falls inside restricted_dir."""
+    if path is None:
+        return
+    guard = resolve_restricted_dir_guard(restricted_dir)
+    if path_is_inside_directory(path, guard):
+        raise PipelineRejectionError(
+            f"Refusing {label} located inside restricted directory",
+            code="restricted_path_denied",
+        )
 
 
 def read_bytes_safe(
@@ -961,7 +997,7 @@ def read_current_pointer_local(published_root: Path) -> dict[str, Any] | None:
         return None
     try:
         doc = parse_json_strict(raw.decode("utf-8"), source="manifests/current.json")
-    except (UnicodeDecodeError, ManifestLoadError) as exc:
+    except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
         raise PipelineRejectionError(
             f"Invalid manifests/current.json: {exc}",
             code="invalid_current_pointer",
@@ -1095,7 +1131,7 @@ def read_current_pointer_s3(
         return None, None
     try:
         doc = parse_json_strict(resp.body.decode("utf-8"), source="manifests/current.json")
-    except (UnicodeDecodeError, ManifestLoadError) as exc:
+    except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
         raise PipelineRejectionError(
             f"Invalid manifests/current.json: {exc}",
             code="invalid_current_pointer",
@@ -1229,7 +1265,7 @@ def read_verification_record_local(
             continue
         try:
             parsed = parse_json_strict(raw.decode("utf-8"), source=key)
-        except (UnicodeDecodeError, ManifestLoadError):
+        except (UnicodeDecodeError, ManifestLoadError, RecursionError):
             return {"edition": validated_ed, "passed": False, "source": key, "error": "invalid_json"}
         if isinstance(parsed, dict):
             return parsed
@@ -1268,7 +1304,7 @@ def read_verification_record_s3(
         return None
     try:
         parsed = parse_json_strict(resp.body.decode("utf-8"), source=hist_key)
-    except (UnicodeDecodeError, ManifestLoadError):
+    except (UnicodeDecodeError, ManifestLoadError, RecursionError):
         return {"edition": edition, "passed": False, "source": hist_key, "error": "invalid_json"}
     return parsed if isinstance(parsed, dict) else None
 
@@ -1433,23 +1469,40 @@ def _decompress_pmtiles_bounded(
 
     out = bytearray()
     view = memoryview(raw)
+    total_raw_len = len(view)
     pos = 0
-    while pos < len(view):
+    members = 0
+    while pos < total_raw_len:
+        members += 1
+        if members > _MAX_PMTILES_GZIP_MEMBERS:
+            raise PipelineRejectionError(
+                f"PMTiles {section} exceeds maximum concatenated gzip members ({_MAX_PMTILES_GZIP_MEMBERS}) in {label!r}",
+                code="invalid_pmtiles",
+            )
         decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
-        remaining_budget = max_bytes - len(out)
+        member_start = pos
         try:
-            chunk = decomp.decompress(view[pos:], remaining_budget + 1)
-            if len(chunk) > remaining_budget:
-                raise PipelineRejectionError(
-                    f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
-                    code="invalid_pmtiles",
-                )
-            out.extend(chunk)
-            if decomp.unconsumed_tail:
-                raise PipelineRejectionError(
-                    f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
-                    code="invalid_pmtiles",
-                )
+            while not decomp.eof and pos < total_raw_len:
+                end = min(pos + _GZIP_FEED_CHUNK_BYTES, total_raw_len)
+                remaining_budget = max_bytes - len(out)
+                chunk = decomp.decompress(view[pos:end], remaining_budget + 1)
+                if len(chunk) > remaining_budget:
+                    raise PipelineRejectionError(
+                        f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
+                        code="invalid_pmtiles",
+                    )
+                out.extend(chunk)
+                if decomp.unconsumed_tail:
+                    raise PipelineRejectionError(
+                        f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
+                        code="invalid_pmtiles",
+                    )
+                if decomp.eof:
+                    consumed_in_slice = (end - pos) - len(decomp.unused_data)
+                    pos += consumed_in_slice
+                    break
+                pos = end
+
             tail = decomp.flush(max_bytes - len(out) + 1)
             if len(out) + len(tail) > max_bytes:
                 raise PipelineRejectionError(
@@ -1467,13 +1520,11 @@ def _decompress_pmtiles_bounded(
                 f"Truncated gzip stream in PMTiles {section} of {label!r}",
                 code="invalid_pmtiles",
             )
-        consumed = len(view) - pos - len(decomp.unused_data)
-        if consumed <= 0:
+        if pos <= member_start:
             raise PipelineRejectionError(
                 f"Malformed trailing data in PMTiles {section} of {label!r}",
                 code="invalid_pmtiles",
             )
-        pos += consumed
     return bytes(out)
 
 
@@ -1562,7 +1613,15 @@ def verify_pmtiles_v3_stream(
         )
         try:
             parsed_meta = json.loads(uncompressed_meta.decode("utf-8"))
-        except (OSError, EOFError, zlib.error, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (
+            OSError,
+            EOFError,
+            zlib.error,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            RecursionError,
+            ValueError,
+        ) as exc:
             raise PipelineRejectionError(
                 f"Corrupted PMTiles metadata section in {label!r}: {exc}",
                 code="invalid_pmtiles",
@@ -1667,10 +1726,10 @@ def verify_pmtiles_v3_stream(
 
     leaf_entries_visited = 0
     total_leaf_bytes_read = 0
-    seen_leaf_spans: set[tuple[int, int]] = set()
+    seen_leaf_intervals: list[tuple[int, int]] = []
     leaf_section_buf: bytes | None = None
 
-    # Iterative DFS enforcing cycle rejection, unique leaf spans (anti-DAG bomb),
+    # Iterative DFS enforcing cycle rejection, disjoint leaf spans (anti-DAG/overlap bomb),
     # MAX_LEAF_DEPTH, cumulative decompressed bytes, and cumulative decoded entries.
     stack: list[tuple[list[Any], int, frozenset[tuple[int, int]]]] = [
         (root_entries, 0, frozenset())
@@ -1715,9 +1774,13 @@ def verify_pmtiles_v3_stream(
                     f"Cycle detected in PMTiles leaf directory pointers in {label!r}",
                     code="invalid_pmtiles",
                 )
-            if span in seen_leaf_spans:
+            insert_idx = bisect.bisect_left(seen_leaf_intervals, span)
+            if (insert_idx > 0 and seen_leaf_intervals[insert_idx - 1][1] > l_start) or (
+                insert_idx < len(seen_leaf_intervals)
+                and seen_leaf_intervals[insert_idx][0] < l_end
+            ):
                 raise PipelineRejectionError(
-                    f"Duplicate or shared PMTiles leaf directory span detected in {label!r}",
+                    f"Duplicate or overlapping PMTiles leaf directory span detected in {label!r}",
                     code="invalid_pmtiles",
                 )
             if entry.length > _MAX_PMTILES_LEAF_SLICE_BYTES:
@@ -1737,7 +1800,7 @@ def verify_pmtiles_v3_stream(
                     f"PMTiles cumulative leaf directory bytes ({total_leaf_bytes_read}) exceed safety limit ({_MAX_PMTILES_TOTAL_LEAF_BYTES}) in {label!r}",
                     code="invalid_pmtiles",
                 )
-            seen_leaf_spans.add(span)
+            seen_leaf_intervals.insert(insert_idx, span)
             pending_leaves.append((entry, next_depth, l_start, l_end, span))
 
         for entry, next_depth, l_start, l_end, span in pending_leaves:

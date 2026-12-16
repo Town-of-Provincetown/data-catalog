@@ -25,6 +25,7 @@ from maps.pipeline.io import (
     read_bytes_safe,
     read_current_pointer_local,
     read_current_pointer_s3,
+    reject_if_restricted_path,
     resolve_hosted_asset_storage_key,
     safe_join_relative,
 )
@@ -145,6 +146,7 @@ def apply_retention(
     tmp_expiry_days: int = DEFAULT_TMP_EXPIRY_DAYS,
     dry_run: bool = False,
     now_dt: datetime | None = None,
+    restricted_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Prune expired unreferenced local editions & stale candidates while protecting active/rollback editions."""
     started = time.monotonic()
@@ -153,12 +155,19 @@ def apply_retention(
     tmp_days = parse_positive_int(tmp_expiry_days, "tmp_expiry_days", minimum=1)
     now = now_dt.astimezone(timezone.utc) if now_dt is not None else datetime.now(timezone.utc)
 
+    # Enforce restricted-directory boundary BEFORE any stat/read/delete on published_dir or candidate_dir.
+    reject_if_restricted_path(published_dir, restricted_dir, label="published_dir")
+    reject_if_restricted_path(candidate_dir, restricted_dir, label="candidate_dir")
+
     pub_root = ensure_safe_directory(published_dir, label="published_dir", create=False)
+    reject_if_restricted_path(pub_root, restricted_dir, label="published_dir")
     cand_root = (
         ensure_safe_directory(candidate_dir, label="candidate_dir", create=False)
         if candidate_dir is not None and Path(candidate_dir).exists()
         else None
     )
+    if cand_root is not None:
+        reject_if_restricted_path(cand_root, restricted_dir, label="candidate_dir")
 
     current_doc = read_current_pointer_local(pub_root)
     active_edition, pointer_pinned = _pinned_editions_from_pointer(current_doc)
@@ -226,6 +235,12 @@ def apply_retention(
                     rel_key = f"editions/{asset_dir.name}/{ed}/{fpath.name}"
                     editions_asset_keys.setdefault(ed, []).append(rel_key)
 
+    is_v1_pointer = isinstance(current_doc, Mapping) and (
+        "schema_version" in current_doc or "manifest_sha256" in current_doc
+    )
+    if active_edition is not None and is_v1_pointer:
+        all_editions.add(active_edition)
+
     prunable_editions, retained_editions = _compute_prunable(
         all_editions, active_edition, policy
     )
@@ -233,9 +248,6 @@ def apply_retention(
     # Build the complete set of protected asset keys across EVERY retained manifest.
     # Fail closed before deleting any object if any retained manifest is structurally corrupt
     # or an active V1 / verified retained manifest was externally deleted.
-    is_v1_pointer = isinstance(current_doc, Mapping) and (
-        "schema_version" in current_doc or "manifest_sha256" in current_doc
-    )
     protected_asset_keys: set[str] = set()
     parsed_retained: list[tuple[str, str, Mapping[str, Any]]] = []
     for ret_ed in retained_editions:
@@ -256,7 +268,7 @@ def apply_retention(
             continue
         try:
             parsed_m = parse_json_strict(raw_m.decode("utf-8"), source=m_key)
-        except (UnicodeDecodeError, ManifestLoadError) as exc:
+        except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
             raise PipelineRejectionError(
                 f"Refusing retention cleanup: retained manifest {m_key!r} is unreadable ({exc})",
                 code="unreadable_retained_manifest",
@@ -280,6 +292,7 @@ def apply_retention(
                 FileNotFoundError,
                 UnicodeDecodeError,
                 ManifestLoadError,
+                RecursionError,
                 PipelineRejectionError,
             ):
                 continue
@@ -497,6 +510,12 @@ def apply_retention_s3(
             except ValueError:
                 continue
 
+    is_v1_pointer = isinstance(current_doc, Mapping) and (
+        "schema_version" in current_doc or "manifest_sha256" in current_doc
+    )
+    if active_edition is not None and is_v1_pointer:
+        all_editions.add(active_edition)
+
     prunable_editions, retained_editions = _compute_prunable(
         all_editions, active_edition, policy
     )
@@ -504,9 +523,6 @@ def apply_retention_s3(
     # Parse every retained manifest to protect shared assets referenced across editions.
     # Fail closed before deleting any S3 object if any retained manifest is structurally corrupt
     # or an active V1 / verified retained manifest was externally deleted.
-    is_v1_pointer = isinstance(current_doc, Mapping) and (
-        "schema_version" in current_doc or "manifest_sha256" in current_doc
-    )
     protected_asset_keys: set[str] = set()
     for ret_ed in retained_editions:
         for key, _sz in editions_asset_objects.get(ret_ed, ()):
@@ -523,7 +539,7 @@ def apply_retention_s3(
             continue
         try:
             parsed_m = parse_json_strict(resp.body.decode("utf-8"), source=m_key)
-        except (UnicodeDecodeError, ManifestLoadError) as exc:
+        except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
             raise PipelineRejectionError(
                 f"Refusing retention cleanup: retained manifest {m_key!r} is unreadable ({exc})",
                 code="unreadable_retained_manifest",

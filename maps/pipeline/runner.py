@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
@@ -23,10 +22,10 @@ from maps.pipeline.io import (
     build_builder_s3_stores,
     build_monitor_s3_store,
     ensure_safe_directory,
-    path_is_inside_directory,
     read_bytes_safe,
     read_current_pointer_local,
     read_current_pointer_s3,
+    reject_if_restricted_path,
     serialize_json_canonical,
     utc_now_iso,
 )
@@ -166,17 +165,10 @@ def run_worker_build(
             stage_report: dict[str, Any] | None = None
             target_ed = edition
             if manifest_path is not None:
-                restricted_guard = (
-                    os.environ.get("MAPS_RESTRICTED_DIR") or os.environ.get("RESTRICTED_DIR")
-                )
-                if path_is_inside_directory(manifest_path, restricted_guard):
-                    raise PipelineRejectionError(
-                        "Refusing candidate manifest located inside restricted directory",
-                        code="restricted_path_denied",
-                    )
+                reject_if_restricted_path(manifest_path, label="candidate manifest")
                 try:
                     manifest_obj = load_manifest_file(manifest_path)
-                except ManifestLoadError as exc:
+                except (ManifestLoadError, RecursionError) as exc:
                     raise PipelineRejectionError(
                         f"Failed to load candidate manifest: {exc}",
                         code="invalid_manifest",
@@ -298,27 +290,14 @@ def run_worker_build(
             "Local worker build requires candidate_dir and published_dir",
             code="missing_directories",
         )
-    restricted_guard = os.environ.get("MAPS_RESTRICTED_DIR") or os.environ.get("RESTRICTED_DIR")
-    if path_is_inside_directory(cfg.candidate_dir, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing candidate_dir located inside restricted directory",
-            code="restricted_path_denied",
-        )
-    if path_is_inside_directory(cfg.published_dir, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing published_dir located inside restricted directory",
-            code="restricted_path_denied",
-        )
-    if manifest_path is not None and path_is_inside_directory(manifest_path, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing candidate manifest located inside restricted directory",
-            code="restricted_path_denied",
-        )
-    if source_dir is not None and path_is_inside_directory(source_dir, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing source_dir located inside restricted directory",
-            code="restricted_path_denied",
-        )
+    reject_if_restricted_path(cfg.candidate_dir, label="candidate_dir")
+    reject_if_restricted_path(cfg.published_dir, label="published_dir")
+    reject_if_restricted_path(manifest_path, label="candidate manifest")
+    reject_if_restricted_path(source_dir, label="source_dir")
+    if artifacts:
+        for art_key, src in artifacts.items():
+            if not isinstance(src, (bytes, bytearray)):
+                reject_if_restricted_path(src, label=f"artifact {art_key!r}")
     cand_root = ensure_safe_directory(cfg.candidate_dir, label="candidate_dir", create=True)
     pub_root = ensure_safe_directory(cfg.published_dir, label="published_dir", create=True)
 
@@ -441,6 +420,9 @@ def run_worker_monitor(
     pub_list_client = None
     if cfg.backend == "s3" and cfg.topology is not None:
         pub_store, pub_list_client = build_monitor_s3_store(cfg)
+    else:
+        reject_if_restricted_path(cfg.published_dir, label="published_dir")
+        reject_if_restricted_path(cfg.candidate_dir, label="candidate_dir")
 
     report = run_pipeline_monitor(
         base_url=cfg.public_base_url,
@@ -513,6 +495,8 @@ def run_worker_retention(
                 "Local retention worker requires published_dir",
                 code="missing_directories",
             )
+        reject_if_restricted_path(cfg.published_dir, label="published_dir")
+        reject_if_restricted_path(cfg.candidate_dir, label="candidate_dir")
         report = apply_retention(
             cfg.published_dir,
             candidate_dir=cfg.candidate_dir,
@@ -556,17 +540,11 @@ def run_failed_build_drill(
 ) -> dict[str, Any]:
     """Rehearse injected build failures and prove the active release remains bit-for-bit readable."""
     started = time.monotonic()
-    restricted_guard = os.environ.get("MAPS_RESTRICTED_DIR") or os.environ.get("RESTRICTED_DIR")
-    if path_is_inside_directory(published_dir, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing published_dir located inside restricted directory",
-            code="restricted_path_denied",
-        )
-    if path_is_inside_directory(candidate_dir, restricted_guard):
-        raise PipelineRejectionError(
-            "Refusing candidate_dir located inside restricted directory",
-            code="restricted_path_denied",
-        )
+    reject_if_restricted_path(published_dir, label="published_dir")
+    reject_if_restricted_path(candidate_dir, label="candidate_dir")
+    for art_key, src in artifacts.items():
+        if not isinstance(src, (bytes, bytearray)):
+            reject_if_restricted_path(src, label=f"artifact {art_key!r}")
     pub_root = ensure_safe_directory(published_dir, label="published_dir", create=False)
     cand_root = ensure_safe_directory(candidate_dir, label="candidate_dir", create=True)
 

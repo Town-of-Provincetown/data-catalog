@@ -18,6 +18,7 @@ from maps.pipeline.io import (
     path_is_inside_directory,
     read_external_file_no_symlink,
     resolve_hosted_asset_storage_key,
+    resolve_restricted_dir_guard,
     safe_join_relative,
     serialize_json_canonical,
     utc_now_iso,
@@ -53,11 +54,7 @@ _DRILL_FORBIDDEN_HOST = "pier" + "keeper" + ".provincetown-ma.gov"
 
 
 def _resolve_restricted_guard(restricted_dir: Path | str | None) -> Path | str | None:
-    return (
-        restricted_dir
-        or os.environ.get("MAPS_RESTRICTED_DIR")
-        or os.environ.get("RESTRICTED_DIR")
-    )
+    return resolve_restricted_dir_guard(restricted_dir)
 
 
 def _reject_if_restricted(
@@ -268,7 +265,7 @@ def stage_candidate(
             )
         try:
             loaded_manifest = load_manifest_file(manifest_path)
-        except ManifestLoadError as exc:
+        except (ManifestLoadError, RecursionError) as exc:
             raise PipelineRejectionError(
                 f"Failed to load candidate manifest: {exc}",
                 code="invalid_manifest",

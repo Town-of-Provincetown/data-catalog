@@ -39,6 +39,7 @@ from maps.pipeline.io import (
     read_current_pointer_s3,
     resolve_hosted_asset_storage_key,
     resolve_local_candidate_asset_key,
+    resolve_restricted_dir_guard,
     safe_join_relative,
     verify_pmtiles_v3_local_file,
     verify_pmtiles_v3_s3_object,
@@ -66,6 +67,35 @@ _MAX_DECODE_ROUNDS = 16
 _TILE_RATIO_TOKEN_RE = re.compile(r"(?i)\{(?:r|ratio)\}")
 _TILE_SUBDOMAIN_TOKEN_RE = re.compile(r"(?i)\{s\}")
 _SUBDOMAIN_SUBSTITUTIONS: tuple[str, ...] = ("", *string.ascii_lowercase, *string.digits)
+_TILE_COORD_TOKEN_PAT = r"\{(?:z|x|y|-y)\}"
+_COORD_PERCENT_RE = re.compile(
+    r"(?i)%(?:"
+    + _TILE_COORD_TOKEN_PAT
+    + r"|[0-9a-f]"
+    + _TILE_COORD_TOKEN_PAT
+    + r")",
+    re.ASCII,
+)
+_COORD_PERCENT_LEAD_RE = re.compile(
+    r"(?i)%(?P<h1_first>[0-9a-f])?(?P<tok1>"
+    + _TILE_COORD_TOKEN_PAT
+    + r")(?P<tok2>"
+    + _TILE_COORD_TOKEN_PAT
+    + r")?(?P<h2_after>[0-9a-f])?",
+    re.ASCII,
+)
+_ADJACENT_COORD_PERCENT_RE = re.compile(
+    r"(?i)%(" + _TILE_COORD_TOKEN_PAT + _TILE_COORD_TOKEN_PAT + r")",
+    re.ASCII,
+)
+_COORD_DIGIT_SUBSTITUTIONS: tuple[str, ...] = (*string.digits, "25")
+_TWO_DIGIT_DECIMAL_HEX_CHARS: frozenset[str] = frozenset(
+    chr(int(f"{d1}{d2}", 16)).lower()
+    for d1 in "234567"
+    for d2 in string.digits
+    if 32 <= int(f"{d1}{d2}", 16) <= 126
+)
+_EMBEDDED_URL_RE = re.compile(r"(?i)(?:https?:)?//[^\s'\"`<>]+")
 
 # Targeted Cyrillic/Greek homoglyph folding for defense-in-depth on URL paths and hosts.
 _CONFUSABLE_TRANS = str.maketrans(
@@ -140,7 +170,7 @@ _CONFUSABLE_TRANS = str.maketrans(
 # runtime dependency URL pattern scanned by static repository privacy checks.
 _FORBIDDEN_RUNTIME_TOKEN = "pier" + "keeper"
 _FORBIDDEN_RUNTIME_URL_RE = re.compile(
-    r"(?i)(?:https?://[^\s'\"`<>]*"
+    r"(?i)(?:(?:https?:)?//[^\s'\"`<>]*"
     + _FORBIDDEN_RUNTIME_TOKEN
     + r"[^\s'\"`<>]*|\b"
     + _FORBIDDEN_RUNTIME_TOKEN
@@ -150,7 +180,7 @@ _FORBIDDEN_RUNTIME_URL_RE = re.compile(
 )
 
 
-_XN_LABEL_RE = re.compile(r"(?i)\bxn--[a-z0-9-]+\b", re.ASCII)
+_XN_LABEL_RE = re.compile(r"(?i)xn--[a-z0-9-]+", re.ASCII)
 
 
 def _is_invisible_ignorable(ch: str) -> bool:
@@ -218,7 +248,7 @@ def _iter_percent_decoded_variants(raw_url: str) -> list[str]:
 
 
 def _expand_tile_template_variants(candidate: str) -> list[str]:
-    """Expand XYZ tile placeholders ({r}, {ratio}, {s}) matching maps.validate."""
+    """Expand XYZ tile placeholders ({r}, {ratio}, {s}, and %-adjacent {z}/{x}/{y}/{-y})."""
     base_forms: list[str] = [candidate]
     if _TILE_RATIO_TOKEN_RE.search(candidate) is not None:
         stripped = _TILE_RATIO_TOKEN_RE.sub("", candidate)
@@ -227,34 +257,158 @@ def _expand_tile_template_variants(candidate: str) -> list[str]:
 
     expanded: list[str] = list(base_forms)
     seen: set[str] = set(base_forms)
+
+    def _add(form: str) -> None:
+        if form not in seen:
+            seen.add(form)
+            expanded.append(form)
+
     for base in base_forms:
         if _TILE_SUBDOMAIN_TOKEN_RE.search(base) is not None:
             for sub in _SUBDOMAIN_SUBSTITUTIONS:
-                form = _TILE_SUBDOMAIN_TOKEN_RE.sub(sub, base)
-                if form not in seen:
-                    seen.add(form)
-                    expanded.append(form)
+                _add(_TILE_SUBDOMAIN_TOKEN_RE.sub(sub, base))
+
+    if "%" in candidate or any("%" in form for form in expanded):
+        snapshot = list(expanded)
+        for base in snapshot:
+            if "%" not in base:
+                continue
+            coord_matches = list(_COORD_PERCENT_LEAD_RE.finditer(base))
+            if not coord_matches:
+                continue
+            active_tokens: list[str] = []
+            for m in coord_matches:
+                for grp in ("tok1", "tok2"):
+                    tok = m.group(grp)
+                    if tok:
+                        tok_lower = tok.lower()
+                        if tok_lower not in active_tokens:
+                            active_tokens.append(tok_lower)
+            for tok in active_tokens:
+                tok_re = re.compile(r"(?i)" + re.escape(tok), re.ASCII)
+                for digit in _COORD_DIGIT_SUBSTITUTIONS:
+                    _add(tok_re.sub(digit, base))
+            if _ADJACENT_COORD_PERCENT_RE.search(base) is not None:
+                for pair_hex in ("25", "78"):
+                    _add(_ADJACENT_COORD_PERCENT_RE.sub(f"%{pair_hex}", base))
     return expanded
 
 
+def _coord_percent_matches_token(text: str, target: str) -> bool:
+    """Return True if substituting decimal digits into %-adjacent {z}/{x}/{y}/{-y} yields target."""
+    lower = text.lower()
+    n = len(lower)
+    tlen = len(target)
+    done_bit = 1 << tlen
+    dp = [0] * (n + 1)
+
+    for i in range(n):
+        states = dp[i] | 1
+        if lower[i] == "%":
+            m = _COORD_PERCENT_LEAD_RE.match(lower, i)
+            if m is not None:
+                h1_first = m.group("h1_first")
+                tok1_end = m.end("tok1")
+                tok2 = m.group("tok2")
+                h2_after = m.group("h2_after")
+                if h1_first is not None:
+                    # %<hex>{tok} -> %<hex><0-9>
+                    allowed = {
+                        chr(int(h1_first + d, 16)).lower()
+                        for d in string.digits
+                        if 32 <= int(h1_first + d, 16) <= 126
+                    }
+                    nxt = 0
+                    for s in range(tlen):
+                        if (states & (1 << s)) and target[s] in allowed:
+                            nxt |= 1 << (s + 1)
+                    if nxt & done_bit:
+                        return True
+                    dp[tok1_end] |= nxt
+                else:
+                    # %{tok} as 2-digit decimal hex (leaving any trailing hex char unconsumed)
+                    nxt_2d = 0
+                    for s in range(tlen):
+                        if (states & (1 << s)) and target[s] in _TWO_DIGIT_DECIMAL_HEX_CHARS:
+                            nxt_2d |= 1 << (s + 1)
+                    if nxt_2d & done_bit:
+                        return True
+                    dp[tok1_end] |= nxt_2d
+                    if tok2 is not None:
+                        # %{tok1}{tok2} -> 2-digit decimal hex
+                        dp[m.end("tok2")] |= nxt_2d
+                    elif h2_after is not None:
+                        # %{tok}<hex> -> %<0-9><hex>
+                        allowed_1d = {
+                            chr(int(d + h2_after, 16)).lower()
+                            for d in string.digits
+                            if 32 <= int(d + h2_after, 16) <= 126
+                        }
+                        nxt_1d = 0
+                        for s in range(tlen):
+                            if (states & (1 << s)) and target[s] in allowed_1d:
+                                nxt_1d |= 1 << (s + 1)
+                        if nxt_1d & done_bit:
+                            return True
+                        dp[m.end("h2_after")] |= nxt_1d
+
+        ch = lower[i]
+        nxt_lit = 0
+        for s in range(tlen):
+            if (states & (1 << s)) and target[s] == ch:
+                nxt_lit |= 1 << (s + 1)
+        if nxt_lit & done_bit:
+            return True
+        dp[i + 1] |= nxt_lit
+
+    return bool(dp[n] & done_bit)
+
+
+def _matches_single_form(text: str) -> bool:
+    if _FORBIDDEN_RUNTIME_URL_RE.search(text) is not None:
+        return True
+    try:
+        parsed = urlsplit(text)
+    except ValueError:
+        return False
+    scheme = parsed.scheme.lower()
+    is_direct_http_url = bool(
+        parsed.netloc and (scheme in ("http", "https") or (scheme == "" and text.startswith("//")))
+    )
+    if is_direct_http_url:
+        lower = text.lower()
+        if _FORBIDDEN_RUNTIME_TOKEN in lower:
+            return True
+        combined_parts = f"{parsed.netloc}{parsed.path}{parsed.query}{parsed.fragment}".lower()
+        if _FORBIDDEN_RUNTIME_TOKEN in combined_parts:
+            return True
+        if "%" in lower and _COORD_PERCENT_RE.search(lower) is not None:
+            if _coord_percent_matches_token(lower, _FORBIDDEN_RUNTIME_TOKEN):
+                return True
+    try:
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host and _FORBIDDEN_RUNTIME_TOKEN in host:
+        return True
+    return False
+
+
 def _matches_forbidden_runtime_candidate(candidate: str) -> bool:
-    if _FORBIDDEN_RUNTIME_URL_RE.search(candidate) is not None:
+    if _matches_single_form(candidate):
         return True
     try:
         parsed = urlsplit(candidate)
         host = (parsed.hostname or "").lower()
     except ValueError:
         host = ""
-    if host:
-        if _FORBIDDEN_RUNTIME_TOKEN in host:
-            return True
-        if "xn--" in host and _FORBIDDEN_RUNTIME_TOKEN in _decode_idna_host(host):
-            return True
+    if host and "xn--" in host and _FORBIDDEN_RUNTIME_TOKEN in _decode_idna_host(host):
+        return True
     if "xn--" in candidate.lower():
         decoded_cand = _XN_LABEL_RE.sub(
             lambda m: _decode_idna_host(m.group(0).lower()), candidate
         )
-        if decoded_cand != candidate and _FORBIDDEN_RUNTIME_URL_RE.search(decoded_cand) is not None:
+        if decoded_cand != candidate and _matches_single_form(decoded_cand):
             return True
     return False
 
@@ -263,6 +417,14 @@ def _iter_post_expand_variants(candidate: str, *, already_decoded: bool) -> list
     if already_decoded or ("%" not in candidate and all(ord(ch) < 128 for ch in candidate)):
         return [candidate]
     return _iter_percent_decoded_variants(candidate)
+
+
+def _has_expandable_template_token(text: str) -> bool:
+    return (
+        _TILE_RATIO_TOKEN_RE.search(text) is not None
+        or _TILE_SUBDOMAIN_TOKEN_RE.search(text) is not None
+        or ("%" in text and _COORD_PERCENT_RE.search(text) is not None)
+    )
 
 
 def _url_targets_forbidden_runtime(raw_url: str) -> bool:
@@ -275,27 +437,45 @@ def _url_targets_forbidden_runtime(raw_url: str) -> bool:
         checked.add(form)
         return _matches_forbidden_runtime_candidate(form)
 
-    for variant in _iter_percent_decoded_variants(raw_url):
-        for candidate in _expand_tile_template_variants(variant):
-            post_forms = _iter_post_expand_variants(
-                candidate, already_decoded=(candidate == variant)
-            )
-            for expanded in post_forms:
-                if _check_form(expanded):
-                    return True
-                # Handle one additional bounded template expansion if post-decoding
-                # revealed a newly decoded tile placeholder (e.g. %{r}7bs%7d -> {s}).
-                if expanded not in expanded_once and (
-                    _TILE_RATIO_TOKEN_RE.search(expanded) is not None
-                    or _TILE_SUBDOMAIN_TOKEN_RE.search(expanded) is not None
-                ):
-                    expanded_once.add(expanded)
-                    for nested in _expand_tile_template_variants(expanded):
-                        for nested_decoded in _iter_post_expand_variants(
-                            nested, already_decoded=(nested == expanded)
-                        ):
-                            if _check_form(nested_decoded):
-                                return True
+    def _scan_input(seed: str) -> bool:
+        for variant in _iter_percent_decoded_variants(seed):
+            for candidate in _expand_tile_template_variants(variant):
+                post_forms = _iter_post_expand_variants(
+                    candidate, already_decoded=(candidate == variant)
+                )
+                for expanded in post_forms:
+                    if _check_form(expanded):
+                        return True
+                    # Handle one additional bounded template expansion if post-decoding
+                    # revealed a newly decoded tile placeholder (e.g. %{r}7bs%7d -> {s},
+                    # %257Bz%257D -> {z}, %{z}570 -> %2570 -> p).
+                    if expanded not in expanded_once and _has_expandable_template_token(expanded):
+                        expanded_once.add(expanded)
+                        for nested in _expand_tile_template_variants(expanded):
+                            for nested_decoded in _iter_post_expand_variants(
+                                nested, already_decoded=(nested == expanded)
+                            ):
+                                if _check_form(nested_decoded):
+                                    return True
+        return False
+
+    if _scan_input(raw_url):
+        return True
+
+    # Also inspect any embedded http(s):// or protocol-relative // URL substrings inside
+    # free-text fields (e.g. rights.attribution) BEFORE percent-decoding turns %20 into spaces.
+    folded_raw = _fold_confusables(unicodedata.normalize("NFKC", raw_url))
+    embedded_seeds: list[str] = []
+    seen_seeds: set[str] = {raw_url}
+    for src in (raw_url, folded_raw):
+        for match in _EMBEDDED_URL_RE.finditer(src):
+            tok = match.group(0)
+            if tok not in seen_seeds:
+                seen_seeds.add(tok)
+                embedded_seeds.append(tok)
+    for seed in embedded_seeds:
+        if _scan_input(seed):
+            return True
     return False
 
 
@@ -492,11 +672,7 @@ def publish_edition(
     # Local mode deliberately ignores restricted_dir / MAPS_RESTRICTED_DIR (never reading/writing it),
     # while blocking candidate_dir, published_dir, or manifest_path located inside restricted_dir
     # BEFORE any directory creation (create=True) occurs.
-    restricted_guard = (
-        restricted_dir
-        or os.environ.get("MAPS_RESTRICTED_DIR")
-        or os.environ.get("RESTRICTED_DIR")
-    )
+    restricted_guard = resolve_restricted_dir_guard(restricted_dir)
     if path_is_inside_directory(candidate_dir, restricted_guard):
         raise PipelineRejectionError(
             "Refusing candidate_dir located inside restricted directory",
@@ -558,7 +734,7 @@ def publish_edition(
                 ) from exc
             try:
                 parsed_m = parse_json_strict(raw_manifest_bytes.decode("utf-8"), source=rel_m)
-            except (UnicodeDecodeError, ManifestLoadError) as exc:
+            except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
                 raise PipelineRejectionError(
                     f"Invalid staged candidate manifest: {exc}",
                     code="invalid_manifest",
@@ -601,7 +777,7 @@ def publish_edition(
                     parsed_m = parse_json_strict(
                         raw_m_bytes.decode("utf-8"), source=rel_inside_cand
                     )
-                except (UnicodeDecodeError, ManifestLoadError) as exc:
+                except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
                     raise PipelineRejectionError(
                         f"Failed to load candidate manifest: {exc}",
                         code="invalid_manifest",
@@ -630,7 +806,7 @@ def publish_edition(
                     )
                 try:
                     loaded_manifest = load_manifest_file(resolved_manifest_path)
-                except ManifestLoadError as exc:
+                except (ManifestLoadError, RecursionError) as exc:
                     raise PipelineRejectionError(
                         f"Failed to load candidate manifest: {exc}",
                         code="invalid_manifest",
@@ -858,7 +1034,7 @@ def publish_candidate_s3(
 
     try:
         loaded_manifest = parse_json_strict(m_resp.body.decode("utf-8"), source=cand_mkey)
-    except (UnicodeDecodeError, ManifestLoadError) as exc:
+    except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
         raise PipelineRejectionError(
             f"Invalid candidate manifest JSON in S3: {exc}",
             code="invalid_manifest",
@@ -973,9 +1149,14 @@ def publish_candidate_s3(
             )
         verified_reusable.add(storage_key)
 
-    # Gate 6: Monotonic / stale-writer guard (#137).
+    # Gate 6: Monotonic / stale-writer guard (#137) + eager strong ETag check (0 PUTs on invalid ETag).
     current_doc, current_etag = read_current_pointer_s3(published_store)
     previous_edition = _enforce_monotonic_edition(validated_edition, current_doc)
+    if current_doc is not None and not is_valid_strong_etag(current_etag):
+        raise PipelineRejectionError(
+            "Missing or weak ETag on manifests/current.json; refusing unconditional pointer overwrite",
+            code="missing_current_etag",
+        )
 
     # Gate 7: Atomic promotion order in S3, loading & uploading ONE hosted asset at a time
     # so peak memory holds at most a single asset payload for S3v4 single-PUT SigV4 signing.
@@ -1044,11 +1225,6 @@ def publish_candidate_s3(
         rollback_edition=previous_edition,
         updated_by=actor,
     )
-    if current_doc is not None and not is_valid_strong_etag(current_etag):
-        raise PipelineRejectionError(
-            "Missing or weak ETag on manifests/current.json; refusing unconditional pointer overwrite",
-            code="missing_current_etag",
-        )
     try:
         new_ptr_meta = write_current_pointer_s3(
             published_store,

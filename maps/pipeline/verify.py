@@ -27,6 +27,7 @@ from maps.pipeline.io import (
     read_current_pointer_s3,
     read_local_directory_bytes,
     read_s3_bucket_bytes,
+    reject_if_restricted_path,
     resolve_hosted_asset_storage_key,
     utc_now_iso,
     verify_pmtiles_v3_local_file,
@@ -233,9 +234,12 @@ def verify_published(
     served_bytes: int = 0,
     monthly_sessions: int = 10_000,
     mb_per_session_range: float = 2.5,
+    restricted_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Verify published delivery & storage health and emit complete metrics & cost telemetry."""
     started = time.monotonic()
+    reject_if_restricted_path(published_dir, restricted_dir, label="published_dir")
+    reject_if_restricted_path(candidate_dir, restricted_dir, label="candidate_dir")
     timeout_val = parse_positive_finite_float(timeout_seconds, "timeout_seconds")
     build_dur_val = parse_non_negative_finite_float(build_duration_s, "build_duration_s")
     failures: list[dict[str, Any]] = []
@@ -265,11 +269,15 @@ def verify_published(
         if published_dir is not None
         else None
     )
+    if pub_root is not None:
+        reject_if_restricted_path(pub_root, restricted_dir, label="published_dir")
     cand_root: Path | None = (
         ensure_safe_directory(candidate_dir, label="candidate_dir", create=False)
         if candidate_dir is not None and Path(candidate_dir).exists()
         else None
     )
+    if cand_root is not None:
+        reject_if_restricted_path(cand_root, restricted_dir, label="candidate_dir")
 
     # 1. Live HTTP delivery probes when base_url is provided.
     if base_url:
@@ -279,7 +287,8 @@ def verify_published(
             )
             verified_bytes += len(body_h)
             measured_served_bytes += len(body_h)
-            health_ok = st_h == 200 and json.loads(body_h.decode("utf-8")).get("status") == "ok"
+            parsed_h = json.loads(body_h.decode("utf-8")) if st_h == 200 else None
+            health_ok = st_h == 200 and isinstance(parsed_h, Mapping) and parsed_h.get("status") == "ok"
             checks["healthz"] = {"ok": health_ok, "status": st_h}
             if not health_ok:
                 failures.append({"check": "healthz", "error": f"Unexpected /healthz HTTP {st_h}"})
@@ -453,7 +462,14 @@ def verify_published(
                             "manifest_sha256": local_sha,
                         },
                     )
-        except (FileNotFoundError, ManifestLoadError, PipelineRejectionError, ValueError, UnicodeDecodeError) as exc:
+        except (
+            FileNotFoundError,
+            ManifestLoadError,
+            PipelineRejectionError,
+            ValueError,
+            UnicodeDecodeError,
+            RecursionError,
+        ) as exc:
             failures.append({"check": "local_manifest", "error": redact_pipeline_text(str(exc))})
 
     if manifest_doc is None and published_store is not None:
@@ -500,7 +516,15 @@ def verify_published(
                             "manifest_sha256": s3_sha,
                         },
                     )
-        except (ObjectNotFoundError, StorageError, ManifestLoadError, PipelineRejectionError, ValueError, UnicodeDecodeError) as exc:
+        except (
+            ObjectNotFoundError,
+            StorageError,
+            ManifestLoadError,
+            PipelineRejectionError,
+            ValueError,
+            UnicodeDecodeError,
+            RecursionError,
+        ) as exc:
             failures.append({"check": "s3_manifest", "error": redact_pipeline_text(str(exc))})
 
     # 2b. Genuine manifest/catalog/PierKeeper validation when catalog_root is provided.
@@ -532,7 +556,20 @@ def verify_published(
     # 3. Verify hosted assets over HTTP (206 partial PMTiles read) and/or storage backend.
     asset_probes: list[dict[str, Any]] = []
     if manifest_doc is not None:
-        for asset in manifest_doc.get("assets", []):
+        raw_assets = manifest_doc.get("assets")
+        if not isinstance(raw_assets, list):
+            checks["edition_manifest"] = {
+                **checks.get("edition_manifest", {}),
+                "ok": False,
+            }
+            failures.append(
+                {
+                    "check": "edition_manifest",
+                    "error": "Edition manifest 'assets' field must be a list",
+                }
+            )
+            raw_assets = []
+        for asset in raw_assets:
             if not isinstance(asset, Mapping) or asset.get("delivery_mode") != "hosted":
                 continue
             try:

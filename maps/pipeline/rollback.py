@@ -23,6 +23,7 @@ from maps.pipeline.io import (
     read_current_pointer_s3,
     read_verification_record_local,
     read_verification_record_s3,
+    reject_if_restricted_path,
     resolve_hosted_asset_storage_key,
     verify_pmtiles_v3_local_file,
     verify_pmtiles_v3_s3_object,
@@ -132,7 +133,7 @@ def _validate_target_manifest(
     manifest_sha = sha256_hex(manifest_bytes)
     try:
         manifest = parse_json_strict(manifest_bytes.decode("utf-8"), source=manifest_key)
-    except (UnicodeDecodeError, ManifestLoadError) as exc:
+    except (UnicodeDecodeError, ManifestLoadError, RecursionError) as exc:
         raise PipelineRejectionError(
             f"Rollback refused (Town CI/CD Condition #2): target manifest {manifest_key!r} is invalid JSON ({exc})",
             code="rollback_invalid_manifest",
@@ -177,10 +178,13 @@ def rollback_edition(
     base_url: str | None = None,
     actor: str = "maps-pipeline-rollback",
     require_schema_validation: bool = True,
+    restricted_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Roll back local manifests/current.json to a verified prior edition honoring all 3 CI/CD guards."""
     started = time.monotonic()
+    reject_if_restricted_path(published_dir, restricted_dir, label="published_dir")
     pub_root = ensure_safe_directory(published_dir, label="published_dir", create=False)
+    reject_if_restricted_path(pub_root, restricted_dir, label="published_dir")
 
     try:
         validated_target = validate_edition(target_edition)

@@ -3507,6 +3507,785 @@ class TestIteration2RemediationRegressions(unittest.TestCase):
                     validate_alert_webhook_url(bad_ipv6)
                 self.assertEqual(ctx_v6.exception.code, "invalid_webhook_url")
 
+    # ------------------------------------------------------------------
+    # Iteration 4 Remediation Regressions (B-R7-1..4, NB-R7-1..2, NBO-1..4)
+    # ------------------------------------------------------------------
+
+    def test_iter4_b_r7_1_pierkeeper_delimiter_coord_punycode_and_protocol_relative(self) -> None:
+        """B-R7-1 & NB-R7-1: RFC 3986 %20/delimiter + %-encoded token, XYZ coord splits, _-prefixed xn--, and // URLs."""
+        p_tok = "pier"
+        k_tok = "keeper"
+        full_tok = p_tok + k_tok
+        pct_p = "%70ier" + k_tok
+        pct_k = p_tok + "%6beeper"
+        xn_tok = ("\u0440ier" + k_tok).encode("idna").decode("ascii")
+        xn_k_tok = (p_tok + "\u043a" + "eeper").encode("idna").decode("ascii")
+
+        # All 13 B-R7-1 vectors + extended coord/double-encoded/multi-token + NB-R7-1 protocol-relative URLs.
+        direct_url_vectors: list[tuple[str, str]] = [
+            ("pct20_pct70", f"https://tiles.example.com/map%20tiles/{pct_p}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct20_pct6b", f"https://tiles.example.com/a%20b/{pct_k}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct27_pct70", f"https://tiles.example.com/a%27b/{pct_p}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct22_pct70", f"https://tiles.example.com/a%22b/{pct_p}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct60_pct70", f"https://tiles.example.com/a%60b/{pct_p}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct3c_pct70", f"https://tiles.example.com/a%3Cb/{pct_p}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct3e_pct70", f"https://tiles.example.com/a%3Eb/{pct_p}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_z_hi", f"https://tiles.example.com/%{{z}}0ier{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_z_lo", f"https://tiles.example.com/%7{{z}}ier{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_x_lo", f"https://tiles.example.com/p%6{{x}}er{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_y_hi", f"https://tiles.example.com/pi%{{y}}5r{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_neg_y_lo", f"https://tiles.example.com/pie%7{{-y}}{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_double_pct25", f"https://tiles.example.com/%25{{z}}0ier{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_encoded_braces", f"https://tiles.example.com/%25%7Bz%7D0ier{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("coord_2digit_x", f"https://tiles.example.com/p%{{x}}er{k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            (
+                "coord_4_simultaneous",
+                f"https://tiles.example.com/%{{z}}0%6{{x}}%{{y}}5%7{{-y}}%6beeper/{{z}}/{{x}}/{{y}}.png",
+            ),
+            ("underscore_xn", f"https://tiles.example.com/proxy_{xn_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("underscore_xn_cyrillic_k", f"https://tiles.example.com/proxy_{xn_k_tok}/{{z}}/{{x}}/{{y}}.png"),
+            ("pct20_underscore_xn", f"https://tiles.example.com/map%20tiles/proxy_{xn_tok}/{{z}}/{{x}}/{{y}}.png"),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for idx, (label, bad_url) in enumerate(direct_url_vectors):
+                with self.subTest(vector=label):
+                    cand = root / f"cand_{idx}"
+                    pub = root / f"pub_{idx}"
+                    direct = _make_direct_imagery_asset("2026-12-16.1")
+                    direct["url"] = bad_url
+                    manifest = _make_manifest(
+                        edition="2026-12-16.1",
+                        payload=self.pm1,
+                        extra_assets=[direct],
+                    )
+                    stage_candidate(cand, manifest=manifest, artifacts={"nautical.chart": self.pm1})
+                    with self.assertRaises(PipelineRejectionError) as ctx:
+                        publish_edition(cand, pub, edition="2026-12-16.1", catalog_root=REPO_ROOT)
+                    self.assertEqual(ctx.exception.code, "pierkeeper_runtime_url")
+                    self.assertFalse((pub / "manifests" / "current.json").exists())
+
+            # Vectors 8 & 9 + NB-R7-1 protocol-relative URLs in rights.terms_url, source_editions[0].url, and rights.attribution.
+            field_vectors: list[tuple[str, Any]] = [
+                (
+                    "terms_url_pct20",
+                    lambda a: a["rights"].__setitem__(
+                        "terms_url", f"https://docs.example.com/terms?q=a%20b&src={pct_p}"
+                    ),
+                ),
+                (
+                    "source_edition_url_pct20",
+                    lambda a: a.__setitem__(
+                        "source_editions",
+                        [
+                            {
+                                "id": "basemap.nautical",
+                                "edition": "2026-12-14.1",
+                                "url": f"https://data.example.com/v1%20/{pct_p}/index",
+                            }
+                        ],
+                    ),
+                ),
+                (
+                    "nb_r7_1_protocol_relative",
+                    lambda a: a["rights"].__setitem__(
+                        "attribution", f"Source: //tiles.example.com/{full_tok}/tiles"
+                    ),
+                ),
+                (
+                    "nb_r7_1_protocol_relative_pct20",
+                    lambda a: a["rights"].__setitem__(
+                        "attribution", f"Source: //tiles.example.com/a%20b/{pct_p}/tiles"
+                    ),
+                ),
+            ]
+            for fidx, (label, mutator) in enumerate(field_vectors):
+                with self.subTest(field_vector=label):
+                    cand = root / f"fcand_{fidx}"
+                    pub = root / f"fpub_{fidx}"
+                    manifest = _make_manifest(edition="2026-12-16.1", payload=self.pm1)
+                    mutator(manifest["assets"][0])
+                    stage_candidate(cand, manifest=manifest, artifacts={"nautical.chart": self.pm1})
+                    with self.assertRaises(PipelineRejectionError) as ctx:
+                        publish_edition(cand, pub, edition="2026-12-16.1", catalog_root=REPO_ROOT)
+                    self.assertEqual(ctx.exception.code, "pierkeeper_runtime_url")
+                    self.assertFalse((pub / "manifests" / "current.json").exists())
+
+            # Verify verify_published(..., catalog_root=REPO_ROOT) also rejects tampered published manifests.
+            for t_idx, bad_url in enumerate(
+                (
+                    f"https://tiles.example.com/map%20tiles/{pct_p}/{{z}}/{{x}}/{{y}}.png",
+                    f"https://tiles.example.com/%{{z}}0ier{k_tok}/{{z}}/{{x}}/{{y}}.png",
+                    f"https://tiles.example.com/proxy_{xn_tok}/{{z}}/{{x}}/{{y}}.png",
+                )
+            ):
+                pub_v = root / f"pub_ver_{t_idx}"
+                pub_v.mkdir()
+                _seed_local_published(pub_v, edition="2026-12-16.1", payload=self.pm1, set_current=True)
+                m_path = pub_v / "manifests" / "2026-12-16.1" / "manifest.json"
+                doc = json.loads(m_path.read_text(encoding="utf-8"))
+                direct = _make_direct_imagery_asset("2026-12-16.1")
+                direct["url"] = bad_url
+                doc["assets"].append(direct)
+                m_bytes = serialize_manifest(doc).encode("utf-8")
+                m_path.write_bytes(m_bytes)
+                ptr_path = pub_v / "manifests" / "current.json"
+                ptr = json.loads(ptr_path.read_text(encoding="utf-8"))
+                ptr["manifest_sha256"] = sha256_hex(m_bytes)
+                ptr_path.write_text(json.dumps(ptr, indent=2) + "\n", encoding="utf-8")
+
+                rep = verify_published(published_dir=pub_v, catalog_root=REPO_ROOT)
+                self.assertFalse(rep["ok"])
+                self.assertEqual(rep["checks"]["manifest_validation"]["code"], "pierkeeper_runtime_url")
+
+            # Benign controls MUST have 0 false positives across check_pierkeeper_runtime_urls, publish_edition, and verify_published.
+            benign_urls = [
+                "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/USGS_Orthos_2023/MapServer/tile/{z}/{y}/{x}",
+                "https://tiles.example.com/macmillan-pier/timekeeper/{z}/{x}/{y}.png",
+                "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                "https://xn--bcher-kva.example.com/tiles/{z}/{x}/{y}.png",
+                "https://tiles.example.com/map%20tiles/provincetown%20harbor/{z}/{x}/{y}.png",
+                "https://tiles.example.com/macmillan-pier%20timekeeper/{z}/{x}/{y}.png",
+            ]
+            for bidx, good_url in enumerate(benign_urls):
+                with self.subTest(benign_url=good_url):
+                    cand = root / f"bcand_{bidx}"
+                    pub = root / f"bpub_{bidx}"
+                    direct = _make_direct_imagery_asset("2026-12-16.1")
+                    direct["url"] = good_url
+                    manifest = _make_manifest(
+                        edition="2026-12-16.1",
+                        payload=self.pm1,
+                        extra_assets=[direct],
+                    )
+                    check_pierkeeper_runtime_urls(manifest)
+                    stage_candidate(cand, manifest=manifest, artifacts={"nautical.chart": self.pm1})
+                    pub_res = publish_edition(cand, pub, edition="2026-12-16.1", catalog_root=REPO_ROOT)
+                    self.assertTrue(pub_res["ok"])
+                    ver_res = verify_published(published_dir=pub, catalog_root=REPO_ROOT)
+                    self.assertTrue(ver_res["ok"], f"Unexpected verification failure for benign URL {good_url}: {ver_res}")
+
+    def test_iter4_b_r7_2_pmtiles_deep_metadata_recursion_rejected(self) -> None:
+        """B-R7-2: 618B deep nested PMTiles metadata JSON raises invalid_pmtiles cleanly and writes S3 failure-report.json."""
+        root_dir = encode_directory([DirectoryEntry(0, 0, 8, 1)], compression=Compression.GZIP)
+        deep_meta = gzip.compress((b'{"a":' * 50_000) + b"1" + (b"}" * 50_000), mtime=0)
+        mo = HEADER_SIZE + len(root_dir)
+        to = mo + len(deep_meta)
+        hdr = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_dir),
+            mo,
+            len(deep_meta),
+            0,
+            0,
+            to,
+            8,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            14,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        deep_pmtiles = hdr + root_dir + deep_meta + b"MVT_DATA"
+
+        # 1. Direct verify_pmtiles_v3_bytes raises PipelineRejectionError(code="invalid_pmtiles"), not RecursionError.
+        with self.assertRaises(PipelineRejectionError) as ctx_bytes:
+            verify_pmtiles_v3_bytes(deep_pmtiles, label="deep-meta.pmtiles")
+        self.assertEqual(ctx_bytes.exception.code, "invalid_pmtiles")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 2. publish_edition rejects cleanly with 0 writes to manifests/current.json.
+            cand = root / "cand"
+            pub = root / "pub"
+            bad_manifest = _make_manifest(edition="2026-12-16.1", payload=deep_pmtiles)
+            stage_candidate(cand, manifest=bad_manifest, artifacts={"nautical.chart": deep_pmtiles})
+            with self.assertRaises(PipelineRejectionError) as ctx_pub:
+                publish_edition(cand, pub, edition="2026-12-16.1", catalog_root=REPO_ROOT)
+            self.assertEqual(ctx_pub.exception.code, "invalid_pmtiles")
+            self.assertFalse((pub / "manifests" / "current.json").exists())
+
+            # 3. verify_published returns ok=False cleanly (never crashes with RecursionError).
+            pub_ver = root / "pub_ver"
+            pub_ver.mkdir()
+            _seed_local_published(pub_ver, edition="2026-12-16.1", payload=deep_pmtiles, set_current=True)
+            rep = verify_published(published_dir=pub_ver, catalog_root=None)
+            self.assertFalse(rep["ok"])
+            self.assertTrue(any(f["check"].startswith("local_asset:") for f in rep["failures"]))
+
+            # 4. S3 run_worker_build catches PipelineRejectionError and persists builds/<id>/reports/failure-report.json.
+            s3, cfg = self._start_s3_pair(root)
+            try:
+                cand_store, _ = build_builder_s3_stores(cfg)
+                bad_m_path = root / "deep_manifest.json"
+                bad_m_path.write_text(serialize_manifest(bad_manifest), encoding="utf-8")
+                with self.assertRaises(PipelineRejectionError) as ctx_wrk:
+                    run_worker_build(
+                        cfg,
+                        build_id="deep-meta-s3",
+                        manifest_path=bad_m_path,
+                        artifacts={"nautical.chart": deep_pmtiles},
+                        log_stream=io.StringIO(),
+                    )
+                self.assertEqual(ctx_wrk.exception.code, "invalid_pmtiles")
+                fail_rep_obj = cand_store.get_object("builds/deep-meta-s3/reports/failure-report.json")
+                fail_doc = json.loads(fail_rep_obj.body.decode("utf-8"))
+                self.assertFalse(fail_doc["ok"])
+                self.assertEqual(fail_doc["rejection"]["code"], "invalid_pmtiles")
+            finally:
+                s3.stop()
+
+            # 5. Deeply nested JSON manifest file (exceeding CPython JSON recursion depth) raises PipelineRejectionError(code="invalid_manifest").
+            deep_m_file = root / "deep_nested_manifest.json"
+            deep_m_file.write_text(('{"a":' * 50_000) + "1" + ("}" * 50_000), encoding="utf-8")
+            with self.assertRaises(PipelineRejectionError) as ctx_deep_m:
+                publish_edition(cand, pub, manifest_path=deep_m_file, catalog_root=REPO_ROOT)
+            self.assertEqual(ctx_deep_m.exception.code, "invalid_manifest")
+
+    def test_iter4_b_r7_3_gzip_member_bomb_and_overlapping_leaf_spans(self) -> None:
+        """B-R7-3 & NB-R7-2: 200k empty-gzip-member metadata bomb rejects < 1s; overlapping leaf spans rejected; disjoint multi-leaf & >64 KiB single member pass."""
+        # 1. B-R7-3: 200,000 empty gzip members (~4.00 MB metadata) rejected in < 1s (typically < 20ms).
+        bomb_meta = (gzip.compress(b"", mtime=0) * 200_000) + gzip.compress(b"{}", mtime=0)
+        root_dir = encode_directory([DirectoryEntry(0, 0, 16, 1)], compression=Compression.GZIP)
+        mo = HEADER_SIZE + len(root_dir)
+        to = mo + len(bomb_meta)
+        bomb_hdr = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_dir),
+            mo,
+            len(bomb_meta),
+            0,
+            0,
+            to,
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            14,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        t0 = time.monotonic()
+        with self.assertRaises(PipelineRejectionError) as ctx_bomb:
+            verify_pmtiles_v3_bytes(bomb_hdr + root_dir + bomb_meta + b"x" * 16, label="gzip-bomb.pmtiles")
+        elapsed = time.monotonic() - t0
+        self.assertEqual(ctx_bomb.exception.code, "invalid_pmtiles")
+        self.assertLess(elapsed, 1.0, f"Empty gzip member bomb took too long: {elapsed:.3f}s")
+
+        # 2. Boundary check: 17 members rejected, while single >64 KiB compressed member spanning multiple feed slices passes.
+        meta_17 = (gzip.compress(b"", mtime=0) * 16) + gzip.compress(b"{}", mtime=0)
+        hdr_17 = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_dir),
+            mo,
+            len(meta_17),
+            0,
+            0,
+            mo + len(meta_17),
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            14,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        with self.assertRaises(PipelineRejectionError) as ctx_17:
+            verify_pmtiles_v3_bytes(hdr_17 + root_dir + meta_17 + b"x" * 16, label="17-members.pmtiles")
+        self.assertEqual(ctx_17.exception.code, "invalid_pmtiles")
+
+        # Large incompressible single-member metadata (> 96 KiB compressed -> spans >1 64 KiB feed slice).
+        big_chunks = [hashlib.sha512(f"chunk-{i}".encode("ascii")).hexdigest() for i in range(1400)]
+        big_meta_raw = json.dumps({"blobs": big_chunks}).encode("utf-8")
+        big_meta_gz = gzip.compress(big_meta_raw, mtime=0)
+        self.assertGreater(len(big_meta_gz), 65536)
+        hdr_big = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_dir),
+            mo,
+            len(big_meta_gz),
+            0,
+            0,
+            mo + len(big_meta_gz),
+            16,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            14,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        parsed_big_hdr = verify_pmtiles_v3_bytes(hdr_big + root_dir + big_meta_gz + b"x" * 16, label="big-meta.pmtiles")
+        self.assertEqual(parsed_big_hdr.spec_version, 3)
+
+        # 3. NB-R7-2: Overlapping leaf directory spans (prefix overlap via empty-gzip padding AND partial overlap) rejected.
+        leaf_base = encode_directory([DirectoryEntry(0, 0, 8, 1)], compression=Compression.GZIP)
+        empty_gz = gzip.compress(b"", mtime=0)
+        leaf_sec_overlap = leaf_base + empty_gz
+        root_overlap = encode_directory(
+            [
+                DirectoryEntry(0, 0, len(leaf_base), 0),
+                DirectoryEntry(1, 0, len(leaf_base) + len(empty_gz), 0),
+            ],
+            compression=Compression.GZIP,
+        )
+        meta_ok = gzip.compress(b"{}", mtime=0)
+        lo_ov = HEADER_SIZE + len(root_overlap) + len(meta_ok)
+        to_ov = lo_ov + len(leaf_sec_overlap)
+        hdr_ov = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_overlap),
+            HEADER_SIZE + len(root_overlap),
+            len(meta_ok),
+            lo_ov,
+            len(leaf_sec_overlap),
+            to_ov,
+            8,
+            1,
+            1,
+            1,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            14,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        with self.assertRaises(PipelineRejectionError) as ctx_ov:
+            verify_pmtiles_v3_bytes(
+                hdr_ov + root_overlap + meta_ok + leaf_sec_overlap + b"MVT_DATA",
+                label="overlap-leaf.pmtiles",
+            )
+        self.assertEqual(ctx_ov.exception.code, "invalid_pmtiles")
+
+        # 4. Genuine disjoint 5-leaf PMTiles passes both bytes and S3 2-GET prefetch verification.
+        leaves = [
+            encode_directory([DirectoryEntry(i, 0, 8, 1)], compression=Compression.GZIP)
+            for i in range(5)
+        ]
+        leaf_sec = b"".join(leaves)
+        root_entries_disjoint: list[DirectoryEntry] = []
+        off = 0
+        for i, lf in enumerate(leaves):
+            root_entries_disjoint.append(DirectoryEntry(i, off, len(lf), 0))
+            off += len(lf)
+        root_disjoint = encode_directory(root_entries_disjoint, compression=Compression.GZIP)
+        # Push leaf_dirs_offset beyond 16 KiB probe boundary so S3 prefetch uses exact 2 Range GETs.
+        mo_d = HEADER_SIZE + len(root_disjoint)
+        lo_d = 20_000
+        to_d = lo_d + len(leaf_sec)
+        pad_gap = b"\x00" * (lo_d - (mo_d + len(meta_ok)))
+        hdr_disjoint = struct.pack(
+            HEADER_FORMAT,
+            PMTILES_MAGIC,
+            3,
+            HEADER_SIZE,
+            len(root_disjoint),
+            mo_d,
+            len(meta_ok),
+            lo_d,
+            len(leaf_sec),
+            to_d,
+            8,
+            5,
+            5,
+            5,
+            1,
+            int(Compression.GZIP),
+            int(Compression.NONE),
+            int(TileType.MVT),
+            0,
+            14,
+            -702500000,
+            420000000,
+            -701000000,
+            421000000,
+            12,
+            -701840000,
+            420500000,
+        )
+        disjoint_pmtiles = hdr_disjoint + root_disjoint + meta_ok + pad_gap + leaf_sec + b"MVT_DATA"
+        self.assertEqual(verify_pmtiles_v3_bytes(disjoint_pmtiles, label="disjoint.pmtiles").spec_version, 3)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            s3, cfg = self._start_s3_pair(Path(tmp))
+            try:
+                _, pub_store = build_builder_s3_stores(cfg)
+                key = "editions/nautical.multi/2026-12-16.1/multi.pmtiles"
+                pub_store.put_immutable(key, disjoint_pmtiles, content_type="application/vnd.pmtiles")
+                ranges_seen: list[tuple[int, int] | None] = []
+                orig_get_object = pub_store.get_object
+
+                def _spy_get(k: str, *args: Any, **kwargs: Any):
+                    ranges_seen.append(kwargs.get("byte_range"))
+                    return orig_get_object(k, *args, **kwargs)
+
+                with mock.patch.object(pub_store, "get_object", side_effect=_spy_get):
+                    verify_pmtiles_v3_s3_object(pub_store, key, len(disjoint_pmtiles), label=key)
+                self.assertEqual(len(ranges_seen), 2)
+                self.assertEqual(ranges_seen[0], (0, 16383))
+                self.assertEqual(ranges_seen[1], (lo_d, lo_d + len(leaf_sec) - 1))
+            finally:
+                s3.stop()
+
+    def test_iter4_b_r7_4_restricted_dir_guards_across_retention_rollback_verify_monitor_cli(self) -> None:
+        """B-R7-4: apply_retention, rollback_edition, verify_published, run_pipeline_monitor, run_worker_retention, and CLI refuse MAPS_RESTRICTED_DIR (including symlink & chmod 000) without mutating or reading it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub = root / "pub"
+            cand = root / "cand"
+            restr = root / "restricted"
+            pub.mkdir()
+            cand.mkdir()
+            restr.mkdir()
+
+            # Seed normal published editions (.1 and .2) outside restricted.
+            _seed_local_published(pub, edition="2026-12-16.1", payload=self.pm1, set_current=True)
+            _seed_local_published(
+                pub,
+                edition="2026-12-16.2",
+                payload=self.pm2,
+                set_current=True,
+                previous_edition="2026-12-16.1",
+            )
+
+            # Seed sensitive files + editions inside restricted (with expired candidate file backdated 30 days).
+            secret_file = restr / "builds" / "2025-survey" / "raw_bathy.xyz"
+            secret_file.parent.mkdir(parents=True, exist_ok=True)
+            secret_file.write_bytes(b"SENSITIVE_SURVEY_DATA")
+            old_ts = time.time() - 30 * 86400
+            os.utime(secret_file, (old_ts, old_ts))
+            _seed_local_published(restr, edition="2026-01-01.1", payload=self.pm1, set_current=False)
+            _seed_local_published(restr, edition="2026-12-16.1", payload=self.pm1, set_current=True)
+            _seed_local_published(
+                restr,
+                edition="2026-12-16.2",
+                payload=self.pm2,
+                set_current=True,
+                previous_edition="2026-12-16.1",
+            )
+            restr_current_before = (restr / "manifests" / "current.json").read_bytes()
+
+            sym_to_restr = root / "sym_restr"
+            os.symlink(restr, sym_to_restr)
+
+            env_with_restr = dict(os.environ)
+            env_with_restr["MAPS_RESTRICTED_DIR"] = str(restr)
+            env_with_restr["PYTHONDONTWRITEBYTECODE"] = "1"
+
+            with mock.patch.dict(os.environ, {"MAPS_RESTRICTED_DIR": str(restr)}):
+                # 1. apply_retention refuses restricted published_dir, candidate_dir, and symlink alias.
+                for p_arg, c_arg in ((pub, restr), (restr, None), (pub, sym_to_restr), (sym_to_restr, None)):
+                    with self.assertRaises(PipelineRejectionError) as ctx:
+                        apply_retention(p_arg, candidate_dir=c_arg, retain=1, dry_run=False)
+                    self.assertEqual(ctx.exception.code, "restricted_path_denied")
+                self.assertTrue(secret_file.is_file())
+                self.assertTrue((restr / "manifests" / "2026-01-01.1" / "manifest.json").is_file())
+
+                # 2. rollback_edition refuses restricted published_dir & symlink alias without touching current.json.
+                for target_pub in (restr, sym_to_restr):
+                    with self.assertRaises(PipelineRejectionError) as ctx:
+                        rollback_edition(
+                            target_pub,
+                            "2026-12-16.1",
+                            expected_current="2026-12-16.2",
+                            catalog_root=REPO_ROOT,
+                        )
+                    self.assertEqual(ctx.exception.code, "restricted_path_denied")
+                self.assertEqual((restr / "manifests" / "current.json").read_bytes(), restr_current_before)
+
+                # 3. verify_published & run_pipeline_monitor refuse restricted published_dir & candidate_dir.
+                for p_arg, c_arg in ((restr, None), (pub, restr), (sym_to_restr, None), (pub, sym_to_restr)):
+                    with self.assertRaises(PipelineRejectionError) as ctx_v:
+                        verify_published(published_dir=p_arg, candidate_dir=c_arg)
+                    self.assertEqual(ctx_v.exception.code, "restricted_path_denied")
+                    with self.assertRaises(PipelineRejectionError) as ctx_m:
+                        run_pipeline_monitor(published_dir=p_arg, candidate_dir=c_arg)
+                    self.assertEqual(ctx_m.exception.code, "restricted_path_denied")
+
+                # 4. run_worker_retention & run_worker_monitor refuse restricted dirs.
+                for p_arg, c_arg in ((pub, restr), (restr, cand)):
+                    cfg_ret = PipelineConfig(backend="local", published_dir=p_arg, candidate_dir=c_arg)
+                    with self.assertRaises(PipelineRejectionError) as ctx_wr:
+                        run_worker_retention(cfg_ret, retain=1, dry_run=False, log_stream=io.StringIO())
+                    self.assertEqual(ctx_wr.exception.code, "restricted_path_denied")
+                    cfg_mon = MonitorConfig(backend="local", published_dir=p_arg, candidate_dir=c_arg)
+                    with self.assertRaises(PipelineRejectionError) as ctx_wm:
+                        run_worker_monitor(cfg_mon, log_stream=io.StringIO())
+                    self.assertEqual(ctx_wm.exception.code, "restricted_path_denied")
+
+            # 5. Real CLI subprocesses (cleanup, rollback, verify, monitor) refuse MAPS_RESTRICTED_DIR with exit 1.
+            cli_cases = [
+                ["cleanup", "--published-dir", str(pub), "--candidate-dir", str(restr), "--retain", "1"],
+                ["cleanup", "--published-dir", str(restr), "--retain", "1"],
+                [
+                    "rollback",
+                    "--published-dir",
+                    str(restr),
+                    "--to-edition",
+                    "2026-12-16.1",
+                    "--expected-current",
+                    "2026-12-16.2",
+                    "--catalog-root",
+                    str(REPO_ROOT),
+                ],
+                ["verify", "--published-dir", str(restr)],
+                ["monitor", "--published-dir", str(restr)],
+            ]
+            for argv in cli_cases:
+                with self.subTest(cli=argv[0], arg2=argv[2]):
+                    proc = subprocess.run(
+                        [sys.executable, "-B", "-m", "maps.pipeline", *argv],
+                        cwd=str(REPO_ROOT),
+                        env=env_with_restr,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                    err_doc = json.loads(proc.stderr)
+                    self.assertEqual(err_doc["code"], "restricted_path_denied")
+            self.assertTrue(secret_file.is_file())
+            self.assertEqual((restr / "manifests" / "current.json").read_bytes(), restr_current_before)
+
+            # 6. chmod 000 on MAPS_RESTRICTED_DIR: restricted targets STILL fail closed while normal ops SUCCEED!
+            os.chmod(restr, 0o000)
+            try:
+                with mock.patch.dict(os.environ, {"MAPS_RESTRICTED_DIR": str(restr)}):
+                    for fn in (
+                        lambda: apply_retention(pub, candidate_dir=restr / "builds", retain=1),
+                        lambda: rollback_edition(restr, "2026-12-16.1", expected_current="2026-12-16.2", catalog_root=REPO_ROOT),
+                        lambda: verify_published(published_dir=sym_to_restr),
+                        lambda: run_pipeline_monitor(published_dir=pub, candidate_dir=restr / "sub"),
+                    ):
+                        with self.assertRaises(PipelineRejectionError) as ctx_000:
+                            fn()
+                        self.assertEqual(ctx_000.exception.code, "restricted_path_denied")
+
+                    # Clean normal operations MUST still pass with exit 0 when MAPS_RESTRICTED_DIR is chmod 000!
+                    self.assertTrue(verify_published(published_dir=pub, candidate_dir=cand, catalog_root=REPO_ROOT)["ok"])
+                    self.assertTrue(run_pipeline_monitor(published_dir=pub, candidate_dir=cand, catalog_root=REPO_ROOT)["ok"])
+                    self.assertTrue(apply_retention(pub, candidate_dir=cand, retain=2, dry_run=True)["ok"])
+                    rb_ok = rollback_edition(
+                        pub,
+                        "2026-12-16.1",
+                        expected_current="2026-12-16.2",
+                        catalog_root=REPO_ROOT,
+                    )
+                    self.assertTrue(rb_ok["ok"])
+
+                proc_ok = subprocess.run(
+                    [sys.executable, "-B", "-m", "maps.pipeline", "cleanup", "--published-dir", str(pub), "--candidate-dir", str(cand), "--retain", "2", "--dry-run"],
+                    cwd=str(REPO_ROOT),
+                    env=env_with_restr,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+                self.assertTrue(json.loads(proc_ok.stdout)["ok"])
+            finally:
+                os.chmod(restr, 0o700)
+
+    def test_iter4_nbo1_to_nbo4_defense_in_depth(self) -> None:
+        """NBO-1..4: 0 S3 PUTs on invalid ETag in publish_candidate_s3; quadruple-fault NBO-2 fail-closed; NBO-3 non-list assets; NBO-4 doubled-auth/assign redaction."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # NBO-1 & NBO-2 (S3): verify 0 S3 PUTs on invalid ETag & quadruple-fault shared-asset-only active V1 fail-closed.
+            s3, cfg = self._start_s3_pair(root)
+            try:
+                cand_store, pub_store = build_builder_s3_stores(cfg)
+                m1 = _make_manifest(
+                    edition="2026-01-01.1",
+                    asset_id="basemap.shared",
+                    filename="shared.pmtiles",
+                    payload=self.pm1,
+                )
+                stage_candidate_s3(cand_store, build_id="nbo-ed1", manifest=m1, artifacts={"basemap.shared": self.pm1})
+                publish_candidate_s3(cand_store, pub_store, build_id="nbo-ed1", edition="2026-01-01.1", catalog_root=REPO_ROOT)
+
+                # Publish edition 2026-12-16.1 referencing ONLY the shared asset from 2026-01-01.1 (0 own keys under 2026-12-16.1).
+                m2_shared_only = _make_manifest(
+                    edition="2026-12-16.1",
+                    asset_id="basemap.shared",
+                    asset_edition="2026-01-01.1",
+                    filename="shared.pmtiles",
+                    payload=self.pm1,
+                )
+                stage_candidate_s3(
+                    cand_store,
+                    build_id="nbo-ed2",
+                    manifest=m2_shared_only,
+                    artifacts={"basemap.shared": self.pm1},
+                )
+                publish_candidate_s3(
+                    cand_store,
+                    pub_store,
+                    build_id="nbo-ed2",
+                    edition="2026-12-16.1",
+                    catalog_root=REPO_ROOT,
+                )
+
+                # NBO-1: Invalid ETag at Gate 6 rejects with missing_current_etag and ZERO S3 PUTs!
+                m3 = _make_manifest(edition="2026-12-16.2", payload=self.pm3)
+                stage_candidate_s3(cand_store, build_id="nbo-et", manifest=m3, artifacts={"nautical.chart": self.pm3})
+                cur_doc_s3 = json.loads(pub_store.get_object("manifests/current.json").body.decode("utf-8"))
+                for bad_etag in (None, "", '""', '"   "', "*", 'W/"weak123"'):
+                    with self.subTest(nbo1_bad_etag=bad_etag):
+                        put_calls: list[str] = []
+                        orig_put = pub_store.put_object
+
+                        def _spy_put(key: str, *args: Any, **kwargs: Any):
+                            put_calls.append(key)
+                            return orig_put(key, *args, **kwargs)
+
+                        with mock.patch("maps.pipeline.publish.read_current_pointer_s3", return_value=(cur_doc_s3, bad_etag)):
+                            with mock.patch.object(pub_store, "put_object", side_effect=_spy_put):
+                                with self.assertRaises(PipelineRejectionError) as ctx_nbo1:
+                                    publish_candidate_s3(
+                                        cand_store,
+                                        pub_store,
+                                        build_id="nbo-et",
+                                        edition="2026-12-16.2",
+                                        catalog_root=REPO_ROOT,
+                                    )
+                        self.assertEqual(ctx_nbo1.exception.code, "missing_current_etag")
+                        self.assertEqual(put_calls, [], f"Expected 0 S3 PUTs on invalid ETag {bad_etag!r}, saw {put_calls}")
+
+                # NBO-2 (S3): Quadruple fault — delete BOTH manifest.json AND history/<active>.json on shared-asset-only active V1 edition.
+                raw_pub = pub_store._backend  # noqa: SLF001
+                raw_pub.delete_object("manifests/2026-12-16.1/manifest.json")
+                raw_pub.delete_object("manifests/history/2026-12-16.1.json")
+                _, pub_ret_store = build_builder_s3_stores(cfg, allow_retention_delete=True)
+                with self.assertRaises(PipelineRejectionError) as ctx_nbo2_s3:
+                    apply_retention_s3(pub_ret_store, retain=1, dry_run=False)
+                self.assertEqual(ctx_nbo2_s3.exception.code, "unreadable_retained_manifest")
+                self.assertEqual(
+                    pub_ret_store.head_object("editions/basemap.shared/2026-01-01.1/shared.pmtiles").size,
+                    len(self.pm1),
+                )
+            finally:
+                s3.stop()
+
+            # NBO-2 (Local): Quadruple fault — shared-asset-only active V1 edition with manifest, verification, dir, AND history deleted.
+            cand_loc = root / "nbo2_cand"
+            pub_loc = root / "nbo2_pub"
+            stage_candidate(cand_loc, manifest=m1, artifacts={"basemap.shared": self.pm1}, build_id="l1")
+            publish_edition(cand_loc, pub_loc, edition="2026-01-01.1", build_id="l1", catalog_root=REPO_ROOT)
+            stage_candidate(cand_loc, manifest=m2_shared_only, artifacts={"basemap.shared": self.pm1}, build_id="l2")
+            publish_edition(cand_loc, pub_loc, edition="2026-12-16.1", build_id="l2", catalog_root=REPO_ROOT)
+            (pub_loc / "manifests" / "2026-12-16.1" / "manifest.json").unlink()
+            (pub_loc / "manifests" / "2026-12-16.1" / "verification.json").unlink()
+            (pub_loc / "manifests" / "2026-12-16.1").rmdir()
+            (pub_loc / "manifests" / "history" / "2026-12-16.1.json").unlink()
+            with self.assertRaises(PipelineRejectionError) as ctx_nbo2_loc:
+                apply_retention(pub_loc, retain=1, dry_run=False)
+            self.assertEqual(ctx_nbo2_loc.exception.code, "unreadable_retained_manifest")
+            self.assertTrue(
+                (pub_loc / "editions" / "basemap.shared" / "2026-01-01.1" / "shared.pmtiles").is_file()
+            )
+
+            # NBO-3: verify_published(catalog_root=None) with "assets": null or 123 fails cleanly (no TypeError).
+            for bad_assets in (None, 123, "not-a-list", {}):
+                with self.subTest(nbo3_assets=bad_assets):
+                    pub_nbo3 = root / f"pub_nbo3_{type(bad_assets).__name__}"
+                    pub_nbo3.mkdir()
+                    _seed_local_published(pub_nbo3, edition="2026-12-16.1", payload=self.pm1, set_current=True)
+                    m_bad_bytes = json.dumps({"edition": "2026-12-16.1", "assets": bad_assets}).encode("utf-8")
+                    (pub_nbo3 / "manifests" / "2026-12-16.1" / "manifest.json").write_bytes(m_bad_bytes)
+                    ptr_path = pub_nbo3 / "manifests" / "current.json"
+                    ptr = json.loads(ptr_path.read_text(encoding="utf-8"))
+                    ptr["manifest_sha256"] = sha256_hex(m_bad_bytes)
+                    ptr_path.write_text(json.dumps(ptr, indent=2) + "\n", encoding="utf-8")
+                    rep_nbo3 = verify_published(published_dir=pub_nbo3, catalog_root=None)
+                    self.assertFalse(rep_nbo3["ok"])
+                    self.assertFalse(rep_nbo3["checks"]["edition_manifest"]["ok"])
+                    self.assertTrue(any("assets" in f.get("error", "") for f in rep_nbo3["failures"]))
+
+        # NBO-4: Malformed "Authorization: bearer Bearer <tok>" & "token=Bearer <tok>" redact cleanly without mangling JSON.
+        tok = "SECRET_VALUE_987654321"
+        for raw, expected_absent in (
+            (f"Authorization: bearer Bearer {tok}", tok),
+            (f"Authorization: bearer BEARER Bearer {tok}", tok),
+            (f"Authorization: Basic Basic {tok}", tok),
+            (f"token=Bearer {tok}", tok),
+            (f"token=bearer Bearer {tok}", tok),
+            (f"api_key: Basic {tok}", tok),
+        ):
+            with self.subTest(nbo4_raw=raw):
+                scrubbed = redact_pipeline_text(raw)
+                self.assertNotIn(expected_absent, scrubbed)
+                self.assertIn("[REDACTED]", scrubbed)
+        # Ensure normal JSON array string containing Authorization header stays valid JSON (no extra ']').
+        scrubbed_json = redact_pipeline_text(f'["Authorization: Bearer {tok}"]')
+        self.assertNotIn(tok, scrubbed_json)
+        self.assertEqual(json.loads(scrubbed_json), ["Authorization: [REDACTED]"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,16 @@ from typing import Any
 
 from maps.storage.errors import redact_secrets
 
+_REPEATED_AUTH_SCHEME_RE = re.compile(
+    r"(?i)\b(Bearer|Basic)(?:\s+(?:Bearer|Basic))+(?=\s+(?!\[REDACTED\])[^\s,\"'<>}\]]+)",
+    re.ASCII,
+)
+
+_ASSIGN_AUTH_SCHEME_RE = re.compile(
+    r"""(?i)\b([A-Z0-9_]*(?:SECRET_ACCESS_KEY|ACCESS_KEY_ID|SECRET|PASSWORD|TOKEN|API_KEY))(["']?\s*[=:]\s*)(?:Bearer|Basic)\s+(?!\[REDACTED\])[^\s,&"'<>}\]]+""",
+    re.ASCII,
+)
+
 _STANDALONE_AUTH_SCHEME_RE = re.compile(
     r"(?i)\b(Bearer|Basic)\s+(?!(?:Bearer|Basic)(?:\s|$)|\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}",
     re.ASCII,
@@ -88,7 +98,12 @@ def redact_pipeline_text(text: str, *, extra_secrets: Iterable[str] = ()) -> str
     if not text:
         return ""
     extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
-    scrubbed = redact_secrets(str(text), extra_secrets=extras)
+    # Normalize doubled auth schemes (e.g. "Authorization: bearer Bearer <tok>") and
+    # key=Bearer|Basic <tok> assignments BEFORE redact_secrets() so _AUTH_HEADER_RE /
+    # _SECRET_ASSIGN_RE scrub the entire credential without leaving trailing tokens or brackets.
+    pre_scrubbed = _REPEATED_AUTH_SCHEME_RE.sub(r"\1", str(text))
+    pre_scrubbed = _ASSIGN_AUTH_SCHEME_RE.sub(r"\1\2[REDACTED]", pre_scrubbed)
+    scrubbed = redact_secrets(pre_scrubbed, extra_secrets=extras)
     scrubbed = _COMPOUND_SECRET_PREFIX_RE.sub(r"\1[REDACTED]", scrubbed)
     return _STANDALONE_AUTH_SCHEME_RE.sub(r"\1 [REDACTED]", scrubbed)
 

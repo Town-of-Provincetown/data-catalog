@@ -41,10 +41,10 @@ Every candidate edition staged into `map-candidates` must pass **all seven gates
 5. **Gate 5 — Immutability Guard (`#189`):** Before any write to `map-published`, refuses to overwrite an already-published edition manifest (`manifests/<edition>/manifest.json`) or overwrite an existing `editions/<asset_id>/<edition>/<filename>` key with different bytes. Identical shared immutable assets across newer manifests are reused only after full byte and SHA-256 verification.
 6. **Gate 6 — Monotonic / Stale-Writer Guard (`#137`):** Compares `edition_sort_key(candidate_edition)` against the active edition in `manifests/current.json` and rejects any edition `<= active_edition` so a delayed or re-queued older build can never regress production.
 7. **Gate 7 — Atomic Promotion Order (Zero Torn Reads):**
-   1. Upload immutable hosted assets (`If-None-Match: *` in S3; `os.fsync` + `os.replace` locally).
-   2. Upload immutable `manifests/<edition>/manifest.json`.
+   1. Upload immutable hosted assets (`If-None-Match: *` in S3; `os.fsync` + POSIX create-only `os.link` locally).
+   2. Upload immutable `manifests/<edition>/manifest.json` (`If-None-Match: *` in S3; `os.fsync` + POSIX create-only `os.link` locally).
    3. Write passing verification record (`manifests/history/<edition>.json` in S3; both `manifests/<edition>/verification.json` and `manifests/history/<edition>.json` locally) **before** switching traffic.
-   4. Re-verify the monotonic guard and atomically swap `manifests/current.json` using conditional `If-Match: <current_etag>` (or `If-None-Match: *` on bootstrap) in S3 and `os.fsync` + `os.replace` locally. The pointer always emits **both** `manifest_path` (`/v1/maps/manifests/<edition>/manifest.json`) and `manifest_key` (`manifests/<edition>/manifest.json`) alongside `edition`, `manifest_sha256`, `previous_edition`, `rollback_edition`, `verified`, `updated_at`, and `updated_by`.
+   4. Re-verify the monotonic guard and atomically swap `manifests/current.json` using conditional `If-Match: <current_etag>` (or `If-None-Match: *` on bootstrap) in S3 and `os.fsync` + `os.replace` under `fcntl.flock` on `manifests/.current.lock` locally. The pointer always emits **both** `manifest_path` (`/v1/maps/manifests/<edition>/manifest.json`) and `manifest_key` (`manifests/<edition>/manifest.json`) alongside `edition`, `manifest_sha256`, `previous_edition`, `rollback_edition`, `verified`, `updated_at`, and `updated_by`.
 
 ---
 

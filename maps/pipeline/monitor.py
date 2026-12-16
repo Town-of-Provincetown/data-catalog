@@ -19,7 +19,7 @@ from maps.pipeline.config import (
     validate_alert_webhook_url,
 )
 from maps.pipeline.errors import PipelineConfigError, redact_obj, redact_pipeline_text
-from maps.pipeline.io import parse_timestamp_utc, utc_now_iso
+from maps.pipeline.io import parse_timestamp_utc, reject_if_restricted_path, utc_now_iso
 from maps.pipeline.verify import verify_published
 from maps.storage.cost import RailwayPricingRates
 from maps.storage.store import ObjectStore, ScopedObjectStore
@@ -294,6 +294,7 @@ def run_pipeline_monitor(
     simulated_failure: bool = False,
     now_dt: datetime | None = None,
     extra_secrets: Iterable[str] = (),
+    restricted_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Run read-only verification probes, evaluate alert rules, and optionally dispatch alerts."""
     validated_webhook_url: str | None = None
@@ -302,6 +303,8 @@ def run_pipeline_monitor(
             webhook_url, allow_insecure_loopback=allow_insecure_loopback_webhook
         )
     timeout_val = parse_positive_finite_float(timeout_seconds, "timeout_seconds")
+    reject_if_restricted_path(published_dir, restricted_dir, label="published_dir")
+    reject_if_restricted_path(candidate_dir, restricted_dir, label="candidate_dir")
 
     metrics = verify_published(
         base_url=base_url,
@@ -314,6 +317,7 @@ def run_pipeline_monitor(
         catalog_root=catalog_root,
         origin=origin,
         timeout_seconds=timeout_val,
+        restricted_dir=restricted_dir,
     )
     severity, alerts = evaluate_alerts(
         metrics,
@@ -428,7 +432,21 @@ def _railway_graphql(
             ),
             code="railway_graphql_error",
         )
-    parsed = json.loads(raw.decode("utf-8"))
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
+        raise PipelineConfigError(
+            redact_pipeline_text(
+                f"Railway GraphQL returned invalid JSON: {exc}",
+                extra_secrets=(api_token,),
+            ),
+            code="railway_graphql_error",
+        ) from exc
+    if not isinstance(parsed, Mapping):
+        raise PipelineConfigError(
+            "Railway GraphQL returned non-object JSON payload",
+            code="railway_graphql_error",
+        )
     if parsed.get("errors"):
         raise PipelineConfigError(
             redact_pipeline_text(

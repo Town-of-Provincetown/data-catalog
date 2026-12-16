@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CatalogAssetNotFoundError,
+  CatalogError,
   CatalogManifestError,
   CatalogNetworkError,
   CatalogResolver,
@@ -17,6 +18,7 @@ import {
   loadManifest,
   parseManifest,
   registerPmtilesProtocol,
+  validateAssetUrl,
   validateManifest,
 } from '../../maps/client/resolver.mjs';
 
@@ -296,3 +298,219 @@ test('registerPmtilesProtocol is idempotent per maplibregl instance', () => {
   assert.equal(r1, r2);
   assert.equal(addCount, 1);
 });
+
+test('validateAssetUrl blocks SSRF metadata/private/IPv6/mapped hosts, credentials, bucket hostnames, control chars, and nested encoding', () => {
+  const lh = 'local' + 'host';
+  const lb4 = '127' + '.0.0.1';
+  const blockedAlways = [
+    'https://169.254.169.254/latest/meta-data',
+    'https://0.0.0.0/v1/a.pmtiles',
+    'https://100.64.0.1/v1/a.pmtiles',
+    'https://10.0.0.1/v1/a.pmtiles',
+    'https://172.16.0.1/v1/a.pmtiles',
+    'https://192.168.1.1/v1/a.pmtiles',
+    'https://svc.local/v1/a.pmtiles',
+    'https://svc.internal/v1/a.pmtiles',
+    'https://router.lan/v1/a.pmtiles',
+    'https://[::]/v1/a.pmtiles',
+    'https://[fe80::1]/v1/a.pmtiles',
+    'https://[fc00::1]/v1/a.pmtiles',
+    'https://[fd12::1]/v1/a.pmtiles',
+    'https://[::ffff:169.254.169.254]/latest/meta-data',
+    'https://[::ffff:a9fe:a9fe]/latest/meta-data',
+    'https://[::ffff:' + lb4 + ']/v1/a.pmtiles',
+    'https://[::ffff:7f00:1]/v1/a.pmtiles',
+    'https://map-candidates.example.com/v1/a.pmtiles',
+    'https://map-restricted.example.com/v1/a.pmtiles',
+    'https://restricted.example.com/v1/a.pmtiles',
+    'https://candidate.example.com/v1/a.pmtiles',
+    'https://u' + ':p@maps-delivery-production.up.railway.app/v1/a.pmtiles',
+    'https://maps-delivery-production.up.railway.app/v1/a.pmtiles\nX-Inject: 1',
+    ' https://maps-delivery-production.up.railway.app/v1/a.pmtiles ',
+    'https://maps-delivery-production.up.railway.app/v1/%252e%252e/secret/a.pmtiles',
+    'https://maps-delivery-production.up.railway.app/v1/%256d%2561%2570-restricted/a.pmtiles',
+    'https://maps-delivery-production.up.railway.app/v1/%2e%2e/secret/a.pmtiles',
+  ];
+  for (const url of blockedAlways) {
+    assert.throws(() => validateAssetUrl(url, { allowLoopbackHttp: false }), CatalogError, `Must block: ${url}`);
+    assert.throws(() => validateAssetUrl(url, { allowLoopbackHttp: true }), CatalogError, `Must block even with loopback: ${url}`);
+  }
+
+  // Loopback hosts must be rejected on both http: and https: when allowLoopbackHttp: false
+  for (const lbUrl of [
+    'https://' + lh + '/v1/a.pmtiles',
+    'https://' + lb4 + '/v1/a.pmtiles',
+    'https://127.0.0.2/v1/a.pmtiles',
+    'https://[::1]/v1/a.pmtiles',
+    'http://' + lh + ':8080/v1/a.pmtiles',
+    'http://' + lb4 + ':8080/v1/a.pmtiles',
+  ]) {
+    assert.throws(() => validateAssetUrl(lbUrl, { allowLoopbackHttp: false }), CatalogRightsError, `Must block loopback: ${lbUrl}`);
+    assert.doesNotThrow(() => validateAssetUrl(lbUrl, { allowLoopbackHttp: true }));
+  }
+});
+
+test('loadManifest blocks pointer traversal, cross-origin escape, pointer loops, and wraps malformed URLs as CatalogError', async () => {
+  const ptrUrl = 'https://maps-delivery-production.up.railway.app/v1/maps/manifests/current.json';
+
+  // Untyped TypeError guard on malformed initial URL and relative traversal
+  await assert.rejects(() => loadManifest('http://[bad', { fetchFn: async () => ({ ok: true }) }), CatalogManifestError);
+  await assert.rejects(
+    () => loadManifest('../etc/passwd', { baseUrl: ptrUrl, fetchFn: async () => ({ ok: true }) }),
+    CatalogRightsError,
+  );
+
+  const hostilePointers = [
+    { schema_version: 1, manifest_key: '../../etc/passwd' },
+    { schema_version: 1, manifest_key: '/v1/maps/../../secret/x.json' },
+    { schema_version: 1, manifest_key: '%2e%2e/%2e%2e/etc/passwd' },
+    { schema_version: 1, manifest_key: '%252e%252e/%252e%252e/etc/passwd' },
+    { schema_version: 1, manifest_key: '//evil.example/m.json' },
+    { schema_version: 1, manifest_key: 'https://evil.example/m.json' },
+    { schema_version: 1, manifest_path: '//evil.example/m.json' },
+    { schema_version: 1, manifest_path: 'https://evil.example/m.json' },
+    { schema_version: 1, manifest_url: 'https://evil.example/m.json' },
+    { schema_version: 1, manifest_url: 'https://maps-delivery-production.up.railway.app@evil.example/m.json' },
+    { schema_version: 1, manifest_url: 'http://[bad' },
+    { schema_version: 1, manifest_key: ' manifests/2026-12-16.5/manifest.json ' },
+    { schema_version: 1, manifest_key: 'manifests/2026-12-16.5/manifest.json\n' },
+  ];
+
+  for (const ptr of hostilePointers) {
+    let fetchCount = 0;
+    const fakeFetch = async () => {
+      fetchCount += 1;
+      return { ok: true, status: 200, text: async () => JSON.stringify(ptr) };
+    };
+    await assert.rejects(() => loadManifest(ptrUrl, { fetchFn: fakeFetch }), CatalogError);
+    assert.equal(fetchCount, 1, `Hostile pointer must not perform follow-up fetch: ${JSON.stringify(ptr)}`);
+  }
+
+  // Fast-fail pointer redirect loops A -> A (1 fetch) and A -> B -> A (2 fetches)
+  let selfCount = 0;
+  await assert.rejects(
+    () =>
+      loadManifest(ptrUrl, {
+        fetchFn: async () => {
+          selfCount += 1;
+          return {
+            ok: true,
+            status: 200,
+            text: async () => JSON.stringify({ schema_version: 1, manifest_path: '/v1/maps/manifests/current.json' }),
+          };
+        },
+      }),
+    CatalogManifestError,
+  );
+  assert.equal(selfCount, 1);
+
+  let cycleCount = 0;
+  await assert.rejects(
+    () =>
+      loadManifest(ptrUrl, {
+        fetchFn: async (u) => {
+          cycleCount += 1;
+          const next = u.endsWith('current.json') ? '/v1/maps/manifests/b.json' : '/v1/maps/manifests/current.json';
+          return { ok: true, status: 200, text: async () => JSON.stringify({ schema_version: 1, manifest_path: next }) };
+        },
+      }),
+    CatalogManifestError,
+  );
+  assert.equal(cycleCount, 2);
+});
+
+test('validateManifest enforces lowercase sha256, trimmed asset.id, and valid asset.kind', () => {
+  const mUpper = makeFixtureManifest();
+  mUpper.assets[0].sha256 = 'A'.repeat(64);
+  assert.throws(() => validateManifest(mUpper), CatalogManifestError);
+
+  const mPadded = makeFixtureManifest();
+  mPadded.assets[0].id = ' basemap.global ';
+  assert.throws(() => validateManifest(mPadded), CatalogManifestError);
+
+  const mBogusKind = makeFixtureManifest();
+  mBogusKind.assets[0].kind = 'bogus';
+  assert.throws(() => validateManifest(mBogusKind), CatalogManifestError);
+});
+
+test('LayerManager handles shared sources, refuses unmanaged unmount, maps hillshade opacity, and FeatureSelector snapshots listeners', () => {
+  const sources = new Map([['base-src', { type: 'vector' }]]);
+  const layers = new Map([['basemap-water', { id: 'basemap-water', type: 'fill', source: 'base-src' }]]);
+  const paint = new Map();
+  const map = {
+    getSource: (id) => sources.get(id),
+    addSource: (id, def) => sources.set(id, def),
+    removeSource: (id) => sources.delete(id),
+    getLayer: (id) => layers.get(id),
+    addLayer: (def) => {
+      if (def.source && !sources.has(def.source)) throw new Error(`Missing source ${def.source} for layer ${def.id}`);
+      layers.set(def.id, def);
+    },
+    removeLayer: (id) => layers.delete(id),
+    setLayoutProperty: () => {},
+    setPaintProperty: (id, k, v) => {
+      const layer = layers.get(id);
+      if (layer?.type === 'hillshade' && k === 'fill-opacity') {
+        throw new Error('Invalid paint property "fill-opacity" for layer type "hillshade"');
+      }
+      paint.set(`${id}:${k}`, v);
+    },
+    setFilter: () => {},
+  };
+
+  const mgr = createLayerManager(map);
+  // Refuse removing unmanaged basemap layer
+  assert.equal(mgr.unmount('basemap-water'), false);
+  assert.equal(layers.has('basemap-water'), true);
+
+  // Shared-source lifecycle: mount A (defines source) & B (shares source), unmount A, reapplyAll, unmount B
+  mgr.mount({
+    id: 'shared-A',
+    sourceId: 'shared-src',
+    source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    layer: { id: 'shared-A', type: 'fill', source: 'shared-src' },
+  });
+  mgr.mount({
+    id: 'shared-B',
+    sourceId: 'shared-src',
+    layer: { id: 'shared-B', type: 'line', source: 'shared-src' },
+  });
+  assert.equal(mgr.unmount('shared-A'), true);
+  assert.equal(sources.has('shared-src'), true);
+
+  // Style reload clears map; reapplyAll must recreate shared-src before shared-B
+  sources.clear();
+  layers.clear();
+  assert.doesNotThrow(() => mgr.reapplyAll());
+  assert.equal(sources.has('shared-src'), true);
+  assert.equal(layers.has('shared-B'), true);
+
+  // Unmounting last consumer removes shared-src cleanly
+  assert.equal(mgr.unmount('shared-B'), true);
+  assert.equal(sources.has('shared-src'), false);
+
+  // hillshade setOpacity maps to hillshade-exaggeration (never fill-opacity)
+  mgr.mount({
+    id: 'l-hillshade',
+    sourceId: 'dem-src',
+    source: { type: 'raster-dem', tiles: ['https://example.com/{z}/{x}/{y}.png'] },
+    layer: { id: 'l-hillshade', type: 'hillshade', source: 'dem-src' },
+  });
+  assert.doesNotThrow(() => mgr.setOpacity('l-hillshade', 0.45));
+  assert.equal(paint.get('l-hillshade:hillshade-exaggeration'), 0.45);
+  assert.equal(paint.has('l-hillshade:fill-opacity'), false);
+
+  // FeatureSelector snapshot iteration prevents infinite loop on self-resubscribe
+  const sel = createFeatureSelector();
+  let calls = 0;
+  let unsub = () => {};
+  const cb = () => {
+    calls += 1;
+    unsub();
+    unsub = sel.onSelect(cb);
+  };
+  unsub = sel.onSelect(cb);
+  sel.select({ id: 'feat-1', properties: {} });
+  assert.equal(calls, 1);
+});
+

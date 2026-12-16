@@ -207,22 +207,37 @@ function getHarnGrids() {
   return { dlat: _dlatGrid, dlon: _dlonGrid };
 }
 
+// Match PROJ GenericShiftGrid boundary tolerance (1e-7 rad ~= 5.73e-6 deg)
+// so exact grid edge/corner points invert cleanly without boundary oscillation.
+const NEHPGN_EDGE_EPS_DEG = 1e-7 * RAD_TO_DEG;
+
+function isInsideHarnGrid(lonDeg, latDeg) {
+  return (
+    lonDeg >= NEHPGN_LON_MIN &&
+    lonDeg <= NEHPGN_LON_MAX &&
+    latDeg >= NEHPGN_LAT_MIN &&
+    latDeg <= NEHPGN_LAT_MAX
+  );
+}
+
 /**
  * Evaluate bilinear NAD83 -> WGS84 datum shift in degrees at (lonDeg, latDeg).
  * Returns [0, 0] outside the New England HARN grid (matching PROJ fallback [1]).
  */
 function sampleNehpgnShiftDeg(lonDeg, latDeg) {
   if (
-    lonDeg < NEHPGN_LON_MIN ||
-    lonDeg > NEHPGN_LON_MAX ||
-    latDeg < NEHPGN_LAT_MIN ||
-    latDeg > NEHPGN_LAT_MAX
+    lonDeg < NEHPGN_LON_MIN - NEHPGN_EDGE_EPS_DEG ||
+    lonDeg > NEHPGN_LON_MAX + NEHPGN_EDGE_EPS_DEG ||
+    latDeg < NEHPGN_LAT_MIN - NEHPGN_EDGE_EPS_DEG ||
+    latDeg > NEHPGN_LAT_MAX + NEHPGN_EDGE_EPS_DEG
   ) {
     return [0, 0];
   }
+  const clampedLon = Math.max(NEHPGN_LON_MIN, Math.min(NEHPGN_LON_MAX, lonDeg));
+  const clampedLat = Math.max(NEHPGN_LAT_MIN, Math.min(NEHPGN_LAT_MAX, latDeg));
   const { dlat, dlon } = getHarnGrids();
-  const colF = (lonDeg - NEHPGN_LON_MIN) / NEHPGN_STEP_DEG;
-  const rowF = (NEHPGN_LAT_MAX - latDeg) / NEHPGN_STEP_DEG;
+  const colF = (clampedLon - NEHPGN_LON_MIN) / NEHPGN_STEP_DEG;
+  const rowF = (NEHPGN_LAT_MAX - clampedLat) / NEHPGN_STEP_DEG;
 
   const c0 = Math.min(Math.floor(colF), NEHPGN_COLS - 2);
   const r0 = Math.min(Math.floor(rowF), NEHPGN_ROWS - 2);
@@ -253,10 +268,17 @@ function nad83ToWgs84(lonDeg, latDeg) {
 }
 
 function wgs84ToNad83(lonDeg, latDeg) {
+  const startedInside = isInsideHarnGrid(lonDeg, latDeg);
   let curLon = lonDeg;
   let curLat = latDeg;
   for (let iter = 0; iter < 10; iter += 1) {
-    const [dlon, dlat] = sampleNehpgnShiftDeg(curLon, curLat);
+    const evalLon = startedInside
+      ? Math.max(NEHPGN_LON_MIN, Math.min(NEHPGN_LON_MAX, curLon))
+      : curLon;
+    const evalLat = startedInside
+      ? Math.max(NEHPGN_LAT_MIN, Math.min(NEHPGN_LAT_MAX, curLat))
+      : curLat;
+    const [dlon, dlat] = sampleNehpgnShiftDeg(evalLon, evalLat);
     const nextLon = lonDeg - dlon;
     const nextLat = latDeg - dlat;
     if (Math.abs(nextLon - curLon) < 1e-14 && Math.abs(nextLat - curLat) < 1e-14) {
@@ -284,14 +306,30 @@ function assertLonLat(lon, lat, label) {
   }
 }
 
+function normalizeLongitude(lon) {
+  if (lon >= -180 && lon <= 180) return lon;
+  let wrapped = lon;
+  while (wrapped > 180) wrapped -= 360;
+  while (wrapped < -180) wrapped += 360;
+  return wrapped;
+}
+
 function nad83ToEpsg2249(lonDeg, latDeg) {
+  if (latDeg <= -89.999999) {
+    throw new RangeError(`wgs84ToEpsg2249: latitude near South Pole LCC singularity (${latDeg})`);
+  }
   const phi = latDeg * DEG_TO_RAD;
   const lam = lonDeg * DEG_TO_RAD;
   const rho = A_GRS80 * LCC_F * Math.pow(lccT(phi), LCC_N);
   const theta = LCC_N * (lam - LON0_RAD);
   const xM = X0_2249_M + rho * Math.sin(theta);
   const yM = Y0_2249_M + LCC_RHO0 - rho * Math.cos(theta);
-  return [xM * M_TO_US_SURVEY_FT, yM * M_TO_US_SURVEY_FT];
+  const easting = xM * M_TO_US_SURVEY_FT;
+  const northing = yM * M_TO_US_SURVEY_FT;
+  if (!Number.isFinite(easting) || !Number.isFinite(northing)) {
+    throw new RangeError(`wgs84ToEpsg2249: non-finite projected coordinates for (${lonDeg}, ${latDeg})`);
+  }
+  return [easting, northing];
 }
 
 function epsg2249ToNad83(eastingFtUS, northingFtUS) {
@@ -325,7 +363,8 @@ function epsg2249ToNad83(eastingFtUS, northingFtUS) {
  */
 export function wgs84ToEpsg2249(lon, lat) {
   assertLonLat(lon, lat, 'wgs84ToEpsg2249');
-  const [nadLon, nadLat] = wgs84ToNad83(lon, lat);
+  const normLon = normalizeLongitude(lon);
+  const [nadLon, nadLat] = wgs84ToNad83(normLon, lat);
   return nad83ToEpsg2249(nadLon, nadLat);
 }
 
@@ -352,8 +391,9 @@ export function epsg2249ToWgs84(eastingFtUS, northingFtUS) {
  */
 export function wgs84ToWebMercator(lon, lat) {
   assertLonLat(lon, lat, 'wgs84ToWebMercator');
+  const normLon = normalizeLongitude(lon);
   const clampedLat = Math.max(-MAX_WEB_MERCATOR_LAT, Math.min(MAX_WEB_MERCATOR_LAT, lat));
-  const x = R_MERC * lon * DEG_TO_RAD;
+  const x = R_MERC * normLon * DEG_TO_RAD;
   const y = R_MERC * Math.log(Math.tan(Math.PI / 4 + (clampedLat * DEG_TO_RAD) / 2));
   return [x, y];
 }

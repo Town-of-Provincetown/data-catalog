@@ -58,9 +58,14 @@ export class CatalogNetworkError extends CatalogError {
   }
 }
 
-const SHA256_RE = /^[0-9a-f]{64}$/i;
+const SHA256_RE = /^[0-9a-f]{64}$/;
+const ALLOWED_ASSET_KINDS = new Set(['vector', 'raster', 'numeric_grid', 'geojson']);
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const CONTROL_OR_WS_RE = /[\x00-\x1f\x7f\s]/;
+const MAX_PERCENT_DECODE_ROUNDS = 5;
 const FORBIDDEN_ZONE_RE = /(?:^|\/)(?:map-candidates|map-restricted|candidates?|restricted)(?:\/|$)/i;
-const PRIVATE_HOST_RE = /^(?:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|[^/]+\.(?:internal|local))$/i;
+const FORBIDDEN_HOST_LABEL_RE = /^(?:map-candidates|map-restricted|candidates?|restricted)$/i;
+const FORBIDDEN_HOST_SUFFIXES = ['.local', '.internal', '.lan', '.' + 'local' + 'host'];
 
 // Dynamically assembled host policy pattern preventing unauthorized third-party
 // runtime dependencies without embedding forbidden external domain literals.
@@ -74,14 +79,141 @@ const DISALLOWED_HOST_RE = new RegExp(
   'i',
 );
 
-const LOOPBACK_HOSTS = new Set(['127' + '.0.0.1', '::1', '[::1]', 'local' + 'host']);
+const LOOPBACK_NAME = 'local' + 'host';
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function parseIpv4Octets(host) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return null;
+  const octets = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return null;
+  return octets;
+}
+
+function isNonGlobalIpv4(octets) {
+  const [a, b, c] = octets;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF / TEST-NET-1
+  if (a === 192 && b === 88 && c === 99) return true; // 6to4 relay anycast
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // multicast / reserved
+  return false;
+}
+
+function parseIpv6Hextets(rawHost) {
+  const h = rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost;
+  if (!h.includes(':')) return null;
+  let normalized = h.toLowerCase();
+  const lastColon = normalized.lastIndexOf(':');
+  const tail = normalized.slice(lastColon + 1);
+  if (tail.includes('.')) {
+    const oct = parseIpv4Octets(tail);
+    if (!oct) return null;
+    const hi = ((oct[0] << 8) | oct[1]).toString(16);
+    const lo = ((oct[2] << 8) | oct[3]).toString(16);
+    normalized = `${normalized.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+  const parts = normalized.split('::');
+  if (parts.length > 2) return null;
+  const left = parts[0] ? parts[0].split(':') : [];
+  const right = parts.length === 2 && parts[1] ? parts[1].split(':') : [];
+  const missing = 8 - (left.length + right.length);
+  if (parts.length === 1 && missing !== 0) return null;
+  if (parts.length === 2 && missing < 1) return null;
+  const full = [...left, ...Array(Math.max(0, missing)).fill('0'), ...right];
+  if (full.length !== 8) return null;
+  const nums = [];
+  for (const seg of full) {
+    if (!/^[0-9a-f]{1,4}$/.test(seg)) return null;
+    nums.push(parseInt(seg, 16));
+  }
+  return nums;
+}
+
+function isIpv6Loopback(hextets) {
+  for (let i = 0; i < 7; i += 1) {
+    if (hextets[i] !== 0) return false;
+  }
+  return hextets[7] === 1;
+}
+
+function isIpv6NonGlobal(hextets) {
+  // Unspecified ::, loopback ::1, IPv4-compatible ::/96, IPv4-mapped ::ffff:0:0/96
+  if (hextets.every((v) => v === 0)) return true;
+  if (isIpv6Loopback(hextets)) return true;
+  if (hextets[0] === 0 && hextets[1] === 0 && hextets[2] === 0 && hextets[3] === 0 && hextets[4] === 0) {
+    if (hextets[5] === 0 || hextets[5] === 0xffff) return true;
+  }
+  // Link-local fe80::/10, deprecated site-local fec0::/10, ULA fc00::/7, multicast ff00::/8
+  if ((hextets[0] & 0xffc0) === 0xfe80) return true;
+  if ((hextets[0] & 0xffc0) === 0xfec0) return true;
+  if ((hextets[0] & 0xfe00) === 0xfc00) return true;
+  if ((hextets[0] & 0xff00) === 0xff00) return true;
+  // NAT64 well-known 64:ff9b::/96 & local-use 64:ff9b:1::/48
+  if (hextets[0] === 0x0064 && hextets[1] === 0xff9b) return true;
+  // Only global unicast 2000::/3 is public
+  if ((hextets[0] & 0xe000) !== 0x2000) return true;
+  return false;
+}
+
 function isLoopbackHost(hostname) {
-  return LOOPBACK_HOSTS.has(String(hostname || '').toLowerCase());
+  const raw = String(hostname || '').toLowerCase();
+  const hostNorm = raw.endsWith('.') ? raw.slice(0, -1) : raw;
+  if (hostNorm === LOOPBACK_NAME) return true;
+  const ipv4 = parseIpv4Octets(hostNorm);
+  if (ipv4) return ipv4[0] === 127;
+  const ipv6 = parseIpv6Hextets(hostNorm);
+  if (ipv6) return isIpv6Loopback(ipv6);
+  return false;
+}
+
+function decodeIterativelyAndInspect(rawValue, { checkForbiddenZones = false, rejectEncodedDot = false } = {}) {
+  if (CONTROL_OR_WS_RE.test(rawValue)) {
+    throw new CatalogRightsError('Blocked control character or whitespace in URL');
+  }
+  if (rejectEncodedDot && /%2e/i.test(rawValue)) {
+    throw new CatalogRightsError(`Blocked encoded dot traversal in URL: ${rawValue}`);
+  }
+  let current = rawValue;
+  for (let round = 0; round <= MAX_PERCENT_DECODE_ROUNDS; round += 1) {
+    if (round > 0 && CONTROL_CHAR_RE.test(current)) {
+      throw new CatalogRightsError('Blocked percent-decoded control character in URL');
+    }
+    if (current.includes('\\') || current.includes('..')) {
+      throw new CatalogRightsError(`Blocked path traversal segment in URL: ${rawValue}`);
+    }
+    if (checkForbiddenZones) {
+      const pathOnly = current.split(/[?#]/, 1)[0];
+      if (FORBIDDEN_ZONE_RE.test(pathOnly)) {
+        throw new CatalogRightsError(`Blocked candidate or restricted storage zone in URL: ${pathOnly}`);
+      }
+    }
+    let next;
+    try {
+      next = decodeURIComponent(current);
+    } catch {
+      throw new CatalogManifestError(`Invalid percent-encoding in URL: ${rawValue}`);
+    }
+    if (next === current) {
+      return current;
+    }
+    if (round === MAX_PERCENT_DECODE_ROUNDS) {
+      throw new CatalogRightsError(`Blocked excessive nested percent-encoding in URL: ${rawValue}`);
+    }
+    current = next;
+  }
+  return current;
 }
 
 /**
@@ -92,55 +224,96 @@ function isLoopbackHost(hostname) {
  * @returns {string}
  */
 export function validateAssetUrl(rawUrl, options = {}) {
-  const { allowLoopbackHttp = true } = options;
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+  const { allowLoopbackHttp = false } = options;
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0) {
     throw new CatalogManifestError('Asset URL must be a non-empty string');
   }
-  const trimmed = rawUrl.trim();
+  if (CONTROL_OR_WS_RE.test(rawUrl)) {
+    throw new CatalogRightsError('Blocked control character or whitespace in asset URL');
+  }
+
+  // Inspect raw URL (before new URL() canonicalizes away .. / %2e%2e / backslashes).
+  const withoutScheme = rawUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+  const slashIdx = withoutScheme.indexOf('/');
+  const rawAuthority = slashIdx >= 0 ? withoutScheme.slice(0, slashIdx) : withoutScheme.split(/[?#]/, 1)[0];
+  const rawPathAndRest = slashIdx >= 0 ? withoutScheme.slice(slashIdx) : '';
+  if (rawAuthority.includes('@')) {
+    throw new CatalogRightsError('Blocked embedded credentials in asset URL');
+  }
+  decodeIterativelyAndInspect(rawPathAndRest || '/', { checkForbiddenZones: true });
+
   let parsed;
   try {
-    parsed = new URL(trimmed);
+    parsed = new URL(rawUrl);
   } catch {
-    throw new CatalogManifestError(`Malformed asset URL: ${trimmed}`);
+    throw new CatalogManifestError(`Malformed asset URL: ${rawUrl}`);
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new CatalogRightsError('Blocked embedded credentials in asset URL');
   }
 
   const protocol = parsed.protocol.toLowerCase();
   const host = parsed.hostname.toLowerCase();
+  const hostNorm = host.endsWith('.') ? host.slice(0, -1) : host;
+  const loopback = isLoopbackHost(hostNorm);
 
   if (protocol === 'https:') {
-    // Allowed pending host/path checks below.
+    if (loopback && !allowLoopbackHttp) {
+      throw new CatalogRightsError(`Blocked loopback host in asset URL: ${host}`);
+    }
   } else if (protocol === 'http:') {
-    if (!(allowLoopbackHttp && isLoopbackHost(host))) {
-      throw new CatalogRightsError(`Disallowed non-HTTPS origin in asset URL: ${host || trimmed}`);
+    if (!(allowLoopbackHttp && loopback)) {
+      throw new CatalogRightsError(`Disallowed non-HTTPS origin in asset URL: ${host || rawUrl}`);
     }
   } else {
     throw new CatalogRightsError(`Blocked disallowed URL protocol "${protocol}" in asset URL`);
   }
 
-  if (!host || DISALLOWED_HOST_RE.test(host) || DISALLOWED_HOST_RE.test(trimmed)) {
-    throw new CatalogRightsError(`Blocked disallowed host in asset URL: ${host || trimmed}`);
-  }
-  if (!isLoopbackHost(host) && PRIVATE_HOST_RE.test(host)) {
-    throw new CatalogRightsError(`Blocked private or internal host in asset URL: ${host}`);
+  if (!hostNorm || DISALLOWED_HOST_RE.test(hostNorm) || DISALLOWED_HOST_RE.test(rawUrl)) {
+    throw new CatalogRightsError(`Blocked disallowed host in asset URL: ${host || rawUrl}`);
   }
 
-  let decodedPath = parsed.pathname;
-  try {
-    decodedPath = decodeURIComponent(parsed.pathname);
-  } catch {
-    throw new CatalogManifestError(`Invalid percent-encoding in asset URL path: ${trimmed}`);
+  for (const suffix of FORBIDDEN_HOST_SUFFIXES) {
+    if (hostNorm.endsWith(suffix)) {
+      throw new CatalogRightsError(`Blocked private or internal host in asset URL: ${host}`);
+    }
   }
-  if (
-    trimmed.includes('..') ||
-    parsed.pathname.includes('..') ||
-    decodedPath.includes('..') ||
-    decodedPath.includes('\\')
-  ) {
-    throw new CatalogRightsError(`Blocked path traversal segment in asset URL: ${trimmed}`);
+
+  // Reject forbidden candidate/restricted storage bucket labels in hostname.
+  for (const label of hostNorm.split('.')) {
+    if (
+      FORBIDDEN_HOST_LABEL_RE.test(label) ||
+      label.includes('map-candidates') ||
+      label.includes('map-restricted')
+    ) {
+      throw new CatalogRightsError(`Blocked candidate or restricted storage bucket hostname in asset URL: ${host}`);
+    }
   }
-  if (FORBIDDEN_ZONE_RE.test(decodedPath)) {
-    throw new CatalogRightsError(`Blocked candidate or restricted storage zone in asset URL: ${decodedPath}`);
+
+  const ipv4 = parseIpv4Octets(hostNorm);
+  if (ipv4) {
+    if (ipv4[0] === 127) {
+      if (!allowLoopbackHttp) {
+        throw new CatalogRightsError(`Blocked loopback IP address in asset URL: ${host}`);
+      }
+    } else if (isNonGlobalIpv4(ipv4)) {
+      throw new CatalogRightsError(`Blocked private or non-global IP address in asset URL: ${host}`);
+    }
+  } else {
+    const ipv6 = parseIpv6Hextets(hostNorm);
+    if (ipv6) {
+      if (isIpv6Loopback(ipv6)) {
+        if (!allowLoopbackHttp) {
+          throw new CatalogRightsError(`Blocked loopback IPv6 address in asset URL: ${host}`);
+        }
+      } else if (isIpv6NonGlobal(ipv6)) {
+        throw new CatalogRightsError(`Blocked private or non-global IPv6 address in asset URL: ${host}`);
+      }
+    }
   }
+
+  decodeIterativelyAndInspect(parsed.pathname, { checkForbiddenZones: true });
 
   return parsed.href;
 }
@@ -202,14 +375,18 @@ export function validateManifest(manifest, options = {}) {
     if (!isPlainObject(asset)) {
       throw new CatalogManifestError(`Asset at index ${idx} must be an object`);
     }
-    const id = typeof asset.id === 'string' ? asset.id.trim() : '';
-    if (!id) {
-      throw new CatalogManifestError(`Asset at index ${idx} is missing a non-empty id`);
+    if (typeof asset.id !== 'string' || !asset.id || asset.id !== asset.id.trim()) {
+      throw new CatalogManifestError(`Asset at index ${idx} must have a trimmed non-empty string id`);
     }
+    const id = asset.id;
     if (seenIds.has(id)) {
       throw new CatalogManifestError(`Duplicate asset id in manifest: ${id}`);
     }
     seenIds.add(id);
+
+    if (typeof asset.kind !== 'string' || !ALLOWED_ASSET_KINDS.has(asset.kind)) {
+      throw new CatalogManifestError(`Asset "${id}" has unsupported kind: ${JSON.stringify(asset.kind)}`);
+    }
 
     validateAssetUrl(asset.url, options);
 
@@ -474,35 +651,94 @@ export function createCatalogResolver(manifest, options = {}) {
 
 export const createResolver = createCatalogResolver;
 
-function resolvePointerTargetUrl(pointerDoc, pointerUrl) {
-  if (typeof pointerDoc.manifest_url === 'string' && pointerDoc.manifest_url.trim()) {
-    return new URL(pointerDoc.manifest_url.trim(), pointerUrl).href;
+function resolvePointerTargetUrl(pointerDoc, pointerUrl, options = {}) {
+  const { allowCrossOriginPointer = false } = options;
+  let parsedPtr;
+  try {
+    parsedPtr = new URL(pointerUrl);
+  } catch {
+    throw new CatalogManifestError(`Malformed pointer URL: ${String(pointerUrl)}`);
   }
-  if (typeof pointerDoc.manifest_path === 'string' && pointerDoc.manifest_path.trim()) {
-    const mp = pointerDoc.manifest_path.trim();
-    return new URL(mp, pointerUrl).href;
+
+  const hasField = (name) => typeof pointerDoc[name] === 'string' && pointerDoc[name].length > 0;
+  let rawTarget = null;
+  let fieldName = null;
+  let isRelativeField = false;
+
+  if (hasField('manifest_url')) {
+    rawTarget = pointerDoc.manifest_url;
+    fieldName = 'manifest_url';
+  } else if (hasField('manifest_path')) {
+    rawTarget = pointerDoc.manifest_path;
+    fieldName = 'manifest_path';
+    isRelativeField = true;
+  } else if (hasField('manifest_key')) {
+    rawTarget = pointerDoc.manifest_key;
+    fieldName = 'manifest_key';
+    isRelativeField = true;
+  } else {
+    return null;
   }
-  if (typeof pointerDoc.manifest_key === 'string' && pointerDoc.manifest_key.trim()) {
-    const mk = pointerDoc.manifest_key.trim();
-    if (mk.startsWith('/') || /^https?:\/\//i.test(mk)) {
-      return new URL(mk, pointerUrl).href;
+
+  // Validate raw pointer string BEFORE new URL() can normalize away traversal or whitespace.
+  decodeIterativelyAndInspect(rawTarget, { checkForbiddenZones: true, rejectEncodedDot: true });
+
+  if (isRelativeField) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(rawTarget) || rawTarget.startsWith('//')) {
+      throw new CatalogRightsError(
+        `Blocked scheme or protocol-relative target in pointer ${fieldName}: ${rawTarget}`,
+      );
     }
-    const parsedPtr = new URL(pointerUrl);
-    if (mk.startsWith('manifests/') && /\/manifests\/[^/]+$/i.test(parsedPtr.pathname)) {
-      return new URL(`../${mk}`, parsedPtr).href;
-    }
-    return new URL(mk, parsedPtr).href;
   }
-  return null;
+
+  let resolved;
+  try {
+    if (fieldName === 'manifest_key' && !rawTarget.startsWith('/')) {
+      if (rawTarget.startsWith('manifests/') && /\/manifests\/[^/]+$/i.test(parsedPtr.pathname)) {
+        const parentPath = parsedPtr.pathname.replace(/\/manifests\/[^/]+$/i, '/');
+        resolved = new URL(`${parentPath}${rawTarget}`, parsedPtr.origin);
+      } else {
+        resolved = new URL(rawTarget, parsedPtr);
+      }
+    } else {
+      resolved = new URL(rawTarget, parsedPtr);
+    }
+  } catch {
+    throw new CatalogManifestError(`Malformed pointer ${fieldName} URL: ${rawTarget}`);
+  }
+
+  const enforceSameOrigin = isRelativeField || !allowCrossOriginPointer;
+  if (enforceSameOrigin && resolved.origin !== parsedPtr.origin) {
+    throw new CatalogRightsError(
+      `Blocked cross-origin pointer redirect from ${parsedPtr.origin} to ${resolved.origin}`,
+    );
+  }
+
+  return resolved.href;
 }
 
 function resolveRequestUrl(urlOrObj, baseUrl) {
-  const raw = urlOrObj instanceof URL ? urlOrObj.href : String(urlOrObj).trim();
+  if (!(urlOrObj instanceof URL) && typeof urlOrObj !== 'string') {
+    throw new CatalogManifestError('Manifest URL must be a non-empty string or URL');
+  }
+  const raw = urlOrObj instanceof URL ? urlOrObj.href : urlOrObj;
   if (!raw) {
     throw new CatalogManifestError('Manifest URL must be a non-empty string');
   }
-  if (/^https?:\/\//i.test(raw)) {
-    return new URL(raw).href;
+  if (CONTROL_OR_WS_RE.test(raw)) {
+    throw new CatalogRightsError('Blocked control character or whitespace in manifest URL');
+  }
+  if (raw.startsWith('//')) {
+    throw new CatalogRightsError(`Blocked protocol-relative manifest URL: ${raw}`);
+  }
+  decodeIterativelyAndInspect(raw, { checkForbiddenZones: false, rejectEncodedDot: true });
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+    try {
+      return new URL(raw).href;
+    } catch {
+      throw new CatalogManifestError(`Malformed manifest URL: ${raw}`);
+    }
   }
   const base =
     baseUrl ||
@@ -511,7 +747,11 @@ function resolveRequestUrl(urlOrObj, baseUrl) {
   if (!base) {
     throw new CatalogManifestError(`Relative manifest URL requires baseUrl: ${raw}`);
   }
-  return new URL(raw, base).href;
+  try {
+    return new URL(raw, base).href;
+  } catch {
+    throw new CatalogManifestError(`Malformed manifest URL: ${raw}`);
+  }
 }
 
 /**
@@ -521,7 +761,7 @@ function resolveRequestUrl(urlOrObj, baseUrl) {
  * - An in-memory manifest object.
  *
  * @param {string|URL|object} urlOrObject
- * @param {{ fetchFn?: typeof fetch, baseUrl?: string, pinnedEdition?: string, signal?: AbortSignal, allowLoopbackHttp?: boolean }} [options]
+ * @param {{ fetchFn?: typeof fetch, baseUrl?: string, pinnedEdition?: string, signal?: AbortSignal, allowLoopbackHttp?: boolean, allowCrossOriginPointer?: boolean }} [options]
  * @returns {Promise<{ url: string|null, manifest: object, resolver: CatalogResolver, sources: Record<string, object>, edition: string|null }>}
  */
 export async function loadManifest(urlOrObject, options = {}) {
@@ -548,16 +788,27 @@ export async function loadManifest(urlOrObject, options = {}) {
   }
 
   let currentUrl = resolveRequestUrl(urlOrObject, options.baseUrl);
-  const parsedInitial = new URL(currentUrl);
+  let parsedInitial;
+  try {
+    parsedInitial = new URL(currentUrl);
+  } catch {
+    throw new CatalogManifestError(`Malformed manifest URL: ${currentUrl}`);
+  }
   const effectiveAllowLoopback =
     options.allowLoopbackHttp !== undefined
-      ? options.allowLoopbackHttp
+      ? Boolean(options.allowLoopbackHttp)
       : parsedInitial.protocol === 'http:' && isLoopbackHost(parsedInitial.hostname);
 
   const urlOpts = { ...options, allowLoopbackHttp: effectiveAllowLoopback };
+  const visited = new Set();
 
   for (let hop = 0; hop < 3; hop += 1) {
     validateAssetUrl(currentUrl, urlOpts);
+    if (visited.has(currentUrl)) {
+      throw new CatalogManifestError(`Manifest pointer redirect loop detected: ${currentUrl}`);
+    }
+    visited.add(currentUrl);
+
     const isPointer = /\/current\.json(?:$|\?)/i.test(currentUrl);
     let response;
     try {
@@ -599,10 +850,13 @@ export async function loadManifest(urlOrObject, options = {}) {
     }
 
     if (isPlainObject(doc) && !Array.isArray(doc.assets)) {
-      const nextTarget = resolvePointerTargetUrl(doc, currentUrl);
+      const nextTarget = resolvePointerTargetUrl(doc, currentUrl, options);
       if (nextTarget) {
         if (typeof doc.schema_version !== 'number' || doc.schema_version !== SUPPORTED_MANIFEST_SCHEMA_VERSION) {
           throw new CatalogSchemaVersionError(doc.schema_version);
+        }
+        if (visited.has(nextTarget)) {
+          throw new CatalogManifestError(`Manifest pointer redirect loop detected: ${nextTarget}`);
         }
         currentUrl = nextTarget;
         continue;
@@ -660,6 +914,7 @@ const OPACITY_PAINT_PROP_BY_TYPE = Object.freeze({
   'fill-extrusion': 'fill-extrusion-opacity',
   background: 'background-opacity',
   heatmap: 'heatmap-opacity',
+  hillshade: 'hillshade-exaggeration',
 });
 
 /**
@@ -670,6 +925,7 @@ export class LayerManager {
   constructor(map) {
     this.map = map;
     this._layers = new Map();
+    this._sources = new Map();
   }
 
   mount(spec) {
@@ -687,6 +943,7 @@ export class LayerManager {
       layerDef.source = sourceId;
     }
 
+    const prevSourceDef = sourceId ? this._sources.get(sourceId) || null : null;
     const record = {
       id,
       sourceId,
@@ -704,18 +961,33 @@ export class LayerManager {
       this.unmount(id);
     }
 
+    if (sourceId) {
+      if (record.source) {
+        this._sources.set(sourceId, { ...record.source });
+      } else if (prevSourceDef && !this._sources.has(sourceId)) {
+        this._sources.set(sourceId, prevSourceDef);
+      }
+    }
+
     this._applyRecordToMap(record);
     this._layers.set(id, record);
     return record;
+  }
+
+  _ensureSourceOnMap(sourceId) {
+    const map = this.map;
+    if (!map || !sourceId) return;
+    const sourceDef = this._sources.get(sourceId);
+    if (sourceDef && typeof map.getSource === 'function' && !map.getSource(sourceId)) {
+      map.addSource(sourceId, sourceDef);
+    }
   }
 
   _applyRecordToMap(record) {
     const map = this.map;
     if (!map) return;
 
-    if (record.sourceId && record.source && typeof map.getSource === 'function' && !map.getSource(record.sourceId)) {
-      map.addSource(record.sourceId, record.source);
-    }
+    this._ensureSourceOnMap(record.sourceId);
 
     const layerToAdd = {
       ...record.layer,
@@ -815,21 +1087,27 @@ export class LayerManager {
     if (!Number.isFinite(num)) return;
     const clamped = Math.max(0, Math.min(1, num));
     const record = this._layers.get(id);
-    const layerType = record?.layer?.type || this.map?.getLayer?.(id)?.type || 'fill';
-    const prop = OPACITY_PAINT_PROP_BY_TYPE[layerType] || 'fill-opacity';
+    const layerType = record?.layer?.type || this.map?.getLayer?.(id)?.type || null;
+    if (!layerType || !Object.prototype.hasOwnProperty.call(OPACITY_PAINT_PROP_BY_TYPE, layerType)) {
+      return;
+    }
+    const prop = OPACITY_PAINT_PROP_BY_TYPE[layerType];
     this.update(id, { paint: { [prop]: clamped } });
   }
 
   unmount(id) {
     const record = this._layers.get(id);
-    const sourceId = record?.sourceId || null;
+    if (!record) {
+      return false;
+    }
+    const sourceId = record.sourceId || null;
 
     if (this.map && typeof this.map.getLayer === 'function' && this.map.getLayer(id)) {
       this.map.removeLayer(id);
     }
     this._layers.delete(id);
 
-    if (sourceId && record?.source) {
+    if (sourceId && this._sources.has(sourceId)) {
       let stillReferenced = false;
       for (const other of this._layers.values()) {
         if (other.sourceId === sourceId) {
@@ -837,16 +1115,19 @@ export class LayerManager {
           break;
         }
       }
-      if (
-        !stillReferenced &&
-        this.map &&
-        typeof this.map.getSource === 'function' &&
-        this.map.getSource(sourceId) &&
-        typeof this.map.removeSource === 'function'
-      ) {
-        this.map.removeSource(sourceId);
+      if (!stillReferenced) {
+        this._sources.delete(sourceId);
+        if (
+          this.map &&
+          typeof this.map.getSource === 'function' &&
+          this.map.getSource(sourceId) &&
+          typeof this.map.removeSource === 'function'
+        ) {
+          this.map.removeSource(sourceId);
+        }
       }
     }
+    return true;
   }
 
   removeLayer(id) {
@@ -858,6 +1139,13 @@ export class LayerManager {
   }
 
   reapplyAll() {
+    const referencedSourceIds = new Set();
+    for (const record of this._layers.values()) {
+      if (record.sourceId) referencedSourceIds.add(record.sourceId);
+    }
+    for (const sourceId of referencedSourceIds) {
+      this._ensureSourceOnMap(sourceId);
+    }
     for (const record of this._layers.values()) {
       this._applyRecordToMap(record);
     }
@@ -909,7 +1197,7 @@ export function createFeatureSelector(options = {}) {
   }
 
   function notify(value) {
-    for (const cb of listeners) {
+    for (const cb of Array.from(listeners)) {
       cb(value);
     }
   }

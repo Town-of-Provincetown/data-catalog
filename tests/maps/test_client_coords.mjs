@@ -109,3 +109,40 @@ test('outside New England HARN grid uses zero-shift fallback cleanly', () => {
   assert.ok(Math.abs(lon - -80.0) < 1e-10);
   assert.ok(Math.abs(lat - 35.0) < 1e-10);
 });
+
+test('HARN grid boundary edges and corners converge to <=1e-13 deg without oscillation', () => {
+  const boundaryPts = [
+    [-75.0, 43.0],
+    [-69.0, 40.0],
+    [-69.0, 43.0],
+    [-75.0, 40.0],
+    [-75.0, 46.0],
+    [-69.0, 46.0],
+    [-71.5, 45.999999999],
+    [-69.000000001, 42.5],
+    [-74.999999999, 42.5],
+    [-71.5, 40.000000001],
+  ];
+  for (const [lon, lat] of boundaryPts) {
+    const [e, n] = coords.wgs84ToEpsg2249(lon, lat);
+    const [lonRt, latRt] = coords.epsg2249ToWgs84(e, n);
+    assert.ok(
+      Math.abs(lonRt - lon) <= 1e-13 && Math.abs(latRt - lat) <= 1e-13,
+      `Boundary point (${lon}, ${lat}) drift=(${lonRt - lon}, ${latRt - lat})`,
+    );
+  }
+});
+
+test('wrapped longitudes normalize into [-180, 180] and South Pole singularity throws RangeError', () => {
+  const [eNorm, nNorm] = coords.wgs84ToEpsg2249(-70.1843, 42.05);
+  const [eWrap, nWrap] = coords.wgs84ToEpsg2249(289.8157, 42.05);
+  assert.ok(Math.hypot(eWrap - eNorm, nWrap - nNorm) <= 1e-6);
+
+  const [mxNorm, myNorm] = coords.wgs84ToWebMercator(-70.1843, 42.05);
+  const [mxWrap, myWrap] = coords.wgs84ToWebMercator(289.8157, 42.05);
+  assert.ok(Math.hypot(mxWrap - mxNorm, myWrap - myNorm) <= 1e-6);
+
+  assert.throws(() => coords.wgs84ToEpsg2249(-70.18, -90), RangeError);
+  assert.throws(() => coords.wgs84ToEpsg2249(-70.18, -89.9999995), RangeError);
+});
+

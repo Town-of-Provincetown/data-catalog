@@ -6,6 +6,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -44,6 +45,7 @@ def _healthy_api_fixtures(now_dt: datetime) -> dict[str, dict]:
     kpvc_iso = (now_dt - timedelta(minutes=25)).strftime("%Y-%m-%dT%H:%M:%SZ")
     day_hm = now_dt.strftime("%Y-%m-%d %H:%M")
     return {
+        **{key: {"status_code": 200} for key in EXPECTED_FEEDS if key.startswith("forecast.")},
         "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow": {
             "status_code": 200,
             "body": {
@@ -149,6 +151,7 @@ class ForecastMonitoringTests(unittest.TestCase):
         }
         skew_rep = run_operational_monitor(
             forecasts_root=FORECASTS_ROOT,
+            feed_filter="wind.observed",
             fixture_map=skew_fixtures,
             previous_report=base,
             check_upstream=False,
@@ -158,16 +161,26 @@ class ForecastMonitoringTests(unittest.TestCase):
         self.assertIn("Clock skew rejected", skew_rep["feeds"]["wind.observed"]["failure_reason"])
 
         # 5) Delayed forecast warning while still unexpired, then stale past expires_at
-        delayed_rep = run_operational_monitor(
+        delayed_now = run_dt + timedelta(hours=11)
+        delayed_fixtures = _healthy_api_fixtures(delayed_now)
+        delayed_hrrr = run_operational_monitor(
             forecasts_root=FORECASTS_ROOT,
-            fixture_map=_healthy_api_fixtures(run_dt + timedelta(hours=11)),
+            feed_filter="forecast.wind.hrrr",
+            fixture_map=delayed_fixtures,
             check_upstream=False,
-            now_dt=run_dt + timedelta(hours=11),
+            now_dt=delayed_now,
         )
-        self.assertEqual(delayed_rep["feeds"]["forecast.wind.hrrr"]["status"], "stale")
-        self.assertEqual(delayed_rep["feeds"]["forecast.wind.gfs"]["status"], "fresh")
-        self.assertTrue(delayed_rep["feeds"]["forecast.wind.gfs"]["warning"])
-        self.assertTrue(delayed_rep["feeds"]["forecast.wind.gfs"]["checks"]["delayed_cycle"])
+        delayed_gfs = run_operational_monitor(
+            forecasts_root=FORECASTS_ROOT,
+            feed_filter="forecast.wind.gfs",
+            fixture_map=delayed_fixtures,
+            check_upstream=False,
+            now_dt=delayed_now,
+        )
+        self.assertEqual(delayed_hrrr["feeds"]["forecast.wind.hrrr"]["status"], "stale")
+        self.assertEqual(delayed_gfs["feeds"]["forecast.wind.gfs"]["status"], "fresh")
+        self.assertTrue(delayed_gfs["feeds"]["forecast.wind.gfs"]["warning"])
+        self.assertTrue(delayed_gfs["feeds"]["forecast.wind.gfs"]["checks"]["delayed_cycle"])
 
     def test_partial_download_simulation_rejection_and_overdue_checks(self) -> None:
         now_dt = datetime(2026, 12, 15, 1, 0, tzinfo=timezone.utc)
@@ -283,6 +296,41 @@ class ForecastMonitoringTests(unittest.TestCase):
             )
             self.assertIn("operational_summary", res)
             self.assertEqual(res["operational_summary"]["total_feeds"], 15)
+
+    def test_check_upstream_false_partial_fixture_map_makes_no_network_calls(self) -> None:
+        idx = json.loads((FORECASTS_ROOT / "index.json").read_text(encoding="utf-8"))
+        run_dt = datetime.fromisoformat(idx["datasets"]["forecast.wind.gfs"]["run_time"].replace("Z", "+00:00"))
+        now_dt = run_dt + timedelta(hours=6)
+        partial_fixtures = {
+            k: v for k, v in _healthy_api_fixtures(now_dt).items() if not k.startswith("forecast.")
+        }
+        with patch("forecast.monitor.urllib.request.urlopen", side_effect=AssertionError("Unexpected live network call")) as mock_open:
+            rep = run_operational_monitor(
+                forecasts_root=FORECASTS_ROOT,
+                feed_filter="forecast.wind.gfs",
+                fixture_map=partial_fixtures,
+                check_upstream=False,
+                now_dt=now_dt,
+            )
+            mock_open.assert_not_called()
+        validate_health_report(rep)
+        self.assertEqual(rep["summary"]["total_feeds"], 1)
+        self.assertEqual(rep["summary"]["fresh"], 1)
+        self.assertEqual(rep["feeds"]["forecast.wind.gfs"]["status"], "fresh")
+
+        override_fixtures = {**partial_fixtures, "forecast.wind.gfs": {"status_code": 503}}
+        with patch("forecast.monitor.urllib.request.urlopen", side_effect=AssertionError("Unexpected live network call")) as mock_open:
+            fail_rep = run_operational_monitor(
+                forecasts_root=FORECASTS_ROOT,
+                feed_filter="forecast.wind.gfs",
+                fixture_map=override_fixtures,
+                check_upstream=False,
+                now_dt=now_dt,
+            )
+            mock_open.assert_not_called()
+        validate_health_report(fail_rep)
+        self.assertEqual(fail_rep["feeds"]["forecast.wind.gfs"]["status"], "provider_failure")
+        self.assertEqual(fail_rep["feeds"]["forecast.wind.gfs"]["http_status"], 503)
 
 
 if __name__ == "__main__":

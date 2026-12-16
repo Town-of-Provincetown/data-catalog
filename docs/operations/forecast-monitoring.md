@@ -57,7 +57,7 @@ Target a single feed or trigger an outage drill (`simulated_outage: true`):
 python -B -m forecast.cli monitor --feed forecast.wind.gfs --simulate-outage forecast.wind.gfs --output /tmp/drill-health.json
 ```
 
-Use the [Railway runbook](../../deploy/railway/catalog/README.md) to rerun a scheduled check or refresh. The manual GitHub workflows use their own checkout and can redeploy Pages. The outage drill below skips deployment.
+Use the [Railway runbook](../../deploy/railway/catalog/README.md) to rerun a scheduled check or refresh. The manual GitHub workflows (`forecast-monitor.yml`, `forecast-refresh.yml`, `catalog-health.yml`) upload isolated candidate artifacts only and never deploy GitHub Pages; only `.github/workflows/catalog-pages.yml` publishes to GitHub Pages. The outage drill below produces a candidate artifact marked `simulated_outage: true` that release validation refuses to publish.
 
 ```bash
 gh workflow run forecast-monitor.yml -f simulate_outage=forecast.wind.gfs
@@ -80,6 +80,14 @@ python -B -m forecast.cli rollback --dataset forecast.wind.gfs
 # Then re-run operational health check:
 python -B -m forecast.cli monitor --output browser/data/operational-health.json
 ```
+
+## Preserving Verified Forecast Cycles Across Pages Builds
+
+Before staging a release, `.github/workflows/catalog-pages.yml` captures and verifies the live GitHub Pages root (`scripts/pages_snapshot.py`) and checks all forecast pointers, checksums, manifests, and subsets (`scripts/release_catalog.py`).
+
+- **Pinned forecast releases (`forecast/release-candidate.json`)**: `scripts/forecast_candidate.py apply` verifies the immutable refresh run ID, commit SHA, artifact ID, SHA-256 digest, non-outage health report, and strict live expiry before substituting the new cycles into `browser/data/`.
+- **Routine catalog or code deployments**: when `forecast/release-candidate.json` is absent, `scripts/catalog-pages.sh` preserves any newer verified live forecast cycles (and newer non-outage `operational-health.json`) from the captured `prior` snapshot via `forecast.snapshot.restore` and verifies structural integrity, non-dropped datasets, monotonic `current_run`, and run immutability with `scripts/release_catalog.py --allow-expired-baseline`.
+- **Stale-writer and rollback protection**: `forecast/publisher.py` refuses older `run_id` values and preserves existing verified cycle bytes untouched, while `catalog-pages.yml` verifies live `/staging/` before production deployment and automatically tags `production-hold` and restores the verified preview snapshot if post-guard deployment or live verification fails.
 
 ## V4 Observation Feeds (`#145`)
 

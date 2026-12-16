@@ -2,9 +2,9 @@ name: Catalog checks
 
 on:
   pull_request:
-    branches: [production]
+    branches: [development, staging, production]
   push:
-    branches: [production]
+    branches: [development, staging, production]
   workflow_dispatch:
 
 permissions:
@@ -28,3 +28,33 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
       - run: python -m scripts.catalog ${{ matrix.check }}
+
+  preview:
+    permissions:
+      actions: read
+      contents: read
+    if: >-
+      (github.event_name == 'push' && (github.ref_name == 'development' || github.ref_name == 'staging' || github.ref_name == 'production')) ||
+      (github.event_name == 'pull_request' && github.base_ref == 'production') ||
+      github.event_name == 'workflow_dispatch'
+    needs: catalog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt
+      - run: bash scripts/verify-preview.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: browser
+          if-no-files-found: error
+          retention-days: 7

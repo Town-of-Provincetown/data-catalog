@@ -34,7 +34,7 @@ railway run --no-local --project "${RAILWAY_PROJECT_ID:?Set the data-catalog pro
   python -B -m deploy.railway.catalog.review --out "$review_dir/data"
 ```
 
-The command verifies the data in a new directory outside the checkout. It stops if the health report covers different forecast cycles. Wait for the next monitor run or trigger one after refresh. Compare the health timestamps and warnings, verify every proposed cycle is current, and keep expired or missing data out of any release. The release owner controls review and Pages publication. A download grants no permission to publish. Existing GitHub manual workflows can redeploy the entire site and use their own checkout.
+The command verifies the data in a new directory outside the checkout. It stops if the health report covers different forecast cycles. Wait for the next monitor run or trigger one after refresh. Compare the health timestamps and warnings, verify every proposed cycle is current, and keep expired or missing data out of any release. The release owner controls review and Pages publication. A download grants no permission to publish. Manual GitHub workflows upload isolated candidate artifacts from their selected checkout; only `.github/workflows/catalog-pages.yml` publishes to GitHub Pages.
 
 ## Rebuild and deploy
 

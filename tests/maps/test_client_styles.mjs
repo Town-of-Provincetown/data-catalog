@@ -126,3 +126,60 @@ test('Satellite direct-access providers, Terrain NAVD88 metadata, and invalid st
   assert.equal(fallback.metadata.fallbackApplied, true);
   assert.equal(STYLE_CATALOG.forecast.id, 'forecast');
 });
+
+test('Nautical soundings read S-57 VALSOU with DEPTH fallback, filter nulls, and guard DRVAL2 to-number', () => {
+  const styleFt = buildStyle('nautical', { depthUnit: 'ft' });
+  const soundg = styleFt.layers.find((l) => l.id === 'nautical-soundg-label');
+  assert.ok(soundg, 'Missing nautical-soundg-label layer');
+  assert.deepEqual(soundg.filter, [
+    'any',
+    ['all', ['has', 'VALSOU'], ['!=', ['get', 'VALSOU'], null]],
+    ['all', ['has', 'DEPTH'], ['!=', ['get', 'DEPTH'], null]],
+  ]);
+  const textExprJson = JSON.stringify(soundg.layout['text-field']);
+  assert.ok(textExprJson.includes('"VALSOU"'), 'Sounding text-field must read S-57 VALSOU');
+  assert.ok(textExprJson.includes('"DEPTH"'), 'Sounding text-field must keep DEPTH fallback');
+  assert.ok(
+    textExprJson.includes('["to-number",["coalesce",["get","VALSOU"],["get","DEPTH"]],0]'),
+    `Expected safe to-number fallback in sounding text-field, got ${textExprJson}`,
+  );
+
+  const depare = styleFt.layers.find((l) => l.id === 'nautical-depare-fill');
+  assert.ok(depare, 'Missing nautical-depare-fill layer');
+  const depareJson = JSON.stringify(depare.paint['fill-color']);
+  assert.ok(
+    depareJson.includes('["to-number",["coalesce",["get","DRVAL2"],999],999]'),
+    `Expected safe 3-arg to-number fallback on DRVAL2, got ${depareJson}`,
+  );
+
+  // Depth unit alias normalization (meters / meter -> m)
+  const updates = [];
+  const fakeMap = {
+    getLayer: () => ({ id: 'nautical-soundg-label' }),
+    setLayoutProperty: (id, prop, val) => updates.push({ id, prop, val }),
+  };
+  assert.equal(applyDepthUnit(fakeMap, 'meters'), 'm');
+  assert.equal(applyDepthUnit(fakeMap, 'meter'), 'm');
+  assert.equal(buildStyle('nautical', { depthUnit: 'meters' }).metadata.depthUnit, 'm');
+  assert.ok(JSON.stringify(updates[0].val).includes(' m'));
+  assert.ok(JSON.stringify(updates[0].val).includes('"VALSOU"'));
+});
+
+test('Satellite fallback uses high-contrast navColor and non-string style IDs flag fallbackApplied', () => {
+  const satLive = buildStyle('satellite', { imageryUnavailable: false });
+  const navLive = satLive.layers.find((l) => l.id === 'satellite-nav-aids-label');
+  assert.equal(navLive.paint['text-color'], '#fef08a');
+
+  const satFallback = buildStyle('satellite', { imageryUnavailable: true });
+  const navFallback = satFallback.layers.find((l) => l.id === 'satellite-nav-aids-label');
+  assert.equal(navFallback.paint['text-color'], '#0f4c81');
+
+  for (const badNonString of [123, {}, [], true]) {
+    const meta = getStyleMetadata(badNonString);
+    assert.equal(meta.id, 'forecast');
+    assert.equal(meta.fallbackApplied, true, `Expected fallbackApplied=true for ${JSON.stringify(badNonString)}`);
+  }
+  assert.equal(getStyleMetadata(undefined).fallbackApplied, false);
+  assert.equal(getStyleMetadata(null).fallbackApplied, false);
+});
+

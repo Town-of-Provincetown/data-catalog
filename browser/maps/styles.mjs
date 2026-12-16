@@ -198,11 +198,20 @@ export const STYLE_CATALOG = Object.freeze({
 export const STYLES = STYLE_CATALOG;
 
 function normalizeStyleId(rawId) {
-  const key = typeof rawId === 'string' ? rawId.trim().toLowerCase() : '';
+  if (rawId === undefined || rawId === null) {
+    return { id: DEFAULT_STYLE_ID, fallbackApplied: false };
+  }
+  if (typeof rawId !== 'string') {
+    return { id: DEFAULT_STYLE_ID, fallbackApplied: true };
+  }
+  const key = rawId.trim().toLowerCase();
+  if (!key) {
+    return { id: DEFAULT_STYLE_ID, fallbackApplied: false };
+  }
   if (Object.prototype.hasOwnProperty.call(STYLE_CATALOG, key)) {
     return { id: key, fallbackApplied: false };
   }
-  return { id: DEFAULT_STYLE_ID, fallbackApplied: Boolean(rawId !== undefined && rawId !== null && key !== '') };
+  return { id: DEFAULT_STYLE_ID, fallbackApplied: true };
 }
 
 /**
@@ -282,18 +291,25 @@ function pickUsedSources(allSources, layers) {
   return used;
 }
 
+function normalizeDepthUnit(unit = 'ft') {
+  const u = typeof unit === 'string' ? unit.trim().toLowerCase() : '';
+  if (u === 'm' || u === 'meter' || u === 'meters') return 'm';
+  return 'ft';
+}
+
 function depthSoundingTextField(unit = 'ft') {
-  const normalized = String(unit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
+  const normalized = normalizeDepthUnit(unit);
+  const depthMetersExpr = ['to-number', ['coalesce', ['get', 'VALSOU'], ['get', 'DEPTH']], 0];
   if (normalized === 'm') {
     return [
       'concat',
-      ['to-string', ['/', ['round', ['*', ['to-number', ['get', 'DEPTH']], 10]], 10]],
+      ['to-string', ['/', ['round', ['*', depthMetersExpr, 10]], 10]],
       ' m',
     ];
   }
   return [
     'concat',
-    ['to-string', ['round', ['*', ['to-number', ['get', 'DEPTH']], 3.28084]]],
+    ['to-string', ['round', ['*', depthMetersExpr, 3.28084]]],
     ' ft',
   ];
 }
@@ -724,7 +740,7 @@ function buildNauticalLayers(depthUnit = 'ft') {
       paint: {
         'fill-color': [
           'step',
-          ['to-number', ['coalesce', ['get', 'DRVAL2'], 999]],
+          ['to-number', ['coalesce', ['get', 'DRVAL2'], 999], 999],
           '#d2e4eb',
           2,
           '#dfedf2',
@@ -844,6 +860,11 @@ function buildNauticalLayers(depthUnit = 'ft') {
       source: 'basemap.nautical-enc-detail',
       'source-layer': 'soundg',
       minzoom: 11,
+      filter: [
+        'any',
+        ['all', ['has', 'VALSOU'], ['!=', ['get', 'VALSOU'], null]],
+        ['all', ['has', 'DEPTH'], ['!=', ['get', 'DEPTH'], null]],
+      ],
       layout: {
         'text-field': depthSoundingTextField(depthUnit),
         'text-font': ['Noto Sans Regular'],
@@ -990,7 +1011,13 @@ function buildSatelliteLayers({ imageryUnavailable = false } = {}) {
       },
     },
     ...buildDeduplicatedLocalRoadLabels({ textColor: labelColor, haloColor, haloWidth: 2 }),
-    ...buildPlaceAndNavLabels({ prefix: 'satellite', placeColor: labelColor, navColor: '#fef08a', haloColor, haloWidth: 2 }),
+    ...buildPlaceAndNavLabels({
+      prefix: 'satellite',
+      placeColor: labelColor,
+      navColor: imageryUnavailable ? '#0f4c81' : '#fef08a',
+      haloColor,
+      haloWidth: 2,
+    }),
   ];
 }
 
@@ -1115,7 +1142,7 @@ function buildTerrainLayers({ reliefUnavailable = false } = {}) {
 export function buildStyle(styleId = DEFAULT_STYLE_ID, options = {}) {
   const { id, fallbackApplied } = normalizeStyleId(styleId);
   const allSources = resolveAvailableSources(options);
-  const depthUnit = String(options?.depthUnit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
+  const depthUnit = normalizeDepthUnit(options?.depthUnit);
   const imageryUnavailable = Boolean(options?.imageryUnavailable);
   const reliefUnavailable = Boolean(options?.reliefUnavailable);
 
@@ -1166,7 +1193,7 @@ export const selectStyle = buildStyle;
  * meters (`m`) with zero tile refetch.
  */
 export function applyDepthUnit(map, unit = 'ft') {
-  const normalized = String(unit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
+  const normalized = normalizeDepthUnit(unit);
   if (map && typeof map.setLayoutProperty === 'function') {
     if (!map.getLayer || map.getLayer('nautical-soundg-label')) {
       map.setLayoutProperty('nautical-soundg-label', 'text-field', depthSoundingTextField(normalized));

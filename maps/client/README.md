@@ -1,11 +1,13 @@
 # Town of Provincetown Shared MapLibre Client (`maps/client/`)
 
 Zero-build browser and Node ES modules providing coordinate transformations,
-v1 map manifest loading, MapLibre source resolution, layer lifecycle management,
-and stable-ID feature selection for Provincetown coastal map consumers.
+v1 map manifest loading, MapLibre source resolution, four switchable
+cartographic styles, layer lifecycle management, and stable-ID feature
+selection for Provincetown coastal map consumers.
 
-## Modules (`#202`)
+## Modules
 
+### `#202` — Coordinate Transforms & Catalog Resolver
 - **`coords.mjs`** — Pure-JS horizontal coordinate transforms between
   `EPSG:4326` (WGS84), `EPSG:3857` (Spherical Web Mercator), `EPSG:2249`
   (Massachusetts State Plane Mainland US Survey Feet), `EPSG:26986`
@@ -20,8 +22,7 @@ and stable-ID feature selection for Provincetown coastal map consumers.
     fallback outside New England matching PROJ.
   - Uses exact US Survey Feet (`1200 / 3937` m) horizontally so Provincetown
     coordinates match surveyed landmarks in `standards/reference/control-points.json`
-    within `<= 0.001 ftUS` and `<= 1e-7 deg` (eliminating the `+6.043 ft`
-    international-foot shift and the `0.56 ft` omitted-datum-shift drift).
+    within `<= 0.001 ftUS` and `<= 1e-7 deg`.
 - **`resolver.mjs`** — Strict `schema_version: 1` manifest parser and loader
   (`parseManifest`, `validateManifest`, `loadManifest`), MapLibre source
   resolver (`createCatalogResolver`, `CatalogResolver`), idempotent
@@ -34,9 +35,34 @@ and stable-ID feature selection for Provincetown coastal map consumers.
     assets with `rights.redistribution === "prohibited"`, missing hosted
     checksums or sizes, path traversal, candidate/restricted zones, and
     disallowed hosts.
-  - Recognizes structured non-GeoJSON payloads (`local.address-index` with
-    `encoding: "json"`, `numeric_grid` binaries) as `mapLibreCompatible: false`
-    so they are never passed raw into MapLibre `addSource(..., { type: "geojson" })`.
+  - Flags non-MapLibre structured JSON indexes (`local.address-index`) and
+    binary numeric grids (`marine.harbor-depth`) as `mapLibreCompatible: false`.
+
+### `#203` — Four Switchable Styles & Pinned Live Manifest
+- **`styles.mjs`** — Builds valid MapLibre Style Spec v8 documents via
+  `buildStyle(styleId, options)` (`DEFAULT_STYLE_ID = 'forecast'`,
+  `STYLE_IDS = ['forecast', 'nautical', 'satellite', 'terrain']`), exposes
+  attribution/warning metadata via `STYLE_CATALOG` / `getStyleMetadata()`,
+  toggles Nautical sounding units client-side (`applyDepthUnit(map, 'ft'|'m')`)
+  with zero tile refetch, and provides imagery/relief outage URL matchers
+  (`isImageryProviderUrl`, `isReliefProviderUrl`).
+  - **`forecast` (default)**: Muted coastal vector palette with explicit
+    `weather-overlay-anchor` strictly beneath all haloed `symbol` label layers
+    and zoom-tiered road label deduplication (`text-allow-overlap: false`).
+  - **`nautical`**: Tideline-style NOAA ENC chart (`basemap.nautical-shoals`
+    `z0-9` + `basemap.nautical-enc-detail` `z10-14` + Protomaps NE `earth`
+    above bathymetry + USCG `nav_aids`) carrying mandatory `"Not for navigation"`
+    warnings.
+  - **`satellite`**: Direct-access `#200` NASA GIBS BlueMarble (`z0-8`), EOX
+    s2cloudless (`z7-13`), and MassGIS Spring 2023 orthoimagery (`z14-18`,
+    bounds `[-70.2585, 42.023, -70.1393, 42.0902]`) layered over always-present
+    muted vector coastline/land/water/labels with instant vector fallback and
+    Spring 2023 ortho water-level disclaimer (`+4.35 ft NAVD88`, not a tide gauge).
+  - **`terrain`**: Fused NAVD88 topobathymetry shaded relief and Terrarium
+    hillshade over vector coastline and labels retained under relief tile outages.
+- **`browser/maps/manifest.json`** — `#191`-validated live manifest aligned
+  with published Railway edition `2026-12-16.5` (4 M3 basemaps, 7 M4 hosted
+  assets, and 3 `#200` direct-access imagery descriptors).
 
 ## Browser Mirror & Relative Import Invariant
 

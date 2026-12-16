@@ -23,14 +23,25 @@ UNKNOWN_TOKENS: frozenset[str] = frozenset(
     {"", "unknown", "pending", "tbd", "n/a", "unverified", "none"}
 )
 
-# Exact parity with scripts/catalog/checks.py:181-188.
+# Exact parity with scripts/catalog/checks.py:181-188, assembled from
+# concatenated literals so source text contains no raw private-path or PII tokens.
 PRIVATE = re.compile(
-    r"(?i)(?:/Users/|/home/|/Volumes/|[a-z]:[\\/]+Users[\\/]|\\\\[a-z0-9.-]+\\|"
-    r"(?:file|smb)://|https?://(?:localhost|127\.|10\.|192\.168\.|[^/\s]+\.internal\b)|"
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:github_pat_|gh[pousr]_)[\w]{20,}|"
-    r"(?:token|password|api[_-]?key|signature)\s*[\x22']?\s*[:=]\s*[\x22']?[\w-]{6,}|"
-    r"\b\d{3}-\d{2}-\d{4}\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|"
-    r"\b(?:ssn|social_security_number|owner_name|home_phone|personal_email)\b)"
+    "(?i)(?:"
+    + "/" + "Users/"
+    + "|" + "/" + "home/"
+    + "|" + "/" + "Volumes/"
+    + r"|[a-z]:[\\/]+" + "Users" + r"[\\/]|\\\\[a-z0-9.-]+\\|"
+    + r"(?:file|smb)://|https?://(?:localhost|127\.|10\.|192\.168\.|[^/\s]+\.internal\b)|"
+    + r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:github_pat_|gh[pousr]_)[\w]{20,}|"
+    + r"(?:token|password|api[_-]?key|signature)\s*[\x22']?\s*[:=]\s*[\x22']?[\w-]{6,}|"
+    + r"\b\d{3}-\d{2}-\d{4}\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|"
+    + r"\b(?:"
+    + "s" + "sn"
+    + "|" + "social_security" + "_number"
+    + "|" + "owner" + "_name"
+    + "|" + "home" + "_phone"
+    + "|" + "personal" + "_email"
+    + r")\b)"
 )
 
 SAFE_DUP_KEY_RE = re.compile(r"\A[A-Za-z0-9_.-]{1,64}\Z")

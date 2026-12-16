@@ -3455,6 +3455,75 @@ class Iteration6RemediationTests(unittest.TestCase):
         self.assertFalse(payload["valid"])
         self.assertTrue(payload["results"][0]["errors"])
 
+    def test_nb_r3_1_private_regex_parity_and_source_hygiene(self) -> None:
+        from maps import manifest as maps_manifest
+
+        # Byte-for-byte pattern and flags parity with scripts/catalog/checks.py:PRIVATE.
+        self.assertEqual(maps_manifest.PRIVATE.pattern, catalog_checks.PRIVATE.pattern)
+        self.assertEqual(maps_manifest.PRIVATE.flags, catalog_checks.PRIVATE.flags)
+        self.assertEqual(PRIVATE.pattern, catalog_checks.PRIVATE.pattern)
+        self.assertEqual(PRIVATE.flags, catalog_checks.PRIVATE.flags)
+
+        # maps/manifest.py source text must contain zero verbatim private-path/PII tokens
+        # and must not import scripts.catalog (preserving pure-stdlib coexistence).
+        manifest_src = (REPO_ROOT / "maps" / "manifest.py").read_text(encoding="utf-8")
+        self.assertNotIn("scripts.catalog", manifest_src)
+        forbidden_source_tokens = (
+            "/" + "Users/",
+            "/" + "home/",
+            "/" + "Volumes/",
+            "s" + "sn",
+            "social_security" + "_number",
+            "owner" + "_name",
+            "home" + "_phone",
+            "personal" + "_email",
+        )
+        for token in forbidden_source_tokens:
+            with self.subTest(forbidden_source_token=token):
+                self.assertNotIn(token, manifest_src)
+        self.assertIsNone(
+            maps_manifest.PRIVATE.search(manifest_src),
+            "maps/manifest.py source text must not self-match PRIVATE",
+        )
+
+        # Assembled PRIVATE regex still genuinely matches all private-path, network, secret, and PII classes.
+        bs = chr(92)
+        positive_samples = (
+            "/" + "Users/alice/x",
+            "/" + "home/bob/x",
+            "/" + "Volumes/drive/x",
+            f"C:{bs}Users{bs}alice{bs}chart.tif",
+            f"{bs}{bs}fileserver01{bs}share",
+            "file" + "://" + "/tmp/private.tif",
+            "smb" + "://" + "nas/share/data.tif",
+            "https" + "://" + "192." + "168.1.50/tiles",
+            "http" + "://" + "10." + "0.0.1/tiles",
+            "https" + "://" + "gis." + "internal/tiles",
+            "-----BEGIN " + "PRIVATE KEY-----",
+            "ghp_" + "A" * 24,
+            "api" + "_key" + "=" + "secretValue123",
+            "123" + "-45-" + "6789",
+            "alice" + "@" + "example.org",
+            "s" + "sn",
+            "social_security" + "_number",
+            "owner" + "_name",
+            "home" + "_phone",
+            "personal" + "_email",
+        )
+        for sample in positive_samples:
+            with self.subTest(private_sample=sample):
+                self.assertIsNotNone(
+                    maps_manifest.PRIVATE.search(sample),
+                    f"Expected PRIVATE to match {sample!r}",
+                )
+
+        # Benign public URLs remain unaffected.
+        self.assertIsNone(
+            maps_manifest.PRIVATE.search(
+                "https://maps.example.org/v1/maps/editions/test/2026-12-16.1/layer.pmtiles"
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

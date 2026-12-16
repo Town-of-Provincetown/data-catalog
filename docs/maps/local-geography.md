@@ -370,4 +370,80 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.roads_pier \
   --cache-dir /tmp/ptown-roads-pier-cache
 ```
 
+---
+
+## `#201` — Navigation Aids, Marine Features, Eelgrass & Historical Shorelines (`maps/builders/marine/`)
+
+### Approved Catalog Parents & Public Upstreams
+
+- **V1 Catalog Parents** (all `status: "approved"`, `rights.access: "public"`,
+  `rights.redistribution: "permitted"`):
+  - `marine.navigation@2026-12-14.1` (`products/marine/data/nav_aids.geojson`,
+    exact `10` verified USCG Light List Vol. 1 aids LLNR `13125`–`13165`,
+    including `13140` `long_point_light` and `13135` `wood_end_light`)
+  - `coast.eelgrass-state@2026-12-14.1` (MassDEP statewide `Eelgrass_Pub3`
+    FeatureServer/0, vintage `2022`)
+  - `coast.shoreline@2026-12-14.1` (`products/replay/data/long_point_shoreline.geojson`,
+    `11` segments across three distinct historical epochs `{1933, 1994, 2018}`)
+- **Live Verification & Cross-Checks (`--mode live`)**:
+  - Cross-checks all `10` USCG navigation aids against live NOAA ENC Direct
+    Harbour MapServer (`enc_harbour/MapServer` Layers `1`, `6`, `11` — zero auth)
+    and `standards/reference/control-points.json` (`long_point_light` delta
+    `0.0131 ft` vs control point; `6.4 ft` vs live NOAA ENC `US5MA1LQ.000`).
+  - Fetches live MassDEP `Eelgrass_Pub3` polygons in `EPSG:2249`, clips to the
+    Provincetown Harbor domain (`X[-10500, 8500]`, `Z[-4500, 14500]`), filters
+    polygons `>= 40,000 sq ft`, applies `14 ft` topology-preserving
+    simplification and `shapely.make_valid`, yielding `4` OGC-valid closed
+    polygons totaling **`592.48 acres`** (`-0.37 ac` vs `592.85 ac` baseline).
+  - Cross-checks live MassCZM Shoreline Change Layer 12 (`objectIds`
+    `66,67,124,130,182,187`) confirming `{1933, 1994, 2018}` epochs across Cape
+    Cod Bay and Outer Cape exposed segments.
+  - `manifest.json` declares `contains_elevation_or_depth: true`,
+    `vertical_datum: NAVD88` (`1988`, `ft`, positive up) for `nav_aids`
+    reference elevations (`focal_navd88_ft`, `seabed_navd88_ft`), and all `21`
+    emitted fields in `rights.fields`. `qa_report.json` computes
+    `zero_moorings`, `zero_synthetic_or_simulated`, `all_polygons_valid`,
+    `not_for_navigation`, and active `proj_grid` (`us_noaa_nehpgn.tif`,
+    enforced in `--mode live`) dynamically from emitted features.
+- **Offline Reproduction (`--mode offline`)**:
+  - Reproduces the byte-identical MVT v2.1 PMTiles v3 archive (`58,437 B`) with
+    zero network calls from `products/marine/data/nav_aids.geojson`,
+    `products/replay/data/long_point_shoreline.geojson`, and checked-in
+    `maps/builders/marine/eelgrass.geojson`.
+
+### Strict Exclusions, Navigation Warning & Historical Epoch Labeling
+
+- **Excluded Sources & Features**:
+  - Restricted local acoustic eelgrass survey `coast.eelgrass-survey@2026-12-14.1`
+    is strictly excluded from all `#201` builds, manifests, and GeoJSON outputs.
+  - Deferred operational mooring records (`harbor.mooring-evidence@2026-12-14.0`,
+    synthetic `harbor.mooring-evidence@2026-12-14.1`, synthetic
+    `harbor.field-design@2026-12-14.1`), procedural MacMillan moorings, and any
+    synthetic or simulated navigation aids (boolean or string truthy
+    `synthetic`/`simulated` flags, `data_kind` in `{"simulation", "synthetic"}`,
+    or free-text `"simulated"`/`"synthetic"`/`"simulation"` tokens in feature
+    IDs, names, kinds, or sources) are strictly excluded from operational layers.
+- **Navigation & Historical Planning Warnings**:
+  - **Not for navigation.** Use official NOAA Electronic Navigational Charts
+    (ENCs) and USCG Local Notice to Mariners for marine navigation.
+  - Every historical shoreline feature preserves its distinct `survey_year`
+    (`1933`: `5` segments, `1994`: `3` segments, `2018`: `3` segments), explicit
+    `datum_indicator` (`1933` topographic HWM, `1994` photo-interpreted HWM,
+    `2018` LiDAR-derived MHW), and strict boolean `planning_only: true` so
+    historical epochs are never merged into an unlabeled current shoreline.
+- **Hosted Delivery Artifact**:
+  - `editions/marine.local-features/<edition>/marine.pmtiles` (MVT v2.1,
+    `z10`–`z16`, `58,437 B`, layers `nav_aids`, `eelgrass`,
+    `historical_shorelines`).
+
+### CLI Usage
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.marine \
+  --mode live \
+  --out-dir /tmp/ptown-marine-out \
+  --cache-dir /tmp/ptown-marine-cache
+```
+
+
 

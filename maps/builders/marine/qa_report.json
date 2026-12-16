@@ -1,0 +1,235 @@
+{
+  "edition": "2026-12-16.1",
+  "eelgrass": {
+    "all_polygons_valid": true,
+    "baseline_acres": 592.85,
+    "beds": [
+      {
+        "acres": 443.12,
+        "area_sq_ft": 19302327.8,
+        "id": "eelgrass_1"
+      },
+      {
+        "acres": 124.94,
+        "area_sq_ft": 5442437.5,
+        "id": "eelgrass_2"
+      },
+      {
+        "acres": 14.57,
+        "area_sq_ft": 634825.2,
+        "id": "eelgrass_3"
+      },
+      {
+        "acres": 9.85,
+        "area_sq_ft": 429095.3,
+        "id": "eelgrass_4"
+      }
+    ],
+    "delta_acres": -0.37,
+    "polygon_count": 4,
+    "source": "MassDEP Eelgrass_Pub3 (public statewide layer)",
+    "tolerance_acres": 15.0,
+    "total_acres": 592.48
+  },
+  "historical_shorelines": {
+    "all_have_datum_indicator": true,
+    "all_planning_only": true,
+    "epoch_segment_counts": {
+      "1933": 5,
+      "1994": 3,
+      "2018": 3
+    },
+    "epochs": [
+      1933,
+      1994,
+      2018
+    ],
+    "massczm_l12_cross_check": {
+      "object_ids": [
+        66,
+        67,
+        124,
+        130,
+        182,
+        187
+      ],
+      "records": [
+        {
+          "FID": 66,
+          "Region": "Cape Cod Bay",
+          "Year_": 1933
+        },
+        {
+          "FID": 67,
+          "Region": "Outer Cape exposed",
+          "Year_": 1933
+        },
+        {
+          "FID": 124,
+          "Region": "Cape Cod Bay",
+          "Year_": 1994
+        },
+        {
+          "FID": 130,
+          "Region": "Outer Cape exposed",
+          "Year_": 1994
+        },
+        {
+          "FID": 182,
+          "Region": "Cape Cod Bay",
+          "Year_": 2018
+        },
+        {
+          "FID": 187,
+          "Region": "Outer Cape exposed",
+          "Year_": 2018
+        }
+      ],
+      "records_returned": 6,
+      "service_url": "https://services1.arcgis.com/7iJyYTjCtKsZS1LR/arcgis/rest/services/MA_Shoreline_Change_Project__2018_Update__WFL1/FeatureServer/12/query",
+      "status": "verified_live",
+      "years_confirmed": [
+        1933,
+        1994,
+        2018
+      ]
+    },
+    "segment_count": 11
+  },
+  "mode": "live",
+  "nav_aids": {
+    "count": 10,
+    "ids": [
+      "long_point_light",
+      "wood_end_light",
+      "race_point_light",
+      "east_brk_west_light",
+      "east_brk_east_light",
+      "west_end_brk_beacon",
+      "buoy_g1",
+      "buoy_r2",
+      "buoy_g3",
+      "buoy_r4"
+    ],
+    "long_point_light_vs_control_point_ft": 0.0131,
+    "noaa_enc_direct_cross_check": {
+      "layer_feature_counts": {
+        "Beacon_Lateral_point": 2,
+        "Buoy_Lateral_point": 1,
+        "Light_point": 8
+      },
+      "nav_aid_cross_checks": [
+        {
+          "id": "long_point_light",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 6.4,
+          "nearest_enc_layer": "Light_point",
+          "nearest_enc_name": null,
+          "uscg_ll_nr": "13140"
+        },
+        {
+          "id": "wood_end_light",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 41.9,
+          "nearest_enc_layer": "Light_point",
+          "nearest_enc_name": null,
+          "uscg_ll_nr": "13135"
+        },
+        {
+          "id": "race_point_light",
+          "nearest_enc_cell": "US5MA1LP.000",
+          "nearest_enc_ft": 24.3,
+          "nearest_enc_layer": "Light_point",
+          "nearest_enc_name": null,
+          "uscg_ll_nr": "13125"
+        },
+        {
+          "id": "east_brk_west_light",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 13.1,
+          "nearest_enc_layer": "Beacon_Lateral_point",
+          "nearest_enc_name": "Provincetown Harbor Breakwater West End Light 4",
+          "uscg_ll_nr": "13160"
+        },
+        {
+          "id": "east_brk_east_light",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 15.1,
+          "nearest_enc_layer": "Beacon_Lateral_point",
+          "nearest_enc_name": "Provincetown Harbor Breakwater East End Light 5",
+          "uscg_ll_nr": "13165"
+        },
+        {
+          "id": "west_end_brk_beacon",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 5366.2,
+          "nearest_enc_layer": "Beacon_Lateral_point",
+          "nearest_enc_name": "Provincetown Harbor Breakwater West End Light 4",
+          "uscg_ll_nr": "13152"
+        },
+        {
+          "id": "buoy_g1",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 1103.0,
+          "nearest_enc_layer": "Light_point",
+          "nearest_enc_name": null,
+          "uscg_ll_nr": "13142"
+        },
+        {
+          "id": "buoy_r2",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 736.1,
+          "nearest_enc_layer": "Buoy_Lateral_point",
+          "nearest_enc_name": "Long Point Shoal Lighted Bell Buoy 3",
+          "uscg_ll_nr": "13145"
+        },
+        {
+          "id": "buoy_g3",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 2662.9,
+          "nearest_enc_layer": "Beacon_Lateral_point",
+          "nearest_enc_name": "Provincetown Harbor Breakwater West End Light 4",
+          "uscg_ll_nr": "13150"
+        },
+        {
+          "id": "buoy_r4",
+          "nearest_enc_cell": "US5MA1LQ.000",
+          "nearest_enc_ft": 469.3,
+          "nearest_enc_layer": "Beacon_Lateral_point",
+          "nearest_enc_name": "Provincetown Harbor Breakwater West End Light 4",
+          "uscg_ll_nr": "13155"
+        }
+      ],
+      "service_url": "https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc_harbour/MapServer",
+      "status": "verified_live",
+      "total_enc_features": 11
+    },
+    "uscg_ll_nrs": [
+      "13140",
+      "13135",
+      "13125",
+      "13160",
+      "13165",
+      "13152",
+      "13142",
+      "13145",
+      "13150",
+      "13155"
+    ],
+    "zero_moorings": true,
+    "zero_synthetic_or_simulated": true
+  },
+  "not_for_navigation": true,
+  "pmtiles": {
+    "layers": [
+      "nav_aids",
+      "eelgrass",
+      "historical_shorelines"
+    ],
+    "maxzoom": 16,
+    "minzoom": 10,
+    "sha256": "6de98bffa40290a23a4feb6d2d7a1e0903475dd6a3582629fe6352757e377139",
+    "size_bytes": 58437
+  },
+  "proj_grid": "us_noaa_nehpgn.tif"
+}

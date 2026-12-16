@@ -406,6 +406,59 @@ class FormatAndPublisherTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "non-forecast"):
                     publish_run(root, bad_man, bad_subs)
 
+    def test_publish_rejects_region_traversal_mismatch_and_symlinked_dirs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            outside = tmp_path / "outside"
+            outside.mkdir()
+            root = tmp_path / "forecasts"
+            ensure_empty_catalog(root)
+
+            # 1. Absolute region key raises ValueError with zero files created outside forecasts_root
+            man, subs = _make_run_bundle()
+            abs_key = str(outside / "abs_escaped")
+            subs_abs = dict(subs)
+            subs_abs[abs_key] = json.loads(json.dumps(subs["harbor"]))
+            with self.assertRaisesRegex(ValueError, "Unsafe or mismatched subset region"):
+                publish_run(root, man, subs_abs)
+            self.assertEqual(list(outside.iterdir()), [])
+            self.assertFalse((outside / "abs_escaped.json").exists())
+
+            # 2. Relative traversal region key raises ValueError with zero files created outside forecasts_root
+            subs_rel = dict(subs)
+            subs_rel["../../../../../outside/rel_escaped"] = json.loads(json.dumps(subs["harbor"]))
+            with self.assertRaisesRegex(ValueError, "Unsafe or mismatched subset region"):
+                publish_run(root, man, subs_rel)
+            self.assertEqual(list(outside.iterdir()), [])
+            self.assertFalse((outside / "rel_escaped.json").exists())
+
+            # 3. Mismatched region key vs subset["region"] raises ValueError
+            subs_mis = dict(subs)
+            subs_mis["cape-cod-bay"] = json.loads(json.dumps(subs["harbor"]))
+            with self.assertRaisesRegex(ValueError, "Unsafe or mismatched subset region"):
+                publish_run(root, man, subs_mis)
+
+            # 4. Symlinked forecasts_root/runs fails BEFORE mkdir (zero dirs created inside external target)
+            sym_root = tmp_path / "sym_forecasts"
+            sym_root.mkdir()
+            ext_runs = tmp_path / "ext_runs"
+            ext_runs.mkdir()
+            (sym_root / "runs").symlink_to(ext_runs)
+            with self.assertRaises(ValueError):
+                publish_run(sym_root, man, subs)
+            self.assertEqual(list(ext_runs.iterdir()), [])
+
+            # 5. Symlinked forecasts_root/latest fails BEFORE mkdir (zero dirs created inside external target)
+            sym_latest_root = tmp_path / "sym_latest_forecasts"
+            sym_latest_root.mkdir()
+            ext_latest = tmp_path / "ext_latest"
+            ext_latest.mkdir()
+            (sym_latest_root / "latest").symlink_to(ext_latest)
+            with self.assertRaises(ValueError):
+                publish_run(sym_latest_root, man, subs)
+            self.assertEqual(list(ext_latest.iterdir()), [])
+            self.assertFalse((sym_latest_root / "runs").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

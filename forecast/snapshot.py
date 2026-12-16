@@ -216,9 +216,10 @@ def stage(data, output):
     health_bytes = health_src.read_bytes()
     validate_health_report(json.loads(health_bytes))
     target = output / "forecasts"
+    _require_within(target, output, "staged forecasts")
+    health_dst = _require_within(output / "operational-health.json", output, "staged health")
     target.mkdir(parents=True, exist_ok=True)
     _copy_verified_forecasts(root, target, datasets)
-    health_dst = _require_within(output / "operational-health.json", output, "staged health")
     health_dst.write_bytes(health_bytes)
 
 
@@ -227,6 +228,8 @@ def restore(source, destination):
     destination = Path(destination)
     incoming = source / "forecasts"
     health = source / "operational-health.json"
+    _require_within(destination / "forecasts", destination, "destination forecasts")
+    _require_within(destination / "operational-health.json", destination, "destination health")
 
     # Validate all inputs before mutating destination so partial failure leaves destination untouched.
     should_copy_health = False
@@ -253,7 +256,8 @@ def restore(source, destination):
         raise ValueError(f"Symlink refused for forecasts directory: {incoming}")
     if incoming.exists():
         incoming_datasets = verify(incoming)
-        if incoming_datasets != set(read(destination / "forecasts/index.json")["datasets"]):
+        dest_index = _require_within(destination / "forecasts/index.json", destination, "destination index")
+        if incoming_datasets != set(read(dest_index)["datasets"]):
             raise ValueError("Dataset list has changed. Rebuild the snapshot before publishing.")
 
     if incoming_datasets is None and not should_copy_health:

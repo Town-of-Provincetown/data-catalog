@@ -701,3 +701,64 @@ class ForecastSnapshotTests(unittest.TestCase):
                 finally:
                     server.shutdown()
                     thread.join(timeout=5)
+
+    def test_stage_and_restore_refuse_symlinked_output_and_destination_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src_browser = _copy_slim_browser(tmp_path / "src", keep=("forecast.wind.gfs",))
+            src_data = src_browser / "data"
+            _advance_gfs_cycle(src_data / "forecasts", "20261215T0000Z")
+            src_health = json.loads((src_data / "operational-health.json").read_text(encoding="utf-8"))
+            src_health["generated_at"] = "2026-12-15T22:14:01Z"
+            (src_data / "operational-health.json").write_text(json.dumps(src_health), encoding="utf-8")
+
+            # 1. stage(): symlinked output/forecasts raises ValueError without touching external target
+            victim_stage_dir = tmp_path / "victim_stage_forecasts"
+            victim_stage_dir.mkdir()
+            stage_out = tmp_path / "stage_out_sym_fc"
+            stage_out.mkdir()
+            (stage_out / "forecasts").symlink_to(victim_stage_dir)
+            with self.assertRaises(ValueError):
+                stage(src_data, stage_out)
+            self.assertEqual(list(victim_stage_dir.iterdir()), [])
+            self.assertFalse((stage_out / "operational-health.json").exists())
+
+            # 2. stage(): symlinked output/operational-health.json raises ValueError before mkdir/writes
+            victim_stage_health = tmp_path / "victim_stage_health.json"
+            victim_stage_health.write_text('{"sentinel": true}\n', encoding="utf-8")
+            stage_out_h = tmp_path / "stage_out_sym_health"
+            stage_out_h.mkdir()
+            (stage_out_h / "operational-health.json").symlink_to(victim_stage_health)
+            with self.assertRaises(ValueError):
+                stage(src_data, stage_out_h)
+            self.assertEqual(victim_stage_health.read_text(encoding="utf-8"), '{"sentinel": true}\n')
+            self.assertFalse((stage_out_h / "forecasts").exists())
+
+            # 3. restore(): symlinked destination/forecasts raises ValueError without touching external target
+            dest_sym_fc = _copy_slim_browser(tmp_path / "dest_sym_fc", keep=("forecast.wind.gfs",))
+            dest_fc_data = dest_sym_fc / "data"
+            victim_dest_fc = tmp_path / "victim_dest_forecasts"
+            shutil.move(str(dest_fc_data / "forecasts"), str(victim_dest_fc))
+            (dest_fc_data / "forecasts").symlink_to(victim_dest_fc)
+            victim_ptr_before = (victim_dest_fc / "latest/forecast.wind.gfs.json").read_bytes()
+            dest_health_before = (dest_fc_data / "operational-health.json").read_bytes()
+            with self.assertRaises(ValueError):
+                restore(src_data, dest_fc_data)
+            self.assertTrue((dest_fc_data / "forecasts").is_symlink())
+            self.assertEqual((victim_dest_fc / "latest/forecast.wind.gfs.json").read_bytes(), victim_ptr_before)
+            self.assertEqual((dest_fc_data / "operational-health.json").read_bytes(), dest_health_before)
+
+            # 4. restore(): symlinked destination/operational-health.json raises ValueError without touching target
+            dest_sym_h = _copy_slim_browser(tmp_path / "dest_sym_h", keep=("forecast.wind.gfs",))
+            dest_h_data = dest_sym_h / "data"
+            victim_dest_health = tmp_path / "victim_dest_health.json"
+            victim_dest_health.write_bytes((dest_h_data / "operational-health.json").read_bytes())
+            victim_health_before = victim_dest_health.read_bytes()
+            dest_fc_ptr_before = (dest_h_data / "forecasts/latest/forecast.wind.gfs.json").read_bytes()
+            (dest_h_data / "operational-health.json").unlink()
+            (dest_h_data / "operational-health.json").symlink_to(victim_dest_health)
+            with self.assertRaises(ValueError):
+                restore(src_data, dest_h_data)
+            self.assertTrue((dest_h_data / "operational-health.json").is_symlink())
+            self.assertEqual(victim_dest_health.read_bytes(), victim_health_before)
+            self.assertEqual((dest_h_data / "forecasts/latest/forecast.wind.gfs.json").read_bytes(), dest_fc_ptr_before)

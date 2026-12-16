@@ -200,21 +200,31 @@ def publish_run(
     staged_manifest["subsets"] = {}
 
     forecasts_root.mkdir(parents=True, exist_ok=True)
-    runs_parent = forecasts_root / "runs" / dataset
-    runs_parent.mkdir(parents=True, exist_ok=True)
-    _require_within(runs_parent, forecasts_root, "dataset runs")
+    runs_dir = forecasts_root / "runs"
+    runs_parent = runs_dir / dataset
     target_run_dir = runs_parent / run_id
-    _require_within(target_run_dir, runs_parent, "run")
     latest_dir = forecasts_root / "latest"
-    latest_dir.mkdir(parents=True, exist_ok=True)
     pointer_path = latest_dir / f"{dataset}.json"
+    _require_within(runs_dir, forecasts_root, "runs")
+    _require_within(runs_parent, forecasts_root, "dataset runs")
+    _require_within(target_run_dir, runs_parent, "run")
+    _require_within(latest_dir, forecasts_root, "latest")
     _require_within(pointer_path, forecasts_root, "pointer")
+    runs_parent.mkdir(parents=True, exist_ok=True)
+    latest_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(dir=runs_parent, prefix=f".stage-{run_id}-") as tmp_dir_str:
         stage_dir = Path(tmp_dir_str)
         checksum_lines: list[str] = []
 
-        for region, subset in sorted(subsets_by_region.items()):
+        for region, subset in sorted(subsets_by_region.items(), key=lambda item: str(item[0])):
+            if (
+                not isinstance(region, str)
+                or region not in REGIONS
+                or not isinstance(subset, dict)
+                or subset.get("region") != region
+            ):
+                raise ValueError(f"Unsafe or mismatched subset region: {region!r}")
             if subset.get("synthetic") or subset.get("data_kind") != "forecast":
                 raise ValueError(f"Refusing non-forecast or synthetic subset for {region}")
             validate_subset(subset)
@@ -224,6 +234,8 @@ def publish_run(
 
             rel_subset_path = Path(layer) / f"{region}.json"
             abs_subset_path = stage_dir / rel_subset_path
+            _require_within(abs_subset_path.parent, stage_dir, "subset layer")
+            _require_within(abs_subset_path, stage_dir, "subset")
             abs_subset_path.parent.mkdir(parents=True, exist_ok=True)
             raw = _encode_compact_json(subset).encode("utf-8")
             abs_subset_path.write_bytes(raw)

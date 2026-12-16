@@ -60,6 +60,7 @@ def check(root, prior=None, now=None, allow_expired=False):
     prior = Path(prior) if prior is not None else None
     now = now or datetime.now(timezone.utc)
     forecasts_root = root / 'data/forecasts'
+    _require_within(forecasts_root, root)
     index_path = _require_within(forecasts_root / 'index.json', forecasts_root)
     index = json.loads(index_path.read_bytes())
     validate_catalog_index(index)
@@ -72,6 +73,7 @@ def check(root, prior=None, now=None, allow_expired=False):
         raise ValueError('Missing forecast pointers')
     if prior:
         prior_forecasts = prior / 'data/forecasts'
+        _require_within(prior_forecasts, prior)
         prior_latest = prior_forecasts / 'latest'
         _require_within(prior_latest, prior_forecasts)
         if not {p.name for p in prior_latest.glob('*.json')} <= {p.name for p in pointers}:

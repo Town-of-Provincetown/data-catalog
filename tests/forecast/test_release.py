@@ -188,3 +188,48 @@ class ReleaseTests(unittest.TestCase):
             (h_dir / 'checksums.sha256').write_text('\n'.join(sorted(hlines)) + '\n', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'sha256 mismatch'):
                 check(site_hash, allow_expired=True)
+
+    def test_rejects_symlinked_data_and_forecasts_directories(self):
+        with TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            valid_site = _copy_slim_browser(tmp_path / 'valid-site', keep=('forecast.wind.gfs',))
+
+            # 1. Symlinked root/data pointing outside root
+            site_sym_data = _copy_slim_browser(tmp_path / 'site-sym-data', keep=('forecast.wind.gfs',))
+            outside_data = tmp_path / 'outside-data'
+            shutil.move(str(site_sym_data / 'data'), str(outside_data))
+            (site_sym_data / 'data').symlink_to(outside_data)
+            with self.assertRaises(ValueError):
+                check(site_sym_data, allow_expired=True)
+
+            # 2. Symlinked root/data/forecasts pointing outside root
+            site_sym_fc = _copy_slim_browser(tmp_path / 'site-sym-fc', keep=('forecast.wind.gfs',))
+            outside_fc = tmp_path / 'outside-fc'
+            shutil.move(str(site_sym_fc / 'data/forecasts'), str(outside_fc))
+            (site_sym_fc / 'data/forecasts').symlink_to(outside_fc)
+            with self.assertRaises(ValueError):
+                check(site_sym_fc, allow_expired=True)
+
+            # 3. Symlinked root/data/forecasts pointing inside root (internal symlink also refused)
+            site_int_fc = _copy_slim_browser(tmp_path / 'site-int-fc', keep=('forecast.wind.gfs',))
+            internal_fc = site_int_fc / 'alt_forecasts'
+            shutil.move(str(site_int_fc / 'data/forecasts'), str(internal_fc))
+            (site_int_fc / 'data/forecasts').symlink_to(internal_fc)
+            with self.assertRaisesRegex(ValueError, 'Symlink refused'):
+                check(site_int_fc, allow_expired=True)
+
+            # 4. Symlinked prior/data/forecasts pointing outside prior
+            prior_sym_fc = _copy_slim_browser(tmp_path / 'prior-sym-fc', keep=('forecast.wind.gfs',))
+            outside_prior_fc = tmp_path / 'outside-prior-fc'
+            shutil.move(str(prior_sym_fc / 'data/forecasts'), str(outside_prior_fc))
+            (prior_sym_fc / 'data/forecasts').symlink_to(outside_prior_fc)
+            with self.assertRaises(ValueError):
+                check(valid_site, prior_sym_fc, allow_expired=True)
+
+            # 5. Symlinked prior/data pointing outside prior
+            prior_sym_data = _copy_slim_browser(tmp_path / 'prior-sym-data', keep=('forecast.wind.gfs',))
+            outside_prior_data = tmp_path / 'outside-prior-data'
+            shutil.move(str(prior_sym_data / 'data'), str(outside_prior_data))
+            (prior_sym_data / 'data').symlink_to(outside_prior_data)
+            with self.assertRaises(ValueError):
+                check(valid_site, prior_sym_data, allow_expired=True)

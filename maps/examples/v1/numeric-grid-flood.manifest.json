@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "manifest_id": "example-v1-numeric-grid-flood",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "catalog_revision": "v1.0.0",
+  "title": "Provincetown Connected-Water Reach Grids (v1 Example)",
+  "description": "Authentic Provincetown connected-water numeric grid manifest referencing frozen V1 record flood.reach@2026-12-14.1. Byte sizes (393,216 B) and SHA-256 digests are verified against reach_baseline_core.bin and reach_baseline_town.bin in MacMillan prod ce8cd11f and Harbormaster Forecast fixtures; URLs use RFC 2606 example.org until binaries are published to Town object storage.",
+  "assets": [
+    {
+      "id": "flood.reach-core",
+      "edition": "2026-12-14.1",
+      "title": "Urban Waterfront Connected-Water Reach Grid (31.25 ftUS)",
+      "kind": "numeric_grid",
+      "format": "int16-grid",
+      "encoding": "raw-binary",
+      "quantity": "reach",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/flood.reach-core/2026-12-14.1/reach_baseline_core.bin",
+      "sha256": "5f7a0c7221976a7cfa9ca7f60b95b5b75f384f2369ad302375e457c28d02bd1a",
+      "size_bytes": 393216,
+      "bounds": [
+        -70.214095,
+        42.034171,
+        -70.154509,
+        42.067774
+      ],
+      "resolution": {
+        "value": 31.25,
+        "units": "ftUS"
+      },
+      "crs": "EPSG:2249",
+      "grid": {
+        "width": 512,
+        "height": 384,
+        "cell_size": 31.25,
+        "origin_x": 1005485.78,
+        "origin_y": 2852356.57,
+        "row_order": "north_to_south",
+        "pixel_registration": "cell_center",
+        "origin_convention": "top_left",
+        "row_major": true,
+        "units": "ftUS",
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "scale": 0.02,
+        "offset": 0.0,
+        "dtype": "int16",
+        "byte_order": "little"
+      },
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "units": "ft",
+        "positive": "up",
+        "uncertainty": "Bounded by 31.25 ftUS cell resolution and bare-earth DEM accuracy"
+      },
+      "units": "ft",
+      "nodata": -32768,
+      "data_kind": "derived",
+      "synthetic": false,
+      "limitations": [
+        "Static 4-connected Priority-Flood hydrological reach; does not model wave runup, storm duration, infiltration, or pipe drainage capacity.",
+        "Stored values are in NAVD88 feet; do not apply unverified 4.95 ft or 5.28 ft tidal datum offsets town-wide."
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "attribution": "Town of Provincetown · USGS 3DEP · NOAA CUDEM",
+        "display_warning": "Static 4-connected Priority-Flood hydrological reach (Urban Waterfront 31.25 ftUS, NAVD88 ft). Does not model wave runup, storm duration, infiltration, or pipe drainage capacity."
+      },
+      "parents": [
+        {
+          "id": "flood.reach",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "Town of Provincetown MacMillan Digital Twin",
+          "source": "reach_baseline_core.bin (prod ce8cd11f)",
+          "vintage": "2026-12"
+        }
+      ]
+    },
+    {
+      "id": "flood.reach-town",
+      "edition": "2026-12-14.1",
+      "title": "Full Peninsula Connected-Water Reach Grid (62.5 ftUS)",
+      "kind": "numeric_grid",
+      "format": "int16-grid",
+      "encoding": "raw-binary",
+      "quantity": "reach",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/flood.reach-town/2026-12-14.1/reach_baseline_town.bin",
+      "sha256": "d3ba4d71a6bb7d6d0a31028a6d7071e48074f92c6c7e01e4da125433a3a3151e",
+      "size_bytes": 393216,
+      "bounds": [
+        -70.258479,
+        42.023022,
+        -70.139311,
+        42.090214
+      ],
+      "resolution": {
+        "value": 62.5,
+        "units": "ftUS"
+      },
+      "crs": "EPSG:2249",
+      "grid": {
+        "width": 512,
+        "height": 384,
+        "cell_size": 62.5,
+        "origin_x": 993485.78,
+        "origin_y": 2860356.57,
+        "row_order": "north_to_south",
+        "pixel_registration": "cell_center",
+        "origin_convention": "top_left",
+        "row_major": true,
+        "units": "ftUS",
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "scale": 0.02,
+        "offset": 0.0,
+        "dtype": "int16",
+        "byte_order": "little"
+      },
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "units": "ft",
+        "positive": "up",
+        "uncertainty": "Bounded by 62.5 ftUS cell resolution and bare-earth DEM accuracy"
+      },
+      "units": "ft",
+      "nodata": -32768,
+      "data_kind": "derived",
+      "synthetic": false,
+      "limitations": [
+        "Static 4-connected Priority-Flood hydrological reach; does not model wave runup, storm duration, infiltration, or pipe drainage capacity.",
+        "Stored values are in NAVD88 feet; do not apply unverified 4.95 ft or 5.28 ft tidal datum offsets town-wide."
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "attribution": "Town of Provincetown · USGS 3DEP · NOAA CUDEM",
+        "display_warning": "Static 4-connected Priority-Flood hydrological reach (Full Peninsula 62.5 ftUS, NAVD88 ft). Does not model wave runup, storm duration, infiltration, or pipe drainage capacity."
+      },
+      "parents": [
+        {
+          "id": "flood.reach",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "Town of Provincetown MacMillan Digital Twin",
+          "source": "reach_baseline_town.bin (prod ce8cd11f)",
+          "vintage": "2026-12"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "manifest_id": "invalid-v1-hosted-prohibited",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "description": "Negative fixture: delivery_mode 'hosted' attempts to re-host imagery.aerial@2026-12-14.1 whose catalog parent specifies redistribution: prohibited.",
+  "assets": [
+    {
+      "id": "imagery.aerial-rehosted-invalid",
+      "edition": "2026-12-14.1",
+      "kind": "raster",
+      "format": "pmtiles",
+      "quantity": "imagery",
+      "contains_elevation_or_depth": false,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/imagery.aerial-rehosted-invalid/2026-12-14.1/orthos2023.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -70.2585,
+        42.023,
+        -70.1393,
+        42.0902
+      ],
+      "minzoom": 14,
+      "maxzoom": 17,
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "MassGIS public open data",
+        "attribution": "MassGIS Spring 2023 Statewide Orthoimagery"
+      },
+      "parents": [
+        {
+          "id": "imagery.aerial",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "manifest_id": "example-v1-vector-nautical",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "catalog_revision": "v1.0.0",
+  "title": "New England Nautical Vector Basemap (Illustrative v1 Example)",
+  "description": "Illustrative v1 vector PMTiles manifest referencing frozen V1 record basemap.nautical@2026-12-14.1. Hosted RFC 2606 URLs, zero byte sizes, and empty-byte SHA-256 digests are explicit placeholders until downstream builders produce and publish PMTiles archives.",
+  "assets": [
+    {
+      "id": "basemap.protomaps-new-england",
+      "edition": "2026-12-14.1",
+      "title": "Protomaps New England Vector Basemap",
+      "kind": "vector",
+      "format": "pmtiles",
+      "encoding": "mvt",
+      "quantity": "basemap",
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/basemap.protomaps-new-england/2026-12-14.1/protomaps-new-england.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "minzoom": 0,
+      "maxzoom": 14,
+      "resolution": {
+        "description": "z0-z14 Protomaps OSM vector tiles (earth, water, places)"
+      },
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "source_layers": [
+        "earth",
+        "water",
+        "places"
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "Protomaps / OpenStreetMap ODbL-1.0",
+        "attribution": "© OpenStreetMap contributors; Protomaps",
+        "display_warning": "Not for navigation.",
+        "cache": "PMTiles archive served with Accept-Ranges: bytes and immutable edition URLs."
+      },
+      "parents": [
+        {
+          "id": "basemap.nautical",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "Protomaps / OpenStreetMap",
+          "source": "New England Protomaps extract",
+          "vintage": "2026-12"
+        }
+      ]
+    },
+    {
+      "id": "basemap.nautical-shoals",
+      "edition": "2026-12-14.1",
+      "title": "NOAA ENC Dissolved Shoals (z0-z9)",
+      "kind": "vector",
+      "format": "pmtiles",
+      "encoding": "mvt",
+      "quantity": "bathymetry",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/basemap.nautical-shoals/2026-12-14.1/shoals-new-england.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "minzoom": 0,
+      "maxzoom": 9,
+      "resolution": {
+        "description": "z0-z9 dissolved NOAA ENC DEPARE shoals (DRVAL2 <= 5.5 m)"
+      },
+      "crs": "EPSG:3857",
+      "vertical_datum": {
+        "datum": "MLLW",
+        "epoch": "1983-2001",
+        "units": "m",
+        "positive": "down",
+        "uncertainty": "NOAA ENC S-57 chart accuracy by compilation scale; not for navigation"
+      },
+      "units": "m",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "source_layers": [
+        "shoals"
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "NOAA ENC Public Domain (17 USC 105)",
+        "attribution": "NOAA ENC (not for navigation)",
+        "display_warning": "Not for navigation. Compiled from NOAA S-57 ENC cells for harbor planning display only.",
+        "fields": [
+          "DRVAL1",
+          "DRVAL2"
+        ]
+      },
+      "parents": [
+        {
+          "id": "basemap.nautical",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "NOAA Office of Coast Survey",
+          "source": "ME_ENCs.zip, NH_ENCs.zip, MA_ENCs.zip, RI_ENCs.zip, CT_ENCs.zip",
+          "vintage": "2026-12"
+        }
+      ]
+    },
+    {
+      "id": "basemap.nautical-enc-detail",
+      "edition": "2026-12-14.1",
+      "title": "NOAA ENC Detailed Bathymetry & Features (z10-z14)",
+      "kind": "vector",
+      "format": "pmtiles",
+      "encoding": "mvt",
+      "quantity": "bathymetry",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/basemap.nautical-enc-detail/2026-12-14.1/noaa-enc-new-england.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "minzoom": 10,
+      "maxzoom": 14,
+      "resolution": {
+        "description": "z10-z14 NOAA ENC US6 > US5 > US4 detail layers (depare, depcnt, soundg, sbdare, drgare, sndwav)"
+      },
+      "crs": "EPSG:3857",
+      "vertical_datum": {
+        "datum": "MLLW",
+        "epoch": "1983-2001",
+        "units": "m",
+        "positive": "down",
+        "uncertainty": "NOAA ENC S-57 compilation scale US6/US5/US4; not for navigation"
+      },
+      "units": "m",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "source_layers": [
+        "depare",
+        "depcnt",
+        "soundg",
+        "sbdare",
+        "drgare",
+        "sndwav"
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "NOAA ENC Public Domain (17 USC 105)",
+        "attribution": "NOAA ENC (not for navigation)",
+        "display_warning": "Not for navigation. Raw meter soundings and depth contours below MLLW (1983-2001); display-only.",
+        "fields": [
+          "DRVAL1",
+          "DRVAL2",
+          "VALDCO",
+          "VALSOU",
+          "NATSUR",
+          "OBJNAM"
+        ]
+      },
+      "parents": [
+        {
+          "id": "basemap.nautical",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "provider": "NOAA Office of Coast Survey",
+          "source": "S-57 ENC US6/US5/US4 (ME, NH, MA, RI, CT)",
+          "vintage": "2026-12",
+          "scale_band": "US6 > US5 > US4"
+        }
+      ]
+    }
+  ]
+}

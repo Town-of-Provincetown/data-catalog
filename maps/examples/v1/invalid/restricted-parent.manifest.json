@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "manifest_id": "invalid-v1-restricted-parent",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "description": "Negative fixture: public manifest attempts to reference restricted catalog parent terrain.bathymetry-survey@2026-12-14.1.",
+  "assets": [
+    {
+      "id": "terrain.restricted-bathy-example",
+      "edition": "2026-12-14.1",
+      "kind": "raster",
+      "format": "terrarium",
+      "quantity": "bathymetry",
+      "contains_elevation_or_depth": true,
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/terrain.restricted-bathy-example/2026-12-14.1/bathy.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -70.19186,
+        42.034848,
+        -70.163621,
+        42.057033
+      ],
+      "minzoom": 10,
+      "maxzoom": 16,
+      "crs": "EPSG:3857",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "units": "m",
+        "positive": "up"
+      },
+      "units": "m",
+      "nodata": -32768,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "Town of Provincetown",
+        "attribution": "Town of Provincetown · Center for Coastal Studies"
+      },
+      "parents": [
+        {
+          "id": "terrain.bathymetry-survey",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

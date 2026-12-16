@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "manifest_id": "invalid-v1-bounds",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "description": "Negative fixture: reversed west/east longitudes (-70.13 >= -70.26) and out-of-range north latitude (95.0 > 90).",
+  "assets": [
+    {
+      "id": "basemap.invalid-bounds-example",
+      "edition": "2026-12-14.1",
+      "kind": "vector",
+      "format": "pmtiles",
+      "quantity": "basemap",
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/basemap.invalid-bounds-example/2026-12-14.1/basemap.pmtiles",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "bounds": [
+        -70.13,
+        42.02,
+        -70.26,
+        95.0
+      ],
+      "minzoom": 0,
+      "maxzoom": 14,
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "Protomaps / OpenStreetMap ODbL-1.0",
+        "attribution": "© OpenStreetMap contributors; NOAA ENC (not for navigation)",
+        "display_warning": "Not for navigation."
+      },
+      "parents": [
+        {
+          "id": "basemap.nautical",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

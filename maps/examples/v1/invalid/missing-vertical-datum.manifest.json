@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "manifest_id": "invalid-v1-missing-vertical-datum",
+  "edition": "2026-12-14.1",
+  "status": "example",
+  "published_at": "2026-12-14T19:15:00Z",
+  "description": "Negative fixture: height/reach numeric grid omits mandatory vertical_datum.",
+  "assets": [
+    {
+      "id": "flood.reach-core-missing-datum",
+      "edition": "2026-12-14.1",
+      "kind": "numeric_grid",
+      "format": "int16-grid",
+      "quantity": "reach",
+      "delivery_mode": "hosted",
+      "url": "https://maps.example.org/v1/maps/editions/flood.reach-core-missing-datum/2026-12-14.1/reach_baseline_core.bin",
+      "sha256": "5f7a0c7221976a7cfa9ca7f60b95b5b75f384f2369ad302375e457c28d02bd1a",
+      "size_bytes": 393216,
+      "bounds": [
+        -70.214095,
+        42.034171,
+        -70.154509,
+        42.067774
+      ],
+      "resolution": {
+        "value": 31.25,
+        "units": "ftUS"
+      },
+      "crs": "EPSG:2249",
+      "grid": {
+        "width": 512,
+        "height": 384,
+        "cell_size": 31.25,
+        "origin_x": 1005485.78,
+        "origin_y": 2852356.57,
+        "scale": 0.02,
+        "offset": 0.0,
+        "dtype": "int16",
+        "byte_order": "little"
+      },
+      "units": "ft",
+      "nodata": -32768,
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "attribution": "Town of Provincetown · USGS 3DEP · NOAA CUDEM"
+      },
+      "parents": [
+        {
+          "id": "flood.reach",
+          "edition": "2026-12-14.1"
+        }
+      ]
+    }
+  ]
+}

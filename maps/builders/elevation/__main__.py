@@ -9,6 +9,7 @@ from pathlib import Path
 
 from maps.builders.elevation.builder import (
     DEFAULT_BASE_URL,
+    DEFAULT_CATALOG_REVISION,
     DEFAULT_EDITION,
     DEFAULT_PUBLISHED_AT,
     build_elevation,
@@ -24,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
         "--mode",
         choices=("offline", "live"),
         default="offline",
-        help="Verification mode: 'offline' (local cleared/catalog grids) or 'live' (adds USGS 3DEP & NOAA NCEI QA).",
+        help="Verification mode: 'offline' (local cleared/catalog grids + optional cached 3DEP) or 'live' (fetches USGS 3DEP 1m & NOAA NCEI QA).",
     )
     parser.add_argument(
         "--out-dir",
@@ -37,6 +38,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Optional read-only path to cleared MacMillan derivative data directory.",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=None,
+        help="Optional scratch cache directory outside Git for USGS 3DEP 10-ft GeoTIFF tiles.",
     )
     parser.add_argument(
         "--catalog-root",
@@ -53,6 +60,11 @@ def main(argv: list[str] | None = None) -> int:
         "--published-at",
         default=DEFAULT_PUBLISHED_AT,
         help=f"UTC RFC 3339 timestamp ending in Z (default: {DEFAULT_PUBLISHED_AT}).",
+    )
+    parser.add_argument(
+        "--catalog-revision",
+        default=DEFAULT_CATALOG_REVISION,
+        help=f"Catalog revision SHA recorded in manifest (default: {DEFAULT_CATALOG_REVISION}).",
     )
     parser.add_argument(
         "--base-url",
@@ -84,8 +96,10 @@ def main(argv: list[str] | None = None) -> int:
         out_dir=args.out_dir,
         mode=args.mode,
         source_dir=args.source_dir,
+        cache_dir=args.cache_dir,
         edition=args.edition,
         published_at=args.published_at,
+        catalog_revision=args.catalog_revision,
         base_url=args.base_url,
         minzoom=args.minzoom,
         maxzoom=args.maxzoom,

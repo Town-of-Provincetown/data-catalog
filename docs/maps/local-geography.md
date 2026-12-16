@@ -198,6 +198,13 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.buildings \
 ### Encodings, Vertical Datum & Nodata Contract
 
 1. **Terrarium RGB PNG PMTiles (`terrain.topobathy-terrarium`, `z10`–`z14`)**:
+   - Composites cleared multi-resolution topobathymetry (`LOD0` -> `harbor_bathy`
+     `400 ft` -> `LOD1` `500 ft` -> `LOD2` `500 ft`) bottom-up via `C^1`
+     raised-cosine edge feathering inside `MultiResTopobathySampler`, then fuses
+     live public `10.0 ft` USGS 3DEP 1m bare-earth GeoTIFFs (`4x4` `EPSG:2249`
+     tiles from `3DEPElevation/ImageServer/exportImage`) smoothly over dry land
+     (`[-0.5, +2.0] / [-1.5, +1.5] ft` Hermite intertidal ramp) with `0.000 ft`
+     alteration to submerged seabed or the cleared CCS pier crop.
    - Encodes `NAVD88` meters positive up using the standard Terrarium formula
      `elev_m = (R * 256 + G + B / 256) - 32768.0` (`units: "m"`,
      `vertical_datum: NAVD88/1988/m/up`, `nodata: -32768`).
@@ -207,8 +214,9 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.buildings \
      and never substitute `0.0 m`.
 2. **Horn Shaded Relief RGBA PNG PMTiles (`terrain.topobathy-hillshade`, `z10`–`z14`)**:
    - Vectorized `numpy.gradient` Horn hillshade (`azimuth 315°`, `altitude 45°`)
-     with coastal hypsometric and bathymetric tinting; `alpha = 0` marks
-     out-of-coverage nodata cleanly.
+     rendered over a `1-pixel` halo (`258x258` cropped to `256x256`) so tile
+     borders use true central differences, with coastal hypsometric and
+     bathymetric tinting; `alpha = 0` marks out-of-coverage nodata cleanly.
    - A compact `relief_preview.png` (`<= 30 KiB`) is checked in under
      `maps/builders/elevation/` for deterministic offline verification.
 3. **Harbor Depth Int16 Numeric Grid (`marine.harbor-depth`, `harbor_bathy.bin`)**:
@@ -228,19 +236,26 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.buildings \
   NOAA NWPS `PVHM3` offset (`5.462 ft` NAVD88 above MLLW; `5.134 ft` NAVD88
   above MLW).
 - **Control-Point & Seabed QA (`maps/builders/elevation/qa_report.json`)**:
-  - Live USGS 3DEP 1m verification at all four land control points
-    (`town_hall`, `long_point_light`, `kpvc_airport`, `pilgrim_monument`) aligns
-    within `<= 0.11 ft` of `standards/reference/control-points.json`
-    (tolerance `<= 1.5 ft`). On narrow coastal spits outside the `25 ft` LOD2
-    window (such as Long Point Light), coarser `62.5 ft` grids average adjacent
-    dune cells; both 1m 3DEP and coarse grid values are reported explicitly.
+  - Direct pixel readback from the rendered `z14` `topobathy-terrarium.pmtiles`
+    (`sample_terrarium_pmtiles_point()`, `sample_source: "terrarium_pmtiles_z14_pixel"`)
+    at all four land control points (`town_hall` `8.60 ft` / `+0.00 ft`,
+    `long_point_light` `5.05 ft` / `+0.09 ft`, `kpvc_airport` `6.65 ft` /
+    `+0.19 ft`, `pilgrim_monument` `90.06 ft` / `+0.11 ft`) aligns within
+    `<= 0.19 ft` of `standards/reference/control-points.json` (tolerance
+    `<= 1.5 ft`). Live USGS 3DEP `identify` point values are recorded strictly
+    as an informational cross-check column and never substituted for rendered
+    tile elevations.
   - Harbor seabed grid reproduces exact `[-155.22, +96.40] ft NAVD88` range
     (`0` nodata cells) and matches live NOAA NCEI CUDEM `DEM_all` at harbor
     channel buoys `G3`, `R4`, and `G1` within `<= 0.14 ft`, with `1.77 ft`
     refinement at MacMillan Pier T-Head from the cleared CCS 6-ft pier crop.
   - Adjacent LOD1 (`17` edges) and LOD2 (`22` edges) tile boundaries measure
-    `0.0000 ft` max step; overall cross-source seam step (`1.77 ft`) stays well
-    within the `5.0 ft` tolerance.
+    `0.0000 ft` max step; `C^1` feathered rendered transition seams across all
+    `11` multi-resolution boundaries (`3,800` 1-ft step samples across `LOD2`,
+    `LOD1`, and `harbor_bathy` perimeters) measure `1.339 ft` max step (`0`
+    points `> 5.0 ft`); `z14` Terrarium tile-edge quantization residual stays
+    within `0.0064 ft`; overall `max_seam_step_ft` (`1.77 ft`) stays well within
+    the `5.0 ft` tolerance.
 - **Navigation Warning & Known Limitations**:
   - **Not for navigation.** Use official NOAA Electronic Navigational Charts
     (ENCs) and USCG Local Notice to Mariners for marine navigation.
@@ -252,6 +267,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.buildings \
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.elevation \
   --mode live \
+  --source-dir <path-to-macmillan-public-data> \
+  --cache-dir /tmp/ptown-elevation-cache \
   --out-dir /tmp/ptown-elevation-out
 ```
 

@@ -8,14 +8,19 @@ import math
 import struct
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 import numpy as np
+from pyproj import Transformer
 
 from maps.builders.elevation import (
     INT16_NODATA,
     PNG_SIGNATURE,
+    FeatheredTier,
+    MultiResTopobathySampler,
     build_elevation,
+    decode_geotiff_float32,
     decode_int16_grid,
     decode_png,
     decode_terrarium_rgb,
@@ -25,6 +30,12 @@ from maps.builders.elevation import (
     encode_terrarium_rgb,
     inspect_png,
     render_hillshade_rgba,
+    sample_terrarium_pmtiles_point,
+)
+from maps.builders.elevation.builder import (
+    RegularGrid,
+    _build_catalog_offline_grids,
+    _measure_rendered_transition_seams,
 )
 from maps.server.pmtiles import Compression, PMTilesHeader, TileType, decode_directory
 from maps.validate import validate_manifest, validate_manifest_file
@@ -121,6 +132,117 @@ class RasterCodecsAndInt16NodataTests(unittest.TestCase):
         info = inspect_png(png_bytes)
         self.assertEqual((info["width"], info["height"], info["color_type"]), (32, 32, 6))
         self.assertTrue(np.array_equal(rgba, decode_png(png_bytes)))
+
+    def test_int16_codec_rejects_nonfinite_offset(self) -> None:
+        arr = np.array([1.0, 2.0, 3.0], dtype=np.float64)
+        raw = encode_int16_grid(arr, offset=0.0)
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(ValueError):
+                encode_int16_grid(arr, offset=bad)
+            with self.assertRaises(ValueError):
+                decode_int16_grid(raw, offset=bad)
+
+    def test_decode_geotiff_float32_tiled_sparse_and_stripped_deflate(self) -> None:
+        def _build_tiff(entries: list[tuple[int, int, int, bytes]], extra: bytes) -> bytes:
+            # Header (8) + IFD count (2) + entries (12*N) + next_ifd (4) + extra
+            header_and_ifd_len = 8 + 2 + 12 * len(entries) + 4
+            buf = bytearray(b"II" + struct.pack("<HI", 42, 8))
+            buf.extend(struct.pack("<H", len(entries)))
+            deferred = bytearray()
+            for tag_id, ftype, count, payload in sorted(entries, key=lambda e: e[0]):
+                if len(payload) <= 4:
+                    padded = payload.ljust(4, b"\x00")
+                    buf.extend(struct.pack("<HHI4s", tag_id, ftype, count, padded))
+                else:
+                    off = header_and_ifd_len + len(extra) + len(deferred)
+                    buf.extend(struct.pack("<HHII", tag_id, ftype, count, off))
+                    deferred.extend(payload)
+            buf.extend(struct.pack("<I", 0))
+            buf.extend(extra)
+            buf.extend(deferred)
+            return bytes(buf)
+
+        # (a) 4x4 tiled uncompressed float32 TIFF with 2x2 tiles; tile (0, 1) sparse (offset=0, count=0)
+        t00 = struct.pack("<4f", 1.5, 2.5, 3.5, 4.5)
+        t10 = struct.pack("<4f", -10.0, -9999.0, 5.25, 6.25)
+        t11 = struct.pack("<4f", 7.0, 8.0, -3.4028235e38, 9.0)
+        # 10 entries -> IFD ends at 8 + 2 + 120 + 4 = 134
+        base_off = 8 + 2 + 12 * 10 + 4
+        tile_blob = t00 + t10 + t11
+        off_t00 = base_off
+        off_t10 = off_t00 + len(t00)
+        off_t11 = off_t10 + len(t10)
+        tiled_bytes = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 4)),
+                (257, 4, 1, struct.pack("<I", 4)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 1)),
+                (277, 3, 1, struct.pack("<H", 1)),
+                (322, 4, 1, struct.pack("<I", 2)),
+                (323, 4, 1, struct.pack("<I", 2)),
+                (324, 4, 4, struct.pack("<4I", off_t00, 0, off_t10, off_t11)),
+                (325, 4, 4, struct.pack("<4I", len(t00), 0, len(t10), len(t11))),
+                (339, 3, 1, struct.pack("<H", 3)),
+            ],
+            tile_blob,
+        )
+        arr_t, _ = decode_geotiff_float32(tiled_bytes)
+        self.assertEqual(arr_t.shape, (4, 4))
+        self.assertAlmostEqual(float(arr_t[0, 0]), 1.5, places=5)
+        self.assertAlmostEqual(float(arr_t[1, 1]), 4.5, places=5)
+        self.assertTrue(math.isnan(float(arr_t[0, 2])), "Sparse tile must decode strictly to NaN")
+        self.assertTrue(math.isnan(float(arr_t[1, 3])), "Sparse tile must decode strictly to NaN")
+        self.assertAlmostEqual(float(arr_t[2, 0]), -10.0, places=5)
+        self.assertTrue(math.isnan(float(arr_t[3, 2])), "Extreme float32 sentinel must decode to NaN")
+        self.assertAlmostEqual(float(arr_t[3, 3]), 9.0, places=5)
+
+        # (b) 3x2 stripped DEFLATE float32 TIFF with GDAL_NODATA = "-9999.0"
+        strip0 = zlib.compress(struct.pack("<3f", 12.25, -9999.0, 14.5))
+        strip1 = zlib.compress(struct.pack("<3f", -5.5, 0.0, 27.75))
+        # 10 entries -> IFD ends at 134
+        s_base = 8 + 2 + 12 * 10 + 4
+        strip_blob = strip0 + strip1
+        stripped_bytes = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 3)),
+                (257, 4, 1, struct.pack("<I", 2)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 8)),
+                (273, 4, 2, struct.pack("<2I", s_base, s_base + len(strip0))),
+                (277, 3, 1, struct.pack("<H", 1)),
+                (278, 4, 1, struct.pack("<I", 1)),
+                (279, 4, 2, struct.pack("<2I", len(strip0), len(strip1))),
+                (339, 3, 1, struct.pack("<H", 3)),
+                (42113, 2, 8, b"-9999.0\x00"),
+            ],
+            strip_blob,
+        )
+        arr_s, tags_s = decode_geotiff_float32(stripped_bytes)
+        self.assertEqual(arr_s.shape, (2, 3))
+        self.assertEqual(tags_s[42113], "-9999.0")
+        self.assertAlmostEqual(float(arr_s[0, 0]), 12.25, places=5)
+        self.assertTrue(math.isnan(float(arr_s[0, 1])), "GDAL_NODATA must decode to NaN")
+        self.assertAlmostEqual(float(arr_s[0, 2]), 14.5, places=5)
+        self.assertAlmostEqual(float(arr_s[1, 0]), -5.5, places=5)
+        self.assertAlmostEqual(float(arr_s[1, 1]), 0.0, places=5)
+        self.assertAlmostEqual(float(arr_s[1, 2]), 27.75, places=5)
+
+        # Negative validation checks: bad magic and unsupported compression
+        with self.assertRaises(ValueError):
+            decode_geotiff_float32(b"II" + struct.pack("<HI", 43, 8))
+        bad_comp = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 2)),
+                (257, 4, 1, struct.pack("<I", 2)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 5)),  # LZW unsupported
+                (339, 3, 1, struct.pack("<H", 3)),
+            ],
+            b"",
+        )
+        with self.assertRaises(ValueError):
+            decode_geotiff_float32(bad_comp)
 
 
 class ElevationBuilderAndCheckedInArtifactsTests(unittest.TestCase):
@@ -225,7 +347,10 @@ class ElevationBuilderAndCheckedInArtifactsTests(unittest.TestCase):
         qa = json.loads(qa_path.read_text(encoding="utf-8"))
         cp_ids = {cp["id"] for cp in qa["control_points"]}
         self.assertEqual(cp_ids, {"town_hall", "long_point_light", "kpvc_airport", "pilgrim_monument"})
+        self.assertIs(qa["all_control_points_within_tolerance"], True)
         for cp in qa["control_points"]:
+            self.assertEqual(cp["sample_source"], "terrarium_pmtiles_z14_pixel")
+            self.assertIs(cp["within_1_5ft_tolerance"], True)
             self.assertLessEqual(abs(cp["sampled_ft"] - cp["expected_ft"]), 1.5)
         hb = qa["harbor_seabed"]
         self.assertGreaterEqual(hb["min_navd88_ft"], -160.0)
@@ -233,6 +358,10 @@ class ElevationBuilderAndCheckedInArtifactsTests(unittest.TestCase):
         self.assertGreater(hb["max_navd88_ft"], 0.0)
         self.assertLessEqual(hb["max_navd88_ft"], 100.0)
         self.assertLessEqual(qa["max_seam_step_ft"], 5.0)
+        rt = qa["seam_continuity"]["details"]["rendered_transitions"]
+        self.assertLessEqual(rt["max_step_ft"], 5.0)
+        self.assertEqual(rt["total_points_over_5ft"], 0)
+        self.assertGreaterEqual(qa["max_seam_step_ft"], rt["max_step_ft"])
 
         # Verify relief_preview.png is valid non-blank PNG <= 30 KiB
         preview_bytes = preview_path.read_bytes()
@@ -258,6 +387,117 @@ class ElevationBuilderAndCheckedInArtifactsTests(unittest.TestCase):
                         any(flag in low for flag in ("unverified", "legacy", "quarantine", "limitation")),
                         f"4.95 appeared unflagged in {path.name}",
                     )
+
+    def test_z14_terrarium_pmtiles_decode_parity_with_qa_report(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="test_199_z14_parity_") as tmp:
+            res = build_elevation(
+                catalog_root=ROOT,
+                out_dir=Path(tmp),
+                mode="offline",
+                source_dir=Path(tmp) / "nonexistent_force_catalog_offline",
+                minzoom=10,
+                maxzoom=14,
+            )
+            pmtiles_bytes = Path(res["terrarium_pmtiles_path"]).read_bytes()
+            qa = json.loads((Path(tmp) / "qa_report.json").read_text(encoding="utf-8"))
+            for cp in qa["control_points"]:
+                lon, lat = cp["lonlat"]
+                decoded_nearest, decoded_bilinear = sample_terrarium_pmtiles_point(
+                    pmtiles_bytes, float(lon), float(lat), zoom=14
+                )
+                self.assertIsNotNone(decoded_nearest)
+                assert decoded_nearest is not None
+                self.assertEqual(cp["sample_source"], "terrarium_pmtiles_z14_pixel")
+                self.assertEqual(cp["sampled_ft"], round(decoded_nearest, 2))
+                if decoded_bilinear is not None:
+                    self.assertEqual(cp["terrarium_bilinear_ft"], round(decoded_bilinear, 2))
+
+    def test_corrupted_shifted_dem_cannot_pass_qa_tolerance(self) -> None:
+        # Adversarial anti-cheating gate: feeding a flat +500.0 ft DEM MUST fail QA tolerance honestly!
+        with tempfile.TemporaryDirectory(prefix="test_199_corrupt_") as tmp:
+            fake_mac = Path(tmp) / "fake_mac"
+            (fake_mac / "marine").mkdir(parents=True)
+            (fake_mac / "terrain" / "lod0").mkdir(parents=True)
+            (fake_mac / "marine" / "harbor_bathy.bin").write_bytes(
+                encode_int16_grid(np.full((256, 256), 500.0, dtype=np.float64))
+            )
+            (fake_mac / "terrain" / "lod0" / "lod0_r0_c0.bin").write_bytes(
+                encode_int16_grid(np.full((257, 257), 500.0, dtype=np.float64))
+            )
+            out_dir = Path(tmp) / "out"
+            build_elevation(
+                catalog_root=ROOT,
+                out_dir=out_dir,
+                mode="offline",
+                source_dir=fake_mac,
+                minzoom=10,
+                maxzoom=12,
+            )
+            qa = json.loads((out_dir / "qa_report.json").read_text(encoding="utf-8"))
+            self.assertIs(qa["all_control_points_within_tolerance"], False)
+            self.assertIsNotNone(qa["max_control_point_delta_ft"])
+            self.assertGreater(qa["max_control_point_delta_ft"], 10.0)
+            for cp in qa["control_points"]:
+                self.assertIs(cp["within_1_5ft_tolerance"], False)
+                self.assertGreater(abs(cp["delta_ft"]), 10.0)
+                self.assertEqual(cp["sample_source"], "terrarium_pmtiles_z12_pixel")
+
+    def test_feathered_lod_transitions_eliminate_cliff_seams_and_detector_catches_unfeathered(self) -> None:
+        lod0_grid = RegularGrid(
+            name="lod0_flat",
+            data=np.zeros((17, 17), dtype=np.float64),
+            x_min=-32000.0,
+            x_max=32000.0,
+            z_min=-32000.0,
+            z_max=32000.0,
+            dx=4000.0,
+            dz=4000.0,
+            cell_centered=False,
+        )
+        lod2_grid = RegularGrid(
+            name="lod2_step",
+            data=np.full((49, 81), 12.0, dtype=np.float64),
+            x_min=-8000.0,
+            x_max=12000.0,
+            z_min=-6000.0,
+            z_max=6000.0,
+            dx=250.0,
+            dz=250.0,
+            cell_centered=False,
+        )
+        feathered = MultiResTopobathySampler(
+            [
+                FeatheredTier("lod0", [lod0_grid], -32000.0, 32000.0, -32000.0, 32000.0, feather_ft=0.0),
+                FeatheredTier("lod2", [lod2_grid], -8000.0, 12000.0, -6000.0, 6000.0, feather_ft=500.0),
+            ],
+            source_mode="synthetic_feathered",
+        )
+        unfeathered = MultiResTopobathySampler(
+            [
+                FeatheredTier("lod0", [lod0_grid], -32000.0, 32000.0, -32000.0, 32000.0, feather_ft=0.0),
+                FeatheredTier("lod2", [lod2_grid], -8000.0, 12000.0, -6000.0, 6000.0, feather_ft=0.0),
+            ],
+            source_mode="synthetic_unfeathered",
+        )
+        f_seams = _measure_rendered_transition_seams(feathered)
+        self.assertLessEqual(f_seams["max_step_ft"], 1.0)
+        self.assertEqual(f_seams["total_points_over_5ft"], 0)
+
+        u_seams = _measure_rendered_transition_seams(unfeathered)
+        self.assertGreaterEqual(u_seams["max_step_ft"], 11.9)
+        self.assertGreater(u_seams["total_points_over_5ft"], 0)
+
+    def test_catalog_offline_grids_have_no_arbitrary_border_pinning(self) -> None:
+        tr_4326_to_2249 = Transformer.from_crs("EPSG:4326", "EPSG:2249", always_xy=True)
+        _, harbor_grid, _, _ = _build_catalog_offline_grids(ROOT, tr_4326_to_2249)
+        hd = harbor_grid.data
+        # Arbitrary border cells previously pinned to -155.22 and +96.40 must NOT be artificially pinned
+        self.assertGreater(float(hd[-1, 0]), -150.0)
+        self.assertLess(float(hd[0, 128]), 90.0)
+        self.assertGreaterEqual(float(np.nanmin(hd)), -160.0)
+        self.assertLess(float(np.nanmin(hd)), 0.0)
+        self.assertGreater(float(np.nanmax(hd)), 0.0)
+        self.assertLessEqual(float(np.nanmax(hd)), 100.0)
 
 
 if __name__ == "__main__":

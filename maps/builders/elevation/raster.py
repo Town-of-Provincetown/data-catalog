@@ -289,6 +289,8 @@ def encode_int16_grid(
     """
     if scale <= 0 or not math.isfinite(scale):
         raise ValueError(f"scale must be positive finite, got {scale!r}")
+    if not math.isfinite(offset):
+        raise ValueError(f"offset must be finite, got {offset!r}")
     arr = np.asarray(elev_ft, dtype=np.float64)
     mask = ~np.isfinite(arr)
     safe = np.where(mask, 0.0, arr)
@@ -329,6 +331,8 @@ def decode_int16_grid(
         raise ValueError(f"Int16 grid buffer length must be even, got {len(raw_bytes)} bytes")
     if scale <= 0 or not math.isfinite(scale):
         raise ValueError(f"scale must be positive finite, got {scale!r}")
+    if not math.isfinite(offset):
+        raise ValueError(f"offset must be finite, got {offset!r}")
 
     raw_i16 = np.frombuffer(raw_bytes, dtype="<i2")
     out = np.full(raw_i16.shape, np.nan, dtype=np.float64)
@@ -344,3 +348,211 @@ def decode_int16_grid(
             )
         return out.reshape(height, width)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python IEEE-754 Float32 GeoTIFF Decoder (Tiled & Stripped, Raw/DEFLATE)
+# ---------------------------------------------------------------------------
+
+_TIFF_TYPE_FORMATS: dict[int, tuple[str, int]] = {
+    1: ("B", 1),   # BYTE
+    2: ("c", 1),   # ASCII
+    3: ("H", 2),   # SHORT
+    4: ("I", 4),   # LONG
+    5: ("II", 8),  # RATIONAL
+    6: ("b", 1),   # SBYTE
+    7: ("B", 1),   # UNDEFINED
+    8: ("h", 2),   # SSHORT
+    9: ("i", 4),   # SLONG
+    10: ("ii", 8), # SRATIONAL
+    11: ("f", 4),  # FLOAT
+    12: ("d", 8),  # DOUBLE
+}
+
+
+def _as_int_seq(val: Any) -> list[int]:
+    if isinstance(val, (list, tuple)):
+        return [int(v) for v in val]
+    return [int(val)]
+
+
+def _decompress_tiff_chunk(raw_chunk: bytes, compression: int) -> bytes:
+    if compression == 1:
+        return raw_chunk
+    if compression in (8, 32946):
+        return zlib.decompress(raw_chunk)
+    raise ValueError(f"Unsupported GeoTIFF compression code: {compression}")
+
+
+def decode_geotiff_float32(data: bytes) -> tuple[np.ndarray, dict[int, Any]]:
+    """Decode a single-band IEEE-754 float32 classic GeoTIFF into ``(float64_2d, tags)``.
+
+    Supports little-endian (``II``) and big-endian (``MM``) classic TIFFs, both tiled
+    and stripped layouts, uncompressed (``Compression=1``) and DEFLATE
+    (``Compression=8`` / ``32946``) chunks, sparse all-nodata tiles/strips
+    (``offset == 0`` or ``bytecount == 0`` -> ``NaN``), ``GDAL_NODATA`` (tag ``42113``),
+    and extreme float32 nodata sentinels. Zero external dependencies beyond ``numpy``.
+    """
+    if len(data) < 8:
+        raise ValueError(f"GeoTIFF buffer too short: {len(data)} bytes")
+    bom = data[:2]
+    if bom == b"II":
+        endian = "<"
+    elif bom == b"MM":
+        endian = ">"
+    else:
+        raise ValueError(f"Invalid TIFF byte-order marker: {bom!r}")
+
+    magic, ifd_offset = struct.unpack(f"{endian}HI", data[2:8])
+    if magic != 42:
+        raise ValueError(f"Unsupported TIFF magic number: {magic} (expected classic TIFF 42)")
+    if ifd_offset < 8 or ifd_offset + 2 > len(data):
+        raise ValueError(f"Invalid TIFF IFD0 offset: {ifd_offset}")
+
+    num_entries = struct.unpack(f"{endian}H", data[ifd_offset : ifd_offset + 2])[0]
+    tags: dict[int, Any] = {}
+    pos = ifd_offset + 2
+    for _ in range(num_entries):
+        if pos + 12 > len(data):
+            raise ValueError("Truncated TIFF IFD0 entry")
+        tag_id, field_type, count, val_offset_bytes = struct.unpack(
+            f"{endian}HHI4s", data[pos : pos + 12]
+        )
+        pos += 12
+        spec = _TIFF_TYPE_FORMATS.get(field_type)
+        if spec is None:
+            continue
+        fmt_ch, unit_size = spec
+        total_bytes = count * unit_size
+        if total_bytes <= 4:
+            raw_val = val_offset_bytes[:total_bytes]
+        else:
+            offset = struct.unpack(f"{endian}I", val_offset_bytes)[0]
+            if offset + total_bytes > len(data):
+                raise ValueError(f"Truncated TIFF tag {tag_id} payload at offset {offset}")
+            raw_val = data[offset : offset + total_bytes]
+
+        if field_type == 2:  # ASCII
+            tags[tag_id] = raw_val.decode("ascii", errors="replace").rstrip("\x00")
+        elif field_type == 7:  # UNDEFINED
+            tags[tag_id] = raw_val
+        elif field_type in (5, 10):  # RATIONAL / SRATIONAL
+            items = struct.unpack(f"{endian}{count * fmt_ch}", raw_val)
+            rationals = [
+                (items[2 * i] / items[2 * i + 1]) if items[2 * i + 1] != 0 else float("nan")
+                for i in range(count)
+            ]
+            tags[tag_id] = rationals[0] if count == 1 else tuple(rationals)
+        else:
+            unpacked = struct.unpack(f"{endian}{count}{fmt_ch}", raw_val)
+            tags[tag_id] = unpacked[0] if count == 1 else tuple(unpacked)
+
+    if 256 not in tags or 257 not in tags:
+        raise ValueError("GeoTIFF missing required ImageWidth (256) or ImageLength (257) tags")
+    width = int(tags[256])
+    height = int(tags[257])
+    if width < 1 or height < 1:
+        raise ValueError(f"Invalid GeoTIFF dimensions: {width}x{height}")
+
+    bps = tags.get(258)
+    bps_val = bps[0] if isinstance(bps, tuple) else bps
+    if int(bps_val or 0) != 32:
+        raise ValueError(f"Expected 32-bit GeoTIFF BitsPerSample, got {bps!r}")
+
+    sample_fmt = tags.get(339, 1)
+    sample_fmt_val = sample_fmt[0] if isinstance(sample_fmt, tuple) else sample_fmt
+    if int(sample_fmt_val) != 3:
+        raise ValueError(f"Expected IEEE float GeoTIFF SampleFormat=3, got {sample_fmt!r}")
+
+    spp = int(tags.get(277, 1))
+    if spp != 1:
+        raise ValueError(f"Expected single-band GeoTIFF SamplesPerPixel=1, got {spp}")
+
+    predictor = int(tags.get(317, 1))
+    if predictor != 1:
+        raise ValueError(f"Unsupported GeoTIFF Predictor={predictor} (only Predictor=1 supported)")
+
+    compression = int(tags.get(259, 1))
+    if compression not in (1, 8, 32946):
+        raise ValueError(f"Unsupported GeoTIFF Compression={compression}")
+
+    out = np.full((height, width), np.nan, dtype=np.float64)
+    f32_dtype = np.dtype(f"{endian}f4")
+
+    if 324 in tags:  # Tiled GeoTIFF
+        if 322 not in tags or 323 not in tags or 325 not in tags:
+            raise ValueError("Tiled GeoTIFF missing TileWidth, TileLength, or TileByteCounts")
+        tw = int(tags[322])
+        th = int(tags[323])
+        offsets = _as_int_seq(tags[324])
+        counts = _as_int_seq(tags[325])
+        if len(offsets) != len(counts):
+            raise ValueError("Tiled GeoTIFF TileOffsets and TileByteCounts length mismatch")
+        tiles_across = (width + tw - 1) // tw
+        tiles_down = (height + th - 1) // th
+        for tr in range(tiles_down):
+            r0 = tr * th
+            r_span = min(th, height - r0)
+            for tc in range(tiles_across):
+                idx = tr * tiles_across + tc
+                if idx >= len(offsets):
+                    break
+                off = offsets[idx]
+                cnt = counts[idx]
+                if off == 0 or cnt == 0:
+                    continue  # Sparse all-nodata tile
+                if off + cnt > len(data):
+                    raise ValueError(f"Truncated GeoTIFF tile {idx} at offset {off}")
+                chunk = _decompress_tiff_chunk(data[off : off + cnt], compression)
+                expected_bytes = tw * th * 4
+                if len(chunk) < expected_bytes:
+                    raise ValueError(
+                        f"GeoTIFF tile {idx} decoded to {len(chunk)} bytes (expected {expected_bytes})"
+                    )
+                tile_arr = np.frombuffer(chunk[:expected_bytes], dtype=f32_dtype).reshape(th, tw)
+                c0 = tc * tw
+                c_span = min(tw, width - c0)
+                out[r0 : r0 + r_span, c0 : c0 + c_span] = tile_arr[:r_span, :c_span].astype(
+                    np.float64
+                )
+    elif 273 in tags:  # Stripped GeoTIFF
+        if 279 not in tags:
+            raise ValueError("Stripped GeoTIFF missing StripByteCounts (279)")
+        rps = int(tags.get(278, height))
+        offsets = _as_int_seq(tags[273])
+        counts = _as_int_seq(tags[279])
+        if len(offsets) != len(counts):
+            raise ValueError("Stripped GeoTIFF StripOffsets and StripByteCounts length mismatch")
+        for s_idx, (off, cnt) in enumerate(zip(offsets, counts)):
+            r0 = s_idx * rps
+            if r0 >= height:
+                break
+            r_span = min(rps, height - r0)
+            if off == 0 or cnt == 0:
+                continue  # Sparse all-nodata strip
+            if off + cnt > len(data):
+                raise ValueError(f"Truncated GeoTIFF strip {s_idx} at offset {off}")
+            chunk = _decompress_tiff_chunk(data[off : off + cnt], compression)
+            expected_bytes = r_span * width * 4
+            if len(chunk) < expected_bytes:
+                raise ValueError(
+                    f"GeoTIFF strip {s_idx} decoded to {len(chunk)} bytes (expected {expected_bytes})"
+                )
+            strip_arr = np.frombuffer(chunk[:expected_bytes], dtype=f32_dtype).reshape(r_span, width)
+            out[r0 : r0 + r_span, :] = strip_arr.astype(np.float64)
+    else:
+        raise ValueError("GeoTIFF has neither TileOffsets (324) nor StripOffsets (273)")
+
+    # Mask GDAL_NODATA (tag 42113) and extreme float32 sentinels strictly to NaN
+    if 42113 in tags:
+        raw_nd = str(tags[42113]).strip().rstrip("\x00")
+        if raw_nd:
+            try:
+                nd_val = float(raw_nd)
+                if math.isfinite(nd_val):
+                    out = np.where(np.isclose(out, nd_val, rtol=1e-5, atol=1e-5), np.nan, out)
+            except ValueError:
+                pass
+    out = np.where((~np.isfinite(out)) | (out < -1e6) | (out > 1e6), np.nan, out)
+    return (out, tags)
+

@@ -37,7 +37,7 @@
       ],
       "quantity": "elevation",
       "resolution": {
-        "description": "Derived from cleared 25 ft LOD2 / 62.5 ft LOD1 / 250 ft LOD0 topobathymetry (USGS 3DEP 1m + NOAA CUDEM 2021v1 + cleared CCS pier crop)"
+        "description": "Derived from 10 ft USGS 3DEP 1m bare-earth land fused onto C^1 cosine-feathered 25 ft LOD2 / 62.5 ft LOD1 / 250 ft LOD0 cleared topobathymetry (NOAA CUDEM 2021v1 + cleared CCS pier crop)"
       },
       "rights": {
         "access": "public",
@@ -46,8 +46,8 @@
         "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
         "redistribution": "permitted"
       },
-      "sha256": "6a800ddd695d8aaf7c4cb5f348a7fb86ba610ea85633caa4ead58d5c731e0893",
-      "size_bytes": 5040898,
+      "sha256": "7ac468c2747ff8974b9a879a147d4f917886bb8ffc5513334bf76eeed86e10ca",
+      "size_bytes": 5043299,
       "source_editions": [
         {
           "provider": "USGS National Geospatial Program",
@@ -125,8 +125,8 @@
         "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
         "redistribution": "permitted"
       },
-      "sha256": "68c0658a653a61698908c0e6da8bcef64588e4073cc857c7c22291a0aae7398f",
-      "size_bytes": 2504751,
+      "sha256": "5909e42e0361c96d8296bbed0031514511d33145b4a56419ba8d080c4dc94533",
+      "size_bytes": 2575025,
       "source_editions": [
         {
           "provider": "USGS National Geospatial Program",

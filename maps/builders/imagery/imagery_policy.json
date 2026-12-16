@@ -1,0 +1,377 @@
+{
+  "delivery_policy": {
+    "delivery_mode": "direct",
+    "excluded_sources": [
+      "Third-party street/imagery sources without public direct-display rights (such as reference-only tiles)."
+    ],
+    "permitted_caching": "Standard browser HTTP cache headers only; zero server-side caching or bulk redistribution.",
+    "railway_hosting_allowed": false,
+    "server_mirroring_allowed": false
+  },
+  "edition": "2026-12-16.1",
+  "live_endpoint_verification": {
+    "all_expected_statuses_matched": true,
+    "origin_probed": "https://town-of-provincetown.github.io",
+    "probes": {
+      "eox_z10_pier": {
+        "access_control_allow_origin": "https://town-of-provincetown.github.io",
+        "cache_control": "max-age=604800",
+        "content_type": "image/jpeg",
+        "image_format_detected": "jpeg",
+        "payload_bytes": 4727,
+        "status": 200,
+        "tiles_stored_locally": false,
+        "url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/10/379/312.jpg"
+      },
+      "gibs_z4_pier": {
+        "access_control_allow_origin": "*",
+        "cache_control": "public, max-age=259200",
+        "content_type": "image/jpeg",
+        "image_format_detected": "jpeg",
+        "payload_bytes": 11562,
+        "status": 200,
+        "tiles_stored_locally": false,
+        "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/4/5/4.jpeg"
+      },
+      "massgis_z15_offshore_404": {
+        "access_control_allow_origin": "https://town-of-provincetown.github.io",
+        "content_type": "text/html;charset=iso-8859-1",
+        "status": 404,
+        "tiles_stored_locally": false,
+        "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/15/12164/10057"
+      },
+      "massgis_z15_pier": {
+        "access_control_allow_origin": "https://town-of-provincetown.github.io",
+        "cache_control": "no-transform, max-age=3600, s-maxage=3600",
+        "content_type": "application/octet-stream",
+        "image_format_detected": "jpeg",
+        "payload_bytes": 18643,
+        "status": 200,
+        "tiles_stored_locally": false,
+        "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/15/12157/9995"
+      },
+      "massgis_z17_pier": {
+        "access_control_allow_origin": "https://town-of-provincetown.github.io",
+        "cache_control": "no-transform, max-age=3600, s-maxage=3600",
+        "content_type": "application/octet-stream",
+        "image_format_detected": "jpeg",
+        "payload_bytes": 12847,
+        "status": 200,
+        "tiles_stored_locally": false,
+        "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/17/48631/39982"
+      }
+    },
+    "status": "verified_live",
+    "tiles_cached_or_mirrored": false
+  },
+  "mode": "live",
+  "preview_fallback_contract": {
+    "monitored_hosts": [
+      "tiles.arcgis.com",
+      "tiles.maps.eox.at",
+      "gibs.earthdata.nasa.gov"
+    ],
+    "on_offline_mode": {
+      "canvas_must_remain_visible": true,
+      "fallback_layer": "Hosted/cached vector basemap",
+      "visible_badge_text": "Imagery unavailable (offline) — showing vector basemap",
+      "zero_uncaught_pageerrors": true
+    },
+    "on_offshore_404": "Keep MassGIS transparent offshore and display underlying EOX/GIBS satellite tile without error.",
+    "on_upstream_503_or_timeout": {
+      "canvas_must_remain_visible": true,
+      "fallback_layer": "Hosted vector basemap (M3/M4 PMTiles)",
+      "visible_badge_text": "Imagery unavailable — showing vector basemap",
+      "zero_uncaught_pageerrors": true
+    },
+    "query_parameter": "?style=satellite",
+    "style_toggle_selector": "[data-style=\"satellite\"], button:has-text(\"Satellite\")"
+  },
+  "providers": [
+    {
+      "access": "public",
+      "asset_id": "imagery.satellite-gibs-bluemarble",
+      "attribution": "NASA Blue Marble (GIBS)",
+      "bounds": [
+        -180.0,
+        -85.051129,
+        180.0,
+        85.051129
+      ],
+      "crs": "EPSG:3857",
+      "delivery_mode": "direct",
+      "license": "NASA Earthdata Public Domain (Blue Marble); direct WMTS access only per imagery.satellite",
+      "maxzoom": 8,
+      "minzoom": 0,
+      "parent": {
+        "edition": "2026-12-14.1",
+        "id": "imagery.satellite"
+      },
+      "redistribution": "prohibited",
+      "tile_scheme": "wmts_zyx",
+      "url_template": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+      "vintage": "2024"
+    },
+    {
+      "access": "public",
+      "asset_id": "imagery.satellite-eox-s2cloudless",
+      "attribution": "EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
+      "bounds": [
+        -180.0,
+        -85.051129,
+        180.0,
+        85.051129
+      ],
+      "crs": "EPSG:3857",
+      "delivery_mode": "direct",
+      "license": "CC BY 4.0 (EOxCloudless Sentinel-2 by EOX IT Services GmbH); direct access only, no bulk redistribution",
+      "maxzoom": 13,
+      "minzoom": 7,
+      "parent": {
+        "edition": "2026-12-14.1",
+        "id": "imagery.satellite"
+      },
+      "redistribution": "prohibited",
+      "tile_scheme": "wmts_zyx",
+      "url_template": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+      "vintage": "2024"
+    },
+    {
+      "access": "public",
+      "asset_id": "imagery.aerial-massgis-2023",
+      "attribution": "MassGIS Spring 2023 Statewide Orthoimagery · Commonwealth of Massachusetts EOEA / MassGIS",
+      "bounds": [
+        -70.2585,
+        42.023,
+        -70.1393,
+        42.0902
+      ],
+      "crs": "EPSG:3857",
+      "delivery_mode": "direct",
+      "license": "MassGIS Public Open Data (Commonwealth of Massachusetts EOEA / MassGIS); direct tile streaming only",
+      "maxzoom": 18,
+      "minzoom": 14,
+      "parent": {
+        "edition": "2026-12-14.1",
+        "id": "imagery.aerial"
+      },
+      "redistribution": "prohibited",
+      "tile_scheme": "wmts_zyx",
+      "url_template": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/{z}/{y}/{x}",
+      "vintage": "2023-04"
+    }
+  ],
+  "transition_verification_samples": {
+    "z10_pier": {
+      "asset_id": "imagery.satellite-eox-s2cloudless",
+      "attribution": "EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
+      "badge_text": null,
+      "delivery_mode": "direct",
+      "effective_zoom": 10,
+      "failed_providers": [],
+      "fallback_from": null,
+      "fallback_reason": null,
+      "imagery_available": true,
+      "mode": "direct_imagery",
+      "overzoom": false,
+      "requested_zoom": 10,
+      "tile_url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/10/379/312.jpg",
+      "tile_xyz": {
+        "x": 312,
+        "y": 379,
+        "z": 10
+      }
+    },
+    "z15_all_503_vector_fallback": {
+      "asset_id": null,
+      "attribution": "Town of Provincetown Vector Basemap",
+      "badge_text": "Imagery unavailable — showing vector basemap",
+      "failed_providers": [
+        {
+          "asset_id": "imagery.aerial-massgis-2023",
+          "status": 503
+        },
+        {
+          "asset_id": "imagery.satellite-eox-s2cloudless",
+          "status": 503
+        },
+        {
+          "asset_id": "imagery.satellite-gibs-bluemarble",
+          "status": 503
+        }
+      ],
+      "imagery_available": false,
+      "mode": "vector_fallback",
+      "reason": "upstream_unavailable",
+      "tile_url": null
+    },
+    "z15_offline_vector_fallback": {
+      "asset_id": null,
+      "attribution": "Town of Provincetown Vector Basemap",
+      "badge_text": "Imagery unavailable (offline) — showing vector basemap",
+      "failed_providers": [],
+      "imagery_available": false,
+      "mode": "vector_fallback",
+      "reason": "offline",
+      "tile_url": null
+    },
+    "z15_offshore_404_fallback": {
+      "asset_id": "imagery.satellite-eox-s2cloudless",
+      "attribution": "EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
+      "badge_text": null,
+      "delivery_mode": "direct",
+      "effective_zoom": 13,
+      "failed_providers": [],
+      "fallback_from": "imagery.aerial-massgis-2023",
+      "fallback_reason": "outside_massgis_coverage_404",
+      "imagery_available": true,
+      "mode": "direct_imagery",
+      "overzoom": true,
+      "requested_zoom": 15,
+      "tile_url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/13/3041/2514.jpg",
+      "tile_xyz": {
+        "x": 2514,
+        "y": 3041,
+        "z": 13
+      }
+    },
+    "z15_pier": {
+      "asset_id": "imagery.aerial-massgis-2023",
+      "attribution": "MassGIS Spring 2023 Statewide Orthoimagery · Commonwealth of Massachusetts EOEA / MassGIS",
+      "badge_text": null,
+      "delivery_mode": "direct",
+      "effective_zoom": 15,
+      "failed_providers": [],
+      "fallback_from": null,
+      "fallback_reason": null,
+      "imagery_available": true,
+      "mode": "direct_imagery",
+      "overzoom": false,
+      "requested_zoom": 15,
+      "tile_url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/15/12157/9995",
+      "tile_xyz": {
+        "x": 9995,
+        "y": 12157,
+        "z": 15
+      }
+    },
+    "z4_pier": {
+      "asset_id": "imagery.satellite-gibs-bluemarble",
+      "attribution": "NASA Blue Marble (GIBS)",
+      "badge_text": null,
+      "delivery_mode": "direct",
+      "effective_zoom": 4,
+      "failed_providers": [],
+      "fallback_from": null,
+      "fallback_reason": null,
+      "imagery_available": true,
+      "mode": "direct_imagery",
+      "overzoom": false,
+      "requested_zoom": 4,
+      "tile_url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/4/5/4.jpeg",
+      "tile_xyz": {
+        "x": 4,
+        "y": 5,
+        "z": 4
+      }
+    }
+  },
+  "water_plane_caveat": {
+    "is_tide_gauge": false,
+    "note": "MassGIS Spring 2023 orthoimagery captures a single static tidal state (~+4.35 ft NAVD88). It is strictly visual imagery and must never be interpreted as a tide gauge or water-level measurement.",
+    "ortho_baked_water_level_navd88_ft": 4.35,
+    "quantity": "imagery"
+  },
+  "waterfront_landmark_alignment": {
+    "all_landmarks_inside_massgis": true,
+    "landmarks": [
+      {
+        "id": "macmillan_pier_t_head",
+        "inside_massgis_bounds": true,
+        "lonlat": [
+          -70.181316187,
+          42.049564029
+        ],
+        "massgis_tile_z15": {
+          "x": 9995,
+          "y": 12157,
+          "z": 15
+        },
+        "massgis_tile_z17": {
+          "x": 39983,
+          "y": 48631,
+          "z": 17
+        },
+        "name": "MacMillan Pier T-Head"
+      },
+      {
+        "id": "long_point_light",
+        "inside_massgis_bounds": true,
+        "lonlat": [
+          -70.168635798,
+          42.033131536
+        ],
+        "massgis_tile_z15": {
+          "x": 9997,
+          "y": 12159,
+          "z": 15
+        },
+        "massgis_tile_z17": {
+          "x": 39988,
+          "y": 48639,
+          "z": 17
+        },
+        "name": "Long Point Light"
+      },
+      {
+        "id": "pilgrim_monument",
+        "inside_massgis_bounds": true,
+        "lonlat": [
+          -70.188667588,
+          42.052213062
+        ],
+        "massgis_tile_z15": {
+          "x": 9995,
+          "y": 12157,
+          "z": 15
+        },
+        "massgis_tile_z17": {
+          "x": 39981,
+          "y": 48630,
+          "z": 17
+        },
+        "name": "Pilgrim Monument (1 High Pole Hill Rd)"
+      }
+    ],
+    "massgis_bounds": [
+      -70.2585,
+      42.023,
+      -70.1393,
+      42.0902
+    ],
+    "massgis_crs": "EPSG:3857",
+    "satellite_strictly_encloses_massgis": true
+  },
+  "zoom_transitions": [
+    {
+      "fallback_asset_id": null,
+      "primary_asset_id": "imagery.satellite-gibs-bluemarble",
+      "zoom_range": "z0-z6"
+    },
+    {
+      "fallback_asset_id": "imagery.satellite-gibs-bluemarble",
+      "primary_asset_id": "imagery.satellite-eox-s2cloudless",
+      "zoom_range": "z7-z13"
+    },
+    {
+      "fallback_asset_id": "imagery.satellite-eox-s2cloudless",
+      "primary_asset_id": "imagery.aerial-massgis-2023",
+      "zoom_range": "z14-z18 (inside MassGIS Provincetown bounds)"
+    },
+    {
+      "fallback_asset_id": "imagery.satellite-gibs-bluemarble",
+      "primary_asset_id": "imagery.satellite-eox-s2cloudless",
+      "zoom_range": "z14-z18 (outside MassGIS bounds / offshore HTTP 404)"
+    }
+  ]
+}

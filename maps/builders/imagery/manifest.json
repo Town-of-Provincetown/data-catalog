@@ -1,0 +1,185 @@
+{
+  "assets": [
+    {
+      "bounds": [
+        -180.0,
+        -85.051129,
+        180.0,
+        85.051129
+      ],
+      "contains_elevation_or_depth": false,
+      "crs": "EPSG:3857",
+      "data_kind": "static",
+      "delivery_mode": "direct",
+      "description": "Global low-zoom satellite base imagery streamed directly from NASA Earthdata GIBS WMTS (GoogleMapsCompatible_Level8, z0-z8).",
+      "edition": "2026-12-16.1",
+      "encoding": "jpeg",
+      "format": "xyz",
+      "id": "imagery.satellite-gibs-bluemarble",
+      "kind": "raster",
+      "limitations": [
+        "Direct client streaming only; never cached or hosted in Town Railway Object Storage.",
+        "Low-resolution global overview (z0-z8); transitions to mid-zoom satellite imagery at z7-z13."
+      ],
+      "maxzoom": 8,
+      "minzoom": 0,
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      ],
+      "quantity": "imagery",
+      "resolution": {
+        "description": "256x256 px Web Mercator JPEG tiles (NASA GIBS GoogleMapsCompatible_Level8, z0-z8)"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "NASA Blue Marble (GIBS)",
+        "cache": "Standard browser HTTP caching only; no server-side mirroring or bulk redistribution.",
+        "display_warning": "Direct third-party streaming only; fall back to local vector basemap and display an Imagery unavailable notice when offline or upstream returns HTTP 503.",
+        "license": "NASA Earthdata Public Domain (Blue Marble); direct WMTS access only per imagery.satellite",
+        "redistribution": "prohibited"
+      },
+      "source_editions": [
+        {
+          "provider": "NASA Earthdata GIBS",
+          "source": "BlueMarble_ShadedRelief_Bathymetry (GoogleMapsCompatible_Level8)",
+          "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml",
+          "vintage": "2024"
+        }
+      ],
+      "synthetic": false,
+      "tile_scheme": "wmts_zyx",
+      "tile_size": 256,
+      "title": "NASA GIBS Blue Marble Shaded Relief & Bathymetry (z0-z8)",
+      "units": "unitless",
+      "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"
+    },
+    {
+      "bounds": [
+        -180.0,
+        -85.051129,
+        180.0,
+        85.051129
+      ],
+      "contains_elevation_or_depth": false,
+      "crs": "EPSG:3857",
+      "data_kind": "static",
+      "delivery_mode": "direct",
+      "description": "Regional mid-zoom cloudless Sentinel-2 satellite mosaic streamed directly from EOX::Maps WMTS (z7-z13) and acting as offshore fallback beyond local aerial bounds.",
+      "edition": "2026-12-16.1",
+      "encoding": "jpeg",
+      "format": "xyz",
+      "id": "imagery.satellite-eox-s2cloudless",
+      "kind": "raster",
+      "limitations": [
+        "Direct client streaming only; no server-side proxying, mirroring, or bulk download.",
+        "Covers global ocean and Cape Cod Bay offshore beyond local aerial orthophoto extent; falls back to vector basemap if unavailable."
+      ],
+      "maxzoom": 13,
+      "minzoom": 7,
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "imagery.satellite"
+        }
+      ],
+      "quantity": "imagery",
+      "resolution": {
+        "units": "m",
+        "value": 10.0
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
+        "cache": "Standard browser HTTP caching only; no server-side mirroring or tile redistribution.",
+        "display_warning": "Annual cloudless Sentinel-2 mosaic (~10 m); direct third-party streaming only; may lag shoreline changes; not for cadastral or navigational positioning.",
+        "license": "CC BY 4.0 (EOxCloudless Sentinel-2 by EOX IT Services GmbH); direct access only, no bulk redistribution",
+        "redistribution": "prohibited"
+      },
+      "source_editions": [
+        {
+          "provider": "EOX IT Services GmbH",
+          "source": "s2cloudless_3857 WMTS",
+          "url": "https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml",
+          "vintage": "2024"
+        }
+      ],
+      "synthetic": false,
+      "tile_scheme": "wmts_zyx",
+      "tile_size": 256,
+      "title": "EOxCloudless Sentinel-2 Global Mosaic (z7-z13)",
+      "units": "unitless",
+      "url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"
+    },
+    {
+      "bounds": [
+        -70.2585,
+        42.023,
+        -70.1393,
+        42.0902
+      ],
+      "contains_elevation_or_depth": false,
+      "crs": "EPSG:3857",
+      "data_kind": "static",
+      "delivery_mode": "direct",
+      "description": "High-resolution leaf-off Spring 2023 aerial orthophotography streamed directly from MassGIS ArcGIS Tile Server over Provincetown coverage bounds [-70.2585, 42.023, -70.1393, 42.0902].",
+      "edition": "2026-12-16.1",
+      "encoding": "jpeg",
+      "format": "xyz",
+      "id": "imagery.aerial-massgis-2023",
+      "kind": "raster",
+      "limitations": [
+        "Direct upstream streaming only; never uploaded to Railway Object Storage.",
+        "Returns HTTP 404 outside Massachusetts coverage bounds; clients fall back to underlying global satellite tiles offshore.",
+        "Spring 2023 orthophoto water plane (+4.35 ft NAVD88) is static capture imagery, never a tide gauge."
+      ],
+      "maxzoom": 18,
+      "minzoom": 14,
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "imagery.aerial"
+        }
+      ],
+      "quantity": "imagery",
+      "resolution": {
+        "description": "Spring 2023 leaf-off 15 cm orthophotos streamed at z14-z18 (256x256 px Web Mercator tiles)"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "MassGIS Spring 2023 Statewide Orthoimagery \u00b7 Commonwealth of Massachusetts EOEA / MassGIS",
+        "cache": "Standard browser HTTP caching only; never mirror or host MassGIS tiles in Town storage.",
+        "display_warning": "Direct third-party access only (redistribution prohibited). Coverage is limited to Massachusetts land/harbor bounds; offshore HTTP 404 transitions cleanly to global satellite imagery, and upstream 503 or offline mode falls back to the vector basemap with an Imagery unavailable badge. The Spring 2023 orthophoto captures a single baked-in water level (~+4.35 ft NAVD88) and is NOT a tide gauge or water-level measurement.",
+        "license": "MassGIS Public Open Data (Commonwealth of Massachusetts EOEA / MassGIS); direct tile streaming only",
+        "redistribution": "prohibited"
+      },
+      "source_editions": [
+        {
+          "provider": "MassGIS (Bureau of Geographic Information)",
+          "source": "orthos2023 MapServer (Spring 2023 leaf-off statewide orthoimagery)",
+          "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer",
+          "vintage": "2023-04"
+        }
+      ],
+      "synthetic": false,
+      "tile_scheme": "wmts_zyx",
+      "tile_size": 256,
+      "title": "MassGIS Spring 2023 Statewide Orthoimagery \u2014 Provincetown (z14-z18)",
+      "units": "unitless",
+      "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/{z}/{y}/{x}"
+    }
+  ],
+  "catalog_revision": "v1.0.0",
+  "description": "Direct-access public satellite and Spring 2023 MassGIS orthophoto layer definitions referencing imagery.satellite@2026-12-14.1 and imagery.aerial@2026-12-14.1. All assets enforce delivery_mode: direct and rights.redistribution: prohibited; zero imagery bytes are mirrored or hosted in Town object storage.",
+  "edition": "2026-12-16.1",
+  "manifest_id": "local-imagery",
+  "published_at": "2026-12-16T12:00:00Z",
+  "schema_version": 1,
+  "status": "published",
+  "title": "Provincetown Direct-Access Satellite and MassGIS Aerial Imagery"
+}

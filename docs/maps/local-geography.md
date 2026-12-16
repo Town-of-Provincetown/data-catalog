@@ -445,5 +445,59 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.marine \
   --cache-dir /tmp/ptown-marine-cache
 ```
 
+---
 
+## `#200` — Global Satellite & MassGIS Aerial Imagery (`maps/builders/imagery/`)
 
+### Direct-Access Policy & Approved Catalog Parents
+
+- **Zero Railway Hosting / Zero Mirroring**: Both approved V1 catalog parents
+  enforce `rights.redistribution: "prohibited"`. Every `#200` asset strictly
+  declares `delivery_mode: "direct"`, `rights.access: "public"`,
+  `rights.redistribution: "prohibited"`, `crs: "EPSG:3857"`,
+  `tile_scheme: "wmts_zyx"`, `quantity: "imagery"`, and `units: "unitless"`.
+  Zero imagery tile bytes are ever cached server-side, committed to Git, or
+  uploaded to Railway Object Storage (`map-published`).
+- **Excluded Sources**: Third-party street/imagery sources without public direct
+  display approval (including `basemap.street@2026-12-14.1`, which is
+  `access: "reference-only"`) are strictly excluded.
+- **Provider Matrix (`maps/builders/imagery/manifest.json` & `imagery_policy.json`)**:
+
+| Asset ID | Catalog Parent | Zooms | Bounds (`EPSG:4326`) | Vintage | Attribution & Permitted Caching |
+|---|---|---|---|---|---|
+| `imagery.satellite-gibs-bluemarble` | `imagery.satellite@2026-12-14.1` | `z0`–`z8` | `[-180.0, -85.051129, 180.0, 85.051129]` | `2024` | `NASA Blue Marble (GIBS)` — browser HTTP cache only (`max-age=259200`), zero mirroring |
+| `imagery.satellite-eox-s2cloudless` | `imagery.satellite@2026-12-14.1` | `z7`–`z13` | `[-180.0, -85.051129, 180.0, 85.051129]` | `2024` | `EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps` — browser HTTP cache only (`max-age=604800`), no bulk redistribution |
+| `imagery.aerial-massgis-2023` | `imagery.aerial@2026-12-14.1` | `z14`–`z18` | `[-70.2585, 42.023, -70.1393, 42.0902]` | `2023-04` | `MassGIS Spring 2023 Statewide Orthoimagery · Commonwealth of Massachusetts EOEA / MassGIS` — browser HTTP cache only (`max-age=3600`), never hosted in Town storage |
+
+### Coverage Transitions, Landmark Alignment & Live Verification
+
+- **Continuous Zoom & Offshore Boundary Transitions**:
+  - `z0`–`z6` (`z4` verified live `200 OK`, `11,562 B`, `image/jpeg`, `ACAO: *`): NASA GIBS Blue Marble.
+  - `z7`–`z13` (`z10` verified live `200 OK`, `4,727 B`, `image/jpeg`, `ACAO` echoed): EOX Sentinel-2 Cloudless.
+  - `z14`–`z18` inside `[-70.2585, 42.023, -70.1393, 42.0902]` (`z15` `18,643 B` and `z17` `12,847 B` verified live `200 OK`, JPEG payload, `ACAO` echoed): MassGIS Spring 2023 orthophotos.
+  - `z14`–`z18` offshore outside MassGIS bounds (`-69.5, 42.0` at `z15` verified live HTTP `404`): seamlessly falls back to underlying EOX / NASA GIBS satellite tiles (`resolve_imagery_source` returns `imagery.satellite-eox-s2cloudless` with `overzoom: true`).
+- **Waterfront Landmark Containment**: `macmillan_pier_t_head` (`[-70.181316187, 42.049564029]`), `long_point_light` (`[-70.168635798, 42.033131536]`), and `pilgrim_monument` (`[-70.188667588, 42.052213062]`) all lie strictly inside MassGIS 2023 bounds, and both global satellite layers strictly enclose MassGIS bounds.
+- **Static Water-Plane Caveat**: MassGIS Spring 2023 orthoimagery captures a single baked-in water level (`~+4.35 ft NAVD88`). It is classified strictly as `quantity: "imagery"` and must never be used as a tide gauge or water-level measurement.
+
+### Cross-Milestone Preview Fallback Contract (M3 `maps/preview/` & M5 `browser/maps/`)
+
+To satisfy `#200` browser outage and offline degradation checks in M3/M5 preview
+clients consuming `maps/builders/imagery/manifest.json` and `imagery_policy.json`:
+
+1. Support `?style=satellite` query activation and a `[data-style="satellite"]`
+   (or `"Satellite"`) style toggle control.
+2. Stream direct tiles from `gibs.earthdata.nasa.gov`, `tiles.maps.eox.at`, and
+   `tiles.arcgis.com` with MassGIS layered above EOX/GIBS so offshore HTTP `404`
+   responses remain transparent without throwing uncaught page errors.
+3. On HTTP `503` / timeout across imagery hosts OR browser offline mode
+   (`navigator.onLine === false`), keep the hosted vector basemap `<canvas>`
+   rendered (`> 100x100 px`, zero `pageerrors`) and display a visible user status
+   badge containing `"Imagery unavailable"` (e.g., `"Imagery unavailable — showing vector basemap"`).
+
+### CLI Usage
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.imagery \
+  --mode live \
+  --out-dir /tmp/ptown-imagery-out
+```

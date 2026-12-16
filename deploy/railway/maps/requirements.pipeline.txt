@@ -1,0 +1,14 @@
+# Pinned binary dependencies for V5 map pipeline validation (maps-builder & maps-monitor).
+# Exact parity with scripts/catalog/requirements.txt so maps.validate runs in-container.
+attrs==26.1.0
+certifi==2026.11.20
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+numpy==2.5.5
+pyproj==3.7.2
+referencing==0.37.0
+rfc3339-validator==0.1.4
+rpds-py==2026.9.1
+shapely==2.1.2
+six==1.17.0
+typing_extensions==4.16.0

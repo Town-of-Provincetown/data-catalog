@@ -2601,5 +2601,319 @@ class Iteration4RemediationTests(unittest.TestCase):
                 self.assertTrue(any("vertical_datum.units" in e for e in errs), errs)
 
 
+class Iteration5RemediationTests(unittest.TestCase):
+    """Regression tests for Iteration 4 challenger findings (H1, H2) and consensus polish."""
+
+    def _run_cli(self, *args: str, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-B", "-m", "maps.validate", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def _minimal_direct_terrarium_manifest(self) -> dict[str, Any]:
+        return {
+            "schema_version": 1,
+            "manifest_id": "test-direct-terrarium",
+            "edition": "2026-12-14.1",
+            "published_at": "2026-12-14T19:15:00Z",
+            "assets": [
+                {
+                    "id": "terrain.elevation-direct",
+                    "edition": "2026-12-14.1",
+                    "kind": "raster",
+                    "format": "terrarium",
+                    "quantity": "elevation",
+                    "delivery_mode": "direct",
+                    "url": "https://tiles.example.org/v1/dem/{z}/{x}/{y}.png",
+                    "bounds": [-70.2585, 42.023, -70.1393, 42.0902],
+                    "minzoom": 0,
+                    "maxzoom": 15,
+                    "crs": "EPSG:3857",
+                    "units": "m",
+                    "nodata": -32768,
+                    "vertical_datum": {
+                        "datum": "NAVD88",
+                        "epoch": "1988",
+                        "units": "m",
+                        "positive": "up",
+                    },
+                    "rights": {
+                        "access": "public",
+                        "redistribution": "permitted",
+                        "license": "CC0-1.0",
+                        "attribution": "USGS 3DEP / NOAA CUDEM",
+                    },
+                    "parents": [
+                        {"id": "terrain.topobathy", "edition": "2026-12-14.1"},
+                    ],
+                }
+            ],
+        }
+
+    def test_i5_1_ratio_bucket_isolation_and_template_path_traversal(self) -> None:
+        bypass_urls = (
+            # {ratio} storage bucket isolation bypasses (raw, pct-encoded, matrix-param, combined)
+            "https://maps.provincetown-ma.gov/v1/map-re{ratio}stricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/map-ca{ratio}ndidates/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/map-re%7Bratio%7Dstricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/map-ca%7Bratio%7Dndidates/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/map-re{ratio}stricted;a=b/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/map-ca{ratio}ndidate{s}/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/map-re{r}{ratio}stricted/{z}/{x}/{y}.png",
+            # {r}/{ratio}/{s} path traversal bypasses (raw, pct-encoded, matrix-param, combined)
+            "https://maps.provincetown-ma.gov/v1/published/..{r}/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/.{r}./restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/..{ratio}/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/.{ratio}./restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/..{s}/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/.{s}./restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/..%7Br%7D/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/..%7Bratio%7D/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/..{r};a=b/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/.{r}.{ratio}{s}/restricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/published/%2e.{ratio}/restricted/{z}/{x}/{y}.png",
+        )
+        legitimate_urls = (
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://tiles{s}.example.org/{z}/{x}/{y}.png",
+            "https://tiles.example.org/{z}/{x}/{y}{r}.png",
+            "https://tiles.example.org/{z}/{x}/{y}{ratio}.png",
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cli_bad_files: list[str] = []
+            cli_good_files: list[str] = []
+
+            for fmt_label, factory in (
+                ("xyz", _minimal_direct_imagery_manifest),
+                ("terrarium", self._minimal_direct_terrarium_manifest),
+            ):
+                for idx, url in enumerate(bypass_urls):
+                    with self.subTest(fmt=fmt_label, rejected_url=url):
+                        m = factory()
+                        m["assets"][0]["url"] = url
+                        errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                        self.assertTrue(errs, f"Expected rejection for {fmt_label} {url}")
+
+                        if idx in (0, 2, 5, 7, 9, 12, 15):
+                            p = tmp_path / f"bad_{fmt_label}_{idx}.manifest.json"
+                            p.write_text(json.dumps(m), encoding="utf-8")
+                            cli_bad_files.append(str(p))
+
+                for idx, url in enumerate(legitimate_urls):
+                    with self.subTest(fmt=fmt_label, accepted_url=url):
+                        m_ok = factory()
+                        m_ok["assets"][0]["url"] = url
+                        self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+                        p_ok = tmp_path / f"ok_{fmt_label}_{idx}.manifest.json"
+                        p_ok.write_text(json.dumps(m_ok), encoding="utf-8")
+                        cli_good_files.append(str(p_ok))
+
+            proc_bad = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", *cli_bad_files)
+            self.assertEqual(proc_bad.returncode, 1)
+            self.assertEqual(proc_bad.stderr, "")
+            payload_bad = json.loads(proc_bad.stdout)
+            self.assertFalse(payload_bad["valid"])
+            self.assertEqual(len(payload_bad["results"]), len(cli_bad_files))
+            for item in payload_bad["results"]:
+                self.assertFalse(item["valid"])
+                self.assertTrue(item["errors"])
+
+            proc_good = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", *cli_good_files)
+            self.assertEqual(proc_good.returncode, 0)
+            self.assertEqual(proc_good.stderr, "")
+            payload_good = json.loads(proc_good.stdout)
+            self.assertTrue(payload_good["valid"])
+            self.assertEqual(len(payload_good["results"]), len(cli_good_files))
+            for item in payload_good["results"]:
+                self.assertTrue(item["valid"])
+                self.assertEqual(item["errors"], [])
+
+    def test_i5_2_duplicate_catalog_record_zero_echo_and_bounded_errors(self) -> None:
+        import time
+
+        secret = "ProbeSecret" + "Iter5Leak999"
+        base_rec = copy.deepcopy(
+            load_catalog_records(REPO_ROOT)[("basemap.nautical", "2026-12-14.1")]
+        )
+        ok_manifest = _minimal_hosted_vector_manifest()
+
+        untrusted_pairs: list[tuple[str, str, str, str]] = [
+            ("id_token_evade", "tok" + "en: ' " + secret + "'", "2026-12-14.1", secret),
+            ("id_secret_eq", "sec" + "ret=" + secret, "2026-12-14.1", secret),
+            ("id_arbitrary", "BAD!" + secret, "2026-12-14.1", secret),
+            ("id_private_word", "owner" + "_name", "2026-12-14.1", "owner" + "_name"),
+            ("id_oversized_5kb", "a" * 5000, "2026-12-14.1", "a" * 100),
+            ("ed_token_evade", "basemap.nautical", "tok" + "en: ' " + secret + "'", secret),
+            ("ed_arbitrary", "basemap.nautical", "BAD!" + secret, secret),
+            ("ed_oversized_5kb", "basemap.nautical", "2026-12-14." + "1" * 5000, "1" * 100),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            manifest_file = tmp_path / "ok.manifest.json"
+            manifest_file.write_text(serialize_manifest(ok_manifest), encoding="utf-8")
+
+            for backend in ("products", "release_index"):
+                for label, bad_id, bad_ed, forbidden_needle in untrusted_pairs:
+                    with self.subTest(backend=backend, case=label):
+                        cdir = tmp_path / f"{backend}_{label}"
+                        rec = copy.deepcopy(base_rec)
+                        rec["id"] = bad_id
+                        rec["edition"] = bad_ed
+                        if backend == "products":
+                            rec_dir = cdir / "products" / "chart" / "records" / "dup"
+                            rec_dir.mkdir(parents=True)
+                            (rec_dir / "1.json").write_text(json.dumps(rec), encoding="utf-8")
+                            (rec_dir / "2.json").write_text(json.dumps(rec), encoding="utf-8")
+                        else:
+                            (cdir / "releases" / "v1").mkdir(parents=True)
+                            (cdir / "releases" / "v1" / "index.json").write_text(
+                                json.dumps({"records": [rec, rec]}), encoding="utf-8"
+                            )
+
+                        t0 = time.monotonic()
+                        with self.assertRaises(ManifestLoadError) as ctx:
+                            load_catalog_records(cdir)
+                        elapsed = time.monotonic() - t0
+                        msg = str(ctx.exception)
+                        self.assertIn("duplicate catalog record", msg)
+                        self.assertNotIn(forbidden_needle, msg)
+                        self.assertLess(len(msg), 256)
+                        self.assertLess(elapsed, 1.0)
+
+                        t1 = time.monotonic()
+                        errs = validate_manifest(ok_manifest, catalog_root=cdir)
+                        elapsed_val = time.monotonic() - t1
+                        self.assertTrue(errs)
+                        self.assertLess(elapsed_val, 1.0)
+                        for err in errs:
+                            self.assertNotIn(forbidden_needle, err)
+                            self.assertLess(len(err), 256)
+
+                        if label in ("id_token_evade", "id_arbitrary", "id_oversized_5kb", "ed_token_evade"):
+                            proc = self._run_cli("--catalog-root", str(cdir), "--json", str(manifest_file))
+                            self.assertEqual(proc.returncode, 1)
+                            self.assertEqual(proc.stderr, "")
+                            self.assertNotIn(forbidden_needle, proc.stdout)
+                            payload = json.loads(proc.stdout)
+                            self.assertFalse(payload["valid"])
+                            self.assertTrue(
+                                any("duplicate catalog record" in e for e in payload["results"][0]["errors"]),
+                                payload["results"][0]["errors"],
+                            )
+
+                # Valid bounded catalog ID & edition duplicate STILL reports id@edition
+                with self.subTest(backend=backend, case="valid_dup_echoes_id_at_edition"):
+                    vdir = tmp_path / f"{backend}_valid_dup"
+                    if backend == "products":
+                        rec_dir = vdir / "products" / "chart" / "records" / "basemap.nautical"
+                        rec_dir.mkdir(parents=True)
+                        (rec_dir / "a.json").write_text(json.dumps(base_rec), encoding="utf-8")
+                        (rec_dir / "b.json").write_text(json.dumps(base_rec), encoding="utf-8")
+                    else:
+                        (vdir / "releases" / "v1").mkdir(parents=True)
+                        (vdir / "releases" / "v1" / "index.json").write_text(
+                            json.dumps({"records": [base_rec, base_rec]}), encoding="utf-8"
+                        )
+                    with self.assertRaises(ManifestLoadError) as ctx_ok:
+                        load_catalog_records(vdir)
+                    self.assertIn("duplicate catalog record basemap.nautical@2026-12-14.1", str(ctx_ok.exception))
+
+    def test_i5_3_standalone_schema_height_quantity_sync(self) -> None:
+        from maps import HEIGHT_QUANTITIES
+
+        schema = load_schema(MANIFEST_SCHEMA_PATH)
+        Draft202012Validator.check_schema(schema)
+        schema_height_enum = frozenset(schema["$defs"]["height_quantity"]["enum"])
+        self.assertEqual(schema_height_enum, HEIGHT_QUANTITIES)
+        for qty in ("sea_level", "mean_sea_level", "relative_sea_level"):
+            self.assertIn(qty, schema_height_enum)
+
+        validator = Draft202012Validator(schema)
+        for qty in ("sea_level", "mean_sea_level", "relative_sea_level"):
+            with self.subTest(standalone_schema_qty=qty):
+                # Missing vertical_datum must fail standalone JSON Schema validation
+                m_missing_vd = _minimal_hosted_vector_manifest()
+                m_missing_vd["assets"][0]["quantity"] = qty
+                self.assertTrue(list(validator.iter_errors(m_missing_vd)))
+
+                # Raster missing nodata (even with vertical_datum) must fail standalone schema
+                m_raster_no_nodata = _minimal_hosted_vector_manifest()
+                m_raster_no_nodata["assets"][0]["kind"] = "raster"
+                m_raster_no_nodata["assets"][0]["quantity"] = qty
+                m_raster_no_nodata["assets"][0]["units"] = "m"
+                m_raster_no_nodata["assets"][0]["vertical_datum"] = {
+                    "datum": "LMSL",
+                    "epoch": "1983-2001",
+                    "units": "m",
+                    "positive": "up",
+                }
+                self.assertTrue(list(validator.iter_errors(m_raster_no_nodata)))
+
+                # Adding nodata makes the raster valid under standalone schema
+                m_raster_ok = copy.deepcopy(m_raster_no_nodata)
+                m_raster_ok["assets"][0]["nodata"] = -9999
+                self.assertEqual(list(validator.iter_errors(m_raster_ok)), [])
+
+        # Non-height M6 quantities remain accepted without vertical_datum by standalone schema
+        for non_height_qty in ("mean_sea_level_pressure", "water_surface_temperature", "building_height"):
+            with self.subTest(standalone_schema_non_height=non_height_qty):
+                m_ok = _minimal_hosted_vector_manifest()
+                m_ok["assets"][0]["quantity"] = non_height_qty
+                self.assertEqual(list(validator.iter_errors(m_ok)), [])
+
+    def test_i5_4_repeated_separator_unit_quantity_and_pii_normalization(self) -> None:
+        # 1. Repeated-separator ftUS aliases match ftUS and fail m
+        for alias in ("ft._us", "ft__us", "us..survey--ft", "ft. .us"):
+            with self.subTest(unit_alias_ok=alias):
+                m_ok = _minimal_numeric_grid_manifest()
+                m_ok["assets"][0]["units"] = alias
+                m_ok["assets"][0]["vertical_datum"]["units"] = "ftUS"
+                self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+            with self.subTest(unit_alias_mismatch=alias):
+                m_bad = _minimal_numeric_grid_manifest()
+                m_bad["assets"][0]["units"] = alias
+                m_bad["assets"][0]["vertical_datum"]["units"] = "m"
+                errs = validate_manifest(m_bad, catalog_root=REPO_ROOT)
+                self.assertTrue(any("vertical_datum.units" in e for e in errs), errs)
+
+        # 2. Repeated-separator height quantities require vertical_datum
+        for qty in ("sea__level", "sea._level", "mean__sea..level", "water--surface__elevation"):
+            with self.subTest(height_qty=qty):
+                m_h = _minimal_hosted_vector_manifest()
+                m_h["assets"][0]["quantity"] = qty
+                errs = validate_manifest(m_h, catalog_root=REPO_ROOT)
+                self.assertTrue(any("vertical_datum" in e for e in errs), errs)
+
+        # 3. Zero regression on non-height quantities (normal and repeated separators)
+        for non_height in (
+            "mean_sea_level_pressure",
+            "mean__sea__level__pressure",
+            "water_surface_temperature",
+            "water__surface..temperature",
+            "building_height",
+            "building__height",
+        ):
+            with self.subTest(non_height_qty=non_height):
+                m_nh = _minimal_hosted_vector_manifest()
+                m_nh["assets"][0]["quantity"] = non_height
+                self.assertEqual(validate_manifest(m_nh, catalog_root=REPO_ROOT), [])
+
+        # 4. Repeated-separator PII field names rejected
+        for pii in ("owner" + "__name", "own._addr", "mail--zip"):
+            with self.subTest(pii_field=pii):
+                m_p = _minimal_hosted_vector_manifest()
+                m_p["assets"][0]["rights"]["fields"] = ["STRUCT_ID", pii]
+                errs = validate_manifest(m_p, catalog_root=REPO_ROOT)
+                self.assertTrue(any("prohibited personal/owner field" in e for e in errs), errs)
+
+
 if __name__ == "__main__":
     unittest.main()

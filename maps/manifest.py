@@ -31,6 +31,8 @@ PRIVATE = re.compile(
 )
 
 SAFE_DUP_KEY_RE = re.compile(r"\A[A-Za-z0-9_.-]{1,64}\Z")
+SAFE_CATALOG_ID_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]*\Z")
+SAFE_CATALOG_EDITION_RE = re.compile(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+\Z")
 
 HEIGHT_QUANTITIES: frozenset[str] = frozenset(
     {
@@ -303,6 +305,18 @@ def find_catalog_root(start: Path | str | None = None) -> Path | None:
     return None
 
 
+def _format_duplicate_catalog_record_error(source: str, rec_id: str, rec_edition: str) -> str:
+    if (
+        len(rec_id) <= 128
+        and SAFE_CATALOG_ID_RE.fullmatch(rec_id) is not None
+        and PRIVATE.search(rec_id) is None
+        and len(rec_edition) <= 64
+        and SAFE_CATALOG_EDITION_RE.fullmatch(rec_edition) is not None
+    ):
+        return f"{source}: duplicate catalog record {rec_id}@{rec_edition}"
+    return f"{source}: duplicate catalog record"
+
+
 def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict[str, Any]]:
     """Index catalog records by (id, edition) from products/ or releases/v1/index.json.
 
@@ -361,7 +375,9 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
                 raise ManifestLoadError(f"{rel}: catalog record missing string id/edition")
             key = (rec_id, rec_edition)
             if key in records:
-                raise ManifestLoadError(f"{rel}: duplicate catalog record {rec_id}@{rec_edition}")
+                raise ManifestLoadError(
+                    _format_duplicate_catalog_record_error(str(rel), rec_id, rec_edition)
+                )
             records[key] = record
         return records
 
@@ -387,7 +403,9 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
             key = (rec_id, rec_edition)
             if key in records:
                 raise ManifestLoadError(
-                    f"releases/v1/index.json: duplicate catalog record {rec_id}@{rec_edition}"
+                    _format_duplicate_catalog_record_error(
+                        "releases/v1/index.json", rec_id, rec_edition
+                    )
                 )
             records[key] = record
         return records

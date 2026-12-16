@@ -302,7 +302,7 @@ def _format_catalog_enum(value: Any, allowed: frozenset[str]) -> str:
 def _is_pii_field_name(name: Any) -> bool:
     if not isinstance(name, str):
         return False
-    norm = re.sub(r"[\s.-]+", "_", name.strip().lower())
+    norm = re.sub(r"[\s._-]+", "_", name.strip().lower()).strip("_")
     return norm in PII_FIELD_NAMES
 
 
@@ -357,14 +357,14 @@ def _is_global_unicast_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address
 def _canonical_length_unit(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
-    norm = re.sub(r"[\s.-]+", "_", value.strip().lower())
+    norm = re.sub(r"[\s._-]+", "_", value.strip().lower()).strip("_")
     return LENGTH_UNIT_ALIASES.get(norm)
 
 
 def _normalize_quantity(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
-    return re.sub(r"[\s.-]+", "_", value.strip().lower())
+    return re.sub(r"[\s._-]+", "_", value.strip().lower()).strip("_")
 
 
 def _is_height_quantity(normalized_quantity: str | None) -> bool:
@@ -512,28 +512,45 @@ def _decode_path_fully(
     return cur, unquote(cur) == cur
 
 
-def _has_path_traversal(raw_path: str, decoded_path: str | None = None) -> bool:
+def _has_path_traversal(
+    raw_path: str,
+    decoded_path: str | None = None,
+    allow_tile_templates: bool = False,
+) -> bool:
     if decoded_path is None:
         decoded_path, _ = _decode_path_fully(raw_path)
     for candidate in (raw_path, decoded_path):
         if "\\" in candidate:
             return True
-        segments = candidate.split("/")
-        if any(seg.split(";", 1)[0] == ".." for seg in segments):
-            return True
+        for seg in candidate.split("/"):
+            clean_seg = seg.split(";", 1)[0].lower()
+            if any(
+                expanded == ".."
+                for expanded in _expand_tile_subdomain_candidates(clean_seg, allow_tile_templates)
+            ):
+                return True
     return False
 
 
 def _expand_tile_subdomain_candidates(text: str, allow_tile_templates: bool) -> list[str]:
-    candidates = [text]
-    if allow_tile_templates:
-        if "{s}" in text:
+    if not allow_tile_templates:
+        return [text]
+    base_forms: list[str] = [text]
+    for token in ("{r}", "{ratio}"):
+        for existing in list(base_forms):
+            if token in existing:
+                stripped = existing.replace(token, "")
+                if stripped not in base_forms:
+                    base_forms.append(stripped)
+    candidates: list[str] = list(base_forms)
+    seen: set[str] = set(base_forms)
+    for base in base_forms:
+        if "{s}" in base:
             for sub in _SUBDOMAIN_SUBSTITUTIONS:
-                candidates.append(text.replace("{s}", sub))
-        if "{r}" in text:
-            for existing in list(candidates):
-                if "{r}" in existing:
-                    candidates.append(existing.replace("{r}", ""))
+                expanded = base.replace("{s}", sub)
+                if expanded not in seen:
+                    seen.add(expanded)
+                    candidates.append(expanded)
     return candidates
 
 
@@ -659,7 +676,7 @@ def _validate_public_url(
             if seen_bucket_seg:
                 break
 
-    if _has_path_traversal(parsed.path, decoded_path):
+    if _has_path_traversal(parsed.path, decoded_path, allow_tile_templates=allow_tile_templates):
         errors.append(f"{path_prefix}: url: path traversal segments ('..') are forbidden")
 
     if _has_private_content(decoded_url):

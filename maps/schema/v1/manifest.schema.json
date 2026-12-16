@@ -116,7 +116,10 @@
         "wave_height",
         "sounding",
         "surge",
-        "height"
+        "height",
+        "sea_level",
+        "mean_sea_level",
+        "relative_sea_level"
       ]
     },
     "wgs84_bounds": {

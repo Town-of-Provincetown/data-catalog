@@ -594,8 +594,8 @@ def _evaluate_published_forecast_feed(
 
     upstream_status: int | None = None
     mirror_used = False
-    if check_upstream or fixture_map:
-        probe_url = _build_live_probe_url(policy_feed, manifest, now_dt)
+    probe_url = _build_live_probe_url(policy_feed, manifest, now_dt)
+    if check_upstream or (fixture_map and (feed_id in fixture_map or probe_url in fixture_map)):
         upstream_status, _, net_err = _request_with_policy(
             probe_url,
             policy_feed,

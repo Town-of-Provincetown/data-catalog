@@ -42,9 +42,9 @@ python -m scripts.health.check_sources --dataset water.observed
 
 ## Scheduled Checks & Manual Rerun
 
-- **GitHub Pages Deploy**: `.github/workflows/catalog-pages.yml` builds `browser/` and deploys to GitHub Pages on push to `production` or via `workflow_dispatch`.
+- **GitHub Pages Deploy**: `.github/workflows/catalog-pages.yml` builds, verifies, stages, and deploys `browser/` to GitHub Pages on push to `production` or via `workflow_dispatch`. It is the sole workflow permitted to publish to GitHub Pages.
 - [Railway](../deploy/railway/catalog/README.md) checks catalog sources every six hours, monitors operational feeds every 15 minutes and refreshes forecast models hourly. The jobs keep their reports and verified forecast cycles in private storage for release review.
-- The manual `catalog-health.yml` workflow supports an optional `dataset` input. Running it can redeploy Pages from the selected checkout.
+- The manual `catalog-health.yml` workflow supports an optional `dataset` input and uploads an isolated candidate artifact; it does not deploy GitHub Pages.
 
 ## Who Investigates Failures
 

@@ -73,3 +73,18 @@ Start with [the V2 baseline](https://github.com/Town-of-Provincetown/data-catalo
 During V1, add approved copies, transformations and references here. Leave consumer code, live services, project bindings and source files alone. During V2, change one consumer at a time under its own repository or department review process.
 
 **Public repository.** Keep internal paths, credentials, private links, personal information, unapproved survey files and operational records out of commits, issue bodies, screenshots and logs. When rights are uncertain, retain the evidence privately and record the review needed.
+
+## Release level
+
+**Level 3 · GA** (with the owner-approved Data Catalog exception in the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md), revision `254d9311`). Water Level and other downstream consumers depend on verified public records and forecast cycles. Only a human may change this classification or approve decisions on authority, rights, access, datum, or release policy. Scoped PRs branch from `production`, target `production`, and must pass all five required Catalog checks (`catalog-schema`, `catalog-integrity`, `catalog-geospatial`, `catalog-publication`, `catalog-build`) alongside isolated preview verification (`scripts/verify-preview.sh`).
+
+Scheduled source health checks, 15-minute operational monitoring, and hourly forecast refreshes run on [Railway](deploy/railway/catalog/README.md) in private storage (`catalog-candidates`). Manual GitHub workflows (`catalog-health.yml`, `forecast-monitor.yml`, `forecast-refresh.yml`) run on `workflow_dispatch` only, hold no Pages write permissions, and upload isolated `candidate-<run_id>-<attempt>` artifacts without modifying the public site.
+
+Only `.github/workflows/catalog-pages.yml` on `production` publishes to GitHub Pages, through a four-stage pipeline (`build` → `preview` → `approve` → `publish`):
+
+1. **`build`** runs the catalog checks and `scripts/verify-preview.sh`, captures and verifies the live Pages root (`scripts/pages_snapshot.py`), preserves newer verified live forecast cycles on routine catalog/code updates, builds isolated `preview` and `candidate` packages, and computes a deterministic SHA-256 package digest.
+2. **`preview`** waits for the attempt-scoped preview Pages artifact (`scripts/catalog-pages.sh wait-artifact`), deploys the verified prior root with the new preview at `/staging/`, and verifies every served file byte-for-byte.
+3. **`approve`** records release review in the `catalog-production` environment against `/staging/` and the candidate digest.
+4. **`publish`** re-verifies the candidate digest, confirms `refs/heads/production` and live `/staging/` have not drifted and `refs/tags/production-hold` is clear, deploys the selected package, and verifies live production bytes. If post-guard deployment or verification fails, it tags `production-hold`, validates the captured `prior` snapshot, and automatically restores the verified preview archive.
+
+To propose a new forecast cycle from a verified refresh run, run `python -B -m scripts.forecast_candidate pin RUN_ID` with the authenticated operator CLI and commit only `forecast/release-candidate.json`. Pinned forecast releases enforce strict run identity, archive SHA-256, checksum, schema, and live expiry checks before publication, while keeping the frozen V1 baseline and pinned verification samples intact.

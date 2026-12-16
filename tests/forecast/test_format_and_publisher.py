@@ -274,6 +274,14 @@ class FormatAndPublisherTests(unittest.TestCase):
             m2, s2 = _make_run_bundle(run_id="20261214T1800Z", run_time="2026-12-14T18:00:00Z", issued_at="2026-12-14T21:30:00Z", speed_offset=3.0)
             publish_run(root, m1, s1)
             publish_run(root, m2, s2)
+            previous = (root / "index.json").read_bytes()
+            cycle = root / "runs" / "forecast.wind.test" / "20261214T1800Z" / "manifest.json"
+            original = cycle.read_bytes()
+            publish_run(root, dict(m2, retrieved_at="2026-12-15T01:00:00Z"), s2)
+            with self.assertRaisesRegex(ValueError, "Older forecast"):
+                publish_run(root, m1, s1)
+            self.assertEqual(original, cycle.read_bytes())
+            self.assertEqual(previous, (root / "index.json").read_bytes())
 
             idx = json.loads((root / "index.json").read_text(encoding="utf-8"))
             self.assertEqual(idx["datasets"]["forecast.wind.test"]["current_run"], "20261214T1800Z")

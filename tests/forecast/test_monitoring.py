@@ -6,6 +6,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -44,6 +45,7 @@ def _healthy_api_fixtures(now_dt: datetime) -> dict[str, dict]:
     kpvc_iso = (now_dt - timedelta(minutes=25)).strftime("%Y-%m-%dT%H:%M:%SZ")
     day_hm = now_dt.strftime("%Y-%m-%d %H:%M")
     return {
+        **{key: {"status_code": 200} for key in EXPECTED_FEEDS if key.startswith("forecast.")},
         "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow": {
             "status_code": 200,
             "body": {
@@ -283,6 +285,25 @@ class ForecastMonitoringTests(unittest.TestCase):
             )
             self.assertIn("operational_summary", res)
             self.assertEqual(res["operational_summary"]["total_feeds"], 15)
+
+    def test_check_upstream_false_partial_fixture_map_makes_no_network_calls(self) -> None:
+        idx = json.loads((FORECASTS_ROOT / "index.json").read_text(encoding="utf-8"))
+        run_dt = datetime.fromisoformat(idx["datasets"]["forecast.wind.gfs"]["run_time"].replace("Z", "+00:00"))
+        now_dt = run_dt + timedelta(hours=6)
+        partial_fixtures = {
+            k: v for k, v in _healthy_api_fixtures(now_dt).items() if not k.startswith("forecast.")
+        }
+        with patch("forecast.monitor.urllib.request.urlopen", side_effect=AssertionError("Unexpected live network call")) as mock_open:
+            rep = run_operational_monitor(
+                forecasts_root=FORECASTS_ROOT,
+                fixture_map=partial_fixtures,
+                check_upstream=False,
+                now_dt=now_dt,
+            )
+            mock_open.assert_not_called()
+        validate_health_report(rep)
+        self.assertEqual(rep["summary"]["total_feeds"], 15)
+        self.assertEqual(rep["summary"]["fresh"], 15)
 
 
 if __name__ == "__main__":

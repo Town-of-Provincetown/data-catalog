@@ -97,7 +97,7 @@ Path security is evaluated on the **raw HTTP request target** (`maps/server/path
 | Explicit wildcard mode (`MAPS_ALLOWED_ORIGINS=*`) | `*` | `Accept-Ranges, Content-Length, Content-Range, ETag` | Same preflight headers with `*` | *(not required)* |
 | Forbidden (`403`) or disallowed method (`405`) | *(omitted)* | *(omitted)* | `403` / `405` | `Origin` (allowlist mode) |
 
-`Access-Control-Allow-Credentials` is **never** emitted. Production defaults `MAPS_ALLOWED_ORIGINS` to `https://town-of-provincetown.github.io`; non-production defaults to `https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*`.
+`Access-Control-Allow-Credentials` is **never** emitted. When `MAPS_ALLOWED_ORIGINS` is unset, `DeliveryConfig` defaults to `https://town-of-provincetown.github.io` in `production` and `https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*` in non-production. The deployed Railway IaC (`deploy/railway/maps/.railway/railway.ts`) explicitly sets `MAPS_ALLOWED_ORIGINS=https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*` so signed-out production pages and loopback developer/preview sessions work while external origins (`https://evil.example`) and spoofed hostnames (`http://localhost.evil.com`) are rejected.
 
 ---
 
@@ -114,7 +114,7 @@ Verified locally via `python3.12 -B -W error::ResourceWarning -m deploy.railway.
 | `ScopedObjectStore` bytes read | **32,791 bytes** | Exact streaming slice parity; `HEAD` and `416`/`304` read **0** payload bytes. |
 | Decoded tile `(12, 1249, 1519)` SHA-256 | `fd3a34a5543d7ce22ac25bc531f2806e14cbe5163492c5f2b5a417d4ab43c07e` | Exact byte-for-byte match against fixture ground truth (`16,384` decompressed bytes). |
 | Strong `ETag` returned | `"458d8cab842e95bd31d92ab9bf9ff4d2466a076bfd90919f9bbcb9eeaf1aa863"` | Strong quoted ETag accepted by `pmtiles.js`; `If-None-Match` returns `304` with 0 body bytes. |
-| CORS response header | `Access-Control-Allow-Origin: https://town-of-provincetown.github.io` | Verified cross-origin signed-out read; disallowed `https://evil.example` omits `ACAO` with `Vary: Origin`. |
+| CORS response header | `Access-Control-Allow-Origin: https://town-of-provincetown.github.io` | Verified cross-origin signed-out read; disallowed `https://evil.example` and spoofed `http://localhost.evil.com` omit `ACAO` with `Vary: Origin`. |
 
 ---
 
@@ -124,12 +124,13 @@ Verified locally via `python3.12 -B -W error::ResourceWarning -m deploy.railway.
 
 1. Confirm `map-published` read-only credentials exist in Railway project `data-catalog` (`production`) — already minted in `#189` (see `docs/operations/maps-storage.md`).
 2. Confirm `deploy/railway/maps/.railway/railway.ts` keeps `export const partial = "maps";` so `catalog-candidates` and PR `#179` workers are never modified.
-3. Deploy `maps-delivery` from `deploy/railway/maps/Dockerfile` with `healthcheckPath: /healthz`, `MAPS_ENV=production`, `MAPS_ALLOWED_ORIGINS=https://town-of-provincetown.github.io`, and `MAPS_PUBLISHED_*` bound exclusively to `${{map-published.READ_ONLY_*}}`.
+3. Deploy `maps-delivery` from `deploy/railway/maps/Dockerfile` with `healthcheckPath: /healthz`, `MAPS_ENV=production`, `MAPS_ALLOWED_ORIGINS=https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*`, `MAPS_SOCKET_TIMEOUT_SECONDS=30.0`, and `MAPS_PUBLISHED_*` bound exclusively to `${{map-published.READ_ONLY_*}}`.
 4. Run the live HTTPS smoke suite against the deployed Railway URL:
    ```bash
-   python3.12 -B -m deploy.railway.maps.smoke_test \
-     --base-url "https://<maps-delivery-host>" \
-     --pmtiles-path "/v1/maps/editions/<asset_id>/<edition>/<filename>" \
+   python3.12 -B -W error::ResourceWarning -m deploy.railway.maps.smoke_test \
+     --base-url "https://maps-delivery-production.up.railway.app" \
+     --pmtiles-path "/v1/maps/editions/basemap.fixture/2026-12-16.1/provincetown.pmtiles" \
+     --manifest-edition "2026-12-16.1" \
      --origin "https://town-of-provincetown.github.io"
    ```
 
@@ -140,11 +141,68 @@ Verified locally via `python3.12 -B -W error::ResourceWarning -m deploy.railway.
 
 ---
 
-## 6. Live Railway HTTPS Verification Record
+## 6. Live Railway HTTPS Verification Record (`2026-12-16`)
 
-- **Status:** Pending Step 2B live Railway deployment & HTTPS verification run (local `LocalS3V4Server` + `MapsDeliveryHTTPServer` + `PMTilesHttpReader` verification complete in Section 4 above).
-- **Live Verification Checklist (to be recorded upon Step 2B execution):**
-  - Live `maps-delivery` Railway service ID, deployment ID, and public HTTPS URL.
-  - Live `GET /healthz` (`200`, `no-store`) and zero `MAPS_CANDIDATES_*`/`MAPS_RESTRICTED_*` env verification.
-  - Live HTTPS `OPTIONS` preflight, `HEAD`, `206`, `416`, `304`, `403` traversal/candidate/restricted/listing, and `405` write-method checks via `deploy.railway.maps.smoke_test --base-url ...`.
-  - Live signed-out PMTiles v3 partial-read wire transfer report (`archive_size_bytes`, `wire_bytes_transferred`, `savings_percent`, strong `ETag`, `ACAO`).
+Executed under Owner Decisions **Q1a** & **Q3a** (`2026-12-16`) against Railway project `data-catalog`, environment `production`. Zero credential values were logged, printed, written to disk, or committed.
+
+### Live Railway Service Metadata (Non-Secret)
+
+| Resource | Value / Non-Secret Identifier |
+| --- | --- |
+| Railway Project (`data-catalog`) | `fc8ed281-ca3d-4d88-bb30-27974c2c5df2` |
+| Railway Environment (`production`) | `d0c1bbbd-6563-4211-8eec-a29b9abdec84` |
+| Railway Service (`maps-delivery`) | `e5f96de3-147c-49bd-85c1-c3cfb2f974a9` |
+| Railway ServiceInstance | `d3bf7390-8df7-4479-b857-bcfcfa0e3243` (`us-east4-eqdc4a`, `1` replica; initial container uploaded via CLI, `source: null`, pending GitHub repo-link once `#190` merges to `production`) |
+| Public HTTPS URL / Domain ID | `https://maps-delivery-production.up.railway.app` (`95f8eb96-9152-4e6d-b156-89aac5902aa0`) |
+| Active Healthy Deployment | `479f8822-bf74-449c-b32e-0c708ac07b4e` (`SUCCESS`, `updatedAt: 2026-12-16T02:15:42.291Z`; `DOCKERFILE` `deploy/railway/maps/Dockerfile`, start `python -B -m maps.server`, healthcheck `/healthz`) |
+| Bound Published Bucket (`map-published`) | `fe2d62e1-4011-4deb-8de5-f5789db64e4a` (S3 bucket `map-published-qo46kkfkhwu`) |
+
+### Live Read-Only Credential Binding & Isolation Audit
+
+- **Unrendered Railway Variable References Verified:**
+  - `MAPS_PUBLISHED_ACCESS_KEY_ID` = `${{map-published.READ_ONLY_ACCESS_KEY_ID}}`
+  - `MAPS_PUBLISHED_SECRET_ACCESS_KEY` = `${{map-published.READ_ONLY_SECRET_ACCESS_KEY}}`
+  - `MAPS_PUBLISHED_BUCKET` = `${{map-published.BUCKET}}` (`map-published-qo46kkfkhwu`)
+  - `MAPS_PUBLISHED_ENDPOINT` = `${{map-published.ENDPOINT}}` (`https://t3.storageapi.dev`)
+  - `MAPS_PUBLISHED_REGION` = `${{map-published.REGION}}` (`iad`)
+  - `MAPS_S3_ADDRESSING_STYLE` = `virtual`
+  - `MAPS_ENV` = `production`
+  - `MAPS_ALLOWED_ORIGINS` = `https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*`
+  - `MAPS_PUBLIC_BASE_URL` = `https://maps-delivery-production.up.railway.app`
+  - `MAPS_SOCKET_TIMEOUT_SECONDS` = `30.0`
+- **Zero Non-Published Credentials:** `0` `MAPS_CANDIDATES_*` variables and `0` `MAPS_RESTRICTED_*` variables exist on `maps-delivery`.
+- **In-Memory Credential Parity Check:** Comparing `maps-delivery` rendered `MAPS_PUBLISHED_ACCESS_KEY_ID` in memory against `bucketS3Credentials` on `map-published` (`fe2d62e1-4011-4deb-8de5-f5789db64e4a`) confirmed `matches_read_only = true`, `matches_read_write = false`, and `ro_disjoint_from_rw = true` (zero secrets printed).
+- **Structured Runtime Logging Verified:** Railway `deploymentLogs` on `479f8822-bf74-449c-b32e-0c708ac07b4e` confirmed single-line redacted JSON ingestion with `level`, `message`, `event`, `method`, `path`, `status`, `bytes_sent`, and `elapsed_ms`.
+
+### Published Live Immutable Verification Fixture (`2026-12-16.1`)
+
+| Published Object Route | Size | Content SHA-256 | Strong S3 `ETag` | `Cache-Control` |
+| --- | ---: | --- | --- | --- |
+| `/v1/maps/editions/basemap.fixture/2026-12-16.1/provincetown.pmtiles` | `722,354 B` | `458d8cab842e95bd31d92ab9bf9ff4d2466a076bfd90919f9bbcb9eeaf1aa863` | `"cb6d9297cfd7bad42e68a9897ae281b1"` | `public, max-age=31536000, immutable` |
+| `/v1/maps/manifests/2026-12-16.1/manifest.json` | `1,097 B` | `baf23660dcb232d168d892b0379ba8120abe403819a799f2dd0d6ff49eef6e03` | `"30992ed21866fb0e534737fc7ad7f776"` | `public, max-age=31536000, immutable` |
+| `/v1/maps/manifests/current.json` | `319 B` | `807768b337a935e8591e89ae8ddd302dd0efb55afbd4006f8e1f87dfa293182c` | `"c42ae909ad306064c17d5d3b1f953758"` | `public, max-age=60` (`edition: 2026-12-16.1`, `previous_edition: 2026-12-15.1`) |
+
+### Live HTTPS Smoke & Signed-Out PMTiles Partial-Read Results
+
+Verified via `python3.12 -B -W error::ResourceWarning -m deploy.railway.maps.smoke_test --base-url https://maps-delivery-production.up.railway.app --pmtiles-path /v1/maps/editions/basemap.fixture/2026-12-16.1/provincetown.pmtiles --manifest-edition 2026-12-16.1 --origin https://town-of-provincetown.github.io` (`"ok": true`, `"mode": "live"`):
+
+| Verification Check | Live Measured Result |
+| --- | --- |
+| `GET /healthz` | `200 OK`, `{"service":"maps-delivery","status":"ok"}`, `Cache-Control: no-store`, `Vary: Origin` |
+| `OPTIONS` CORS Preflight (`https://town-of-provincetown.github.io`) | `204 No Content`, `ACAO: https://town-of-provincetown.github.io`, `Vary: Origin`, `Expose-Headers: Accept-Ranges, Content-Length, Content-Range, ETag` |
+| `OPTIONS` Disallowed / Spoofed Origins (`https://evil.example`, `http://localhost.evil.com`) | `204 No Content`, **omitted `ACAO`**, `Vary: Origin` |
+| `HEAD` & `HEAD + Range` on PMTiles | `200 OK` (`Content-Length: 722354`, strong `ETag: "cb6d9297cfd7bad42e68a9897ae281b1"`) and `206 Partial Content` |
+| `GET + Range` (`206`), OOB & Multi-Range (`416`), `If-None-Match` (`304`), `If-Range` | `206` single range, `416` OOB & multi-range, `304` on strong and Railway-weakened `W/"..."` `If-None-Match`, `206` on matching strong `If-Range`, `200` full fallback on mismatched `If-Range` |
+| `GET /v1/maps/manifests/current.json` & `.../2026-12-16.1/manifest.json` | `200 OK`, `application/json`, `Cache-Control: public, max-age=60` / `public, max-age=31536000, immutable`, `ACAO: https://town-of-provincetown.github.io`, `Vary: Origin, accept-encoding` |
+| Denied Paths (`/` · `/v1/maps/editions/` · `/v1/maps/manifests/` · `candidates` · `restricted` · `%2e%2e` · raw `../../etc/passwd`) | **7/7 returned `403 Forbidden`** with `Cache-Control: no-store` and **zero `ACAO`** |
+| Write Methods (`POST`, `PUT`, `DELETE`, `PATCH`) | **4/4 returned `405 Method Not Allowed`** with `Allow: GET, HEAD, OPTIONS` and **zero `ACAO`** |
+| Live Signed-Out PMTiles v3 Partial Read (`(12, 1249, 1519)`) | **2** HTTP `206` requests (`bytes=0-16383`, `bytes=476249-492655`), **`32,791 B`** wire transferred vs **`722,354 B`** archive (**`95.46%` savings**), strong `ETag: "cb6d9297cfd7bad42e68a9897ae281b1"`, `ACAO: https://town-of-provincetown.github.io`, decoded tile `16,384 B` SHA-256 `fd3a34a5543d7ce22ac25bc531f2806e14cbe5163492c5f2b5a417d4ab43c07e` |
+
+### Observed Railway Edge-Proxy (`x-railway-edge`) Header Behavior
+
+Live HTTPS probes with both `Accept-Encoding: gzip, br` and `Accept-Encoding: identity` confirmed full RFC 9110 and `pmtiles.js` compatibility behind Railway's edge proxy (`x-railway-edge`):
+
+1. **Multi-Line `Vary` on JSON Manifests:** On `application/json` manifests (`current.json`, `2026-12-16.1/manifest.json`), Railway preserves the service's `vary: Origin` header and appends a second `vary: accept-encoding` header line (RFC 9110 §5.3 equivalent to `Vary: Origin, accept-encoding`), preventing shared-cache CORS poisoning. Callers inspecting response headers should join duplicate header lines rather than overwriting them in a single-key map (implemented in `deploy/railway/maps/smoke_test.py`).
+2. **Gzip Compression & Weakened JSON `ETag`:** When a client sends `Accept-Encoding: gzip, br` for JSON manifests, Railway applies gzip compression and weakens the `ETag` to `W/"..."` per RFC 9110 §8.8.3. Sending `If-None-Match: W/"..."` back to `maps-delivery` still returns `304 Not Modified` (0 body bytes) via RFC 9110 §13.1.2 weak comparison.
+3. **Uncompressed Binary PMTiles Ranges & Strong `ETag`:** On `application/vnd.pmtiles` `206 Partial Content` responses (even when `Accept-Encoding: gzip, br` is sent), Railway does **not** compress the byte range and preserves the **strong quoted `ETag`** (`"cb6d9297cfd7bad42e68a9897ae281b1"`), `Content-Range`, `Content-Length`, `Accept-Ranges: bytes`, `Cache-Control`, and `vary: Origin` required by `pmtiles.js`.
+4. **Raw Dot-Segment Traversal:** Railway forwards `/v1/maps/editions/../../etc/passwd` untouched to `maps-delivery`, which rejects it with `403 Forbidden` and no `Access-Control-Allow-Origin`.

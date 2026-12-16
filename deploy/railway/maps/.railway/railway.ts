@@ -47,10 +47,10 @@ export default defineRailway((ctx) => {
       MAPS_PUBLISHED_ACCESS_KEY_ID: "${{map-published.READ_ONLY_ACCESS_KEY_ID}}",
       MAPS_PUBLISHED_SECRET_ACCESS_KEY: "${{map-published.READ_ONLY_SECRET_ACCESS_KEY}}",
       MAPS_S3_ADDRESSING_STYLE: "virtual",
-      MAPS_ALLOWED_ORIGINS: prod
-        ? "https://town-of-provincetown.github.io"
-        : "https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*",
+      MAPS_ALLOWED_ORIGINS:
+        "https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*",
       MAPS_PUBLIC_BASE_URL: preserve(),
+      MAPS_SOCKET_TIMEOUT_SECONDS: "30.0",
     },
   });
 

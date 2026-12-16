@@ -10,6 +10,7 @@ import ssl
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -30,6 +31,7 @@ from maps.storage.keys import (
     published_current_pointer_key,
     published_edition_key,
     published_manifest_key,
+    validate_edition,
 )
 from maps.storage.local_s3 import LocalS3V4Server
 from maps.storage.policy import BucketConfig, PrincipalRole
@@ -38,6 +40,7 @@ from maps.storage.store import ScopedObjectStore
 
 DEFAULT_ORIGIN = "https://town-of-provincetown.github.io"
 DISALLOWED_ORIGIN = "https://evil.example"
+SPOOFED_LOCALHOST_ORIGIN = "http://localhost.evil.com"
 DEFAULT_TILE = (12, 1249, 1519)
 
 
@@ -76,12 +79,21 @@ def _raw_http_request(
         resp = conn.getresponse()
         try:
             body = resp.read()
-            resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+            resp_headers: dict[str, str] = {}
+            for k, v in resp.getheaders():
+                lk = k.lower()
+                resp_headers[lk] = f"{resp_headers[lk]}, {v}" if lk in resp_headers else v
             return resp.status, resp_headers, body
         finally:
             resp.close()
     finally:
         conn.close()
+
+
+def _vary_includes_origin(vary_header: str | None) -> bool:
+    if not vary_header:
+        return False
+    return any(token.strip().lower() == "origin" for token in vary_header.split(","))
 
 
 def _assert(condition: bool, message: str) -> None:
@@ -96,6 +108,7 @@ def run_http_smoke(
     origin: str = DEFAULT_ORIGIN,
     manifest_path: str | None = "/v1/maps/manifests/current.json",
     immutable_manifest_path: str | None = None,
+    manifest_edition: str | None = None,
     target_tile: tuple[int, int, int] = DEFAULT_TILE,
     expected_tile_sha256: str | None = None,
     timeout: float = 30.0,
@@ -162,15 +175,31 @@ def run_http_smoke(
         timeout=timeout,
     )
     _assert(st_bad_opt == 204, f"Disallowed OPTIONS expected 204 without ACAO, got {st_bad_opt}")
+    st_spoof_opt, hdrs_spoof_opt, _ = _raw_http_request(
+        base_url,
+        "OPTIONS",
+        pmtiles_path,
+        headers={"Origin": SPOOFED_LOCALHOST_ORIGIN},
+        timeout=timeout,
+    )
+    _assert(st_spoof_opt == 204, f"Spoofed localhost OPTIONS expected 204, got {st_spoof_opt}")
     if hdrs_opt.get("access-control-allow-origin") != "*":
         _assert(
             "access-control-allow-origin" not in hdrs_bad_opt,
             f"Disallowed origin leaked ACAO: {hdrs_bad_opt}",
         )
-        _assert(hdrs_bad_opt.get("vary") == "Origin", f"Missing Vary: Origin: {hdrs_bad_opt}")
+        _assert(
+            "access-control-allow-origin" not in hdrs_spoof_opt,
+            f"Spoofed localhost origin leaked ACAO: {hdrs_spoof_opt}",
+        )
+        _assert(
+            _vary_includes_origin(hdrs_bad_opt.get("vary")),
+            f"Missing Vary: Origin: {hdrs_bad_opt}",
+        )
     checks["cors_preflight"] = {
         "allowed_origin": hdrs_opt.get("access-control-allow-origin"),
         "disallowed_origin_acao": hdrs_bad_opt.get("access-control-allow-origin"),
+        "spoofed_localhost_acao": hdrs_spoof_opt.get("access-control-allow-origin"),
         "vary": hdrs_opt.get("vary"),
     }
 
@@ -298,6 +327,7 @@ def run_http_smoke(
     }
 
     # 5. Full GET on current manifest & optional immutable manifest
+    allowlist_mode = hdrs_opt.get("access-control-allow-origin") != "*"
     if manifest_path:
         st_cur, hdrs_cur, body_cur = _raw_http_request(
             base_url, "GET", manifest_path, headers={"Origin": origin}, timeout=timeout
@@ -311,12 +341,29 @@ def run_http_smoke(
             hdrs_cur.get("cache-control") == "public, max-age=60",
             f"Unexpected current manifest Cache-Control: {hdrs_cur}",
         )
+        if allowlist_mode:
+            _assert(
+                hdrs_cur.get("access-control-allow-origin") == origin,
+                f"Current manifest missing ACAO={origin}: {hdrs_cur}",
+            )
+            _assert(
+                _vary_includes_origin(hdrs_cur.get("vary")),
+                f"Current manifest missing Vary: Origin: {hdrs_cur}",
+            )
         json.loads(body_cur.decode("utf-8"))
         checks["current_manifest"] = {
             "status": st_cur,
             "bytes": len(body_cur),
             "cache_control": hdrs_cur.get("cache-control"),
+            "vary": hdrs_cur.get("vary"),
         }
+
+    if manifest_edition is not None:
+        validated_edition = validate_edition(manifest_edition)
+        if immutable_manifest_path is None:
+            immutable_manifest_path = f"/v1/maps/manifests/{validated_edition}/manifest.json"
+    else:
+        validated_edition = None
 
     if immutable_manifest_path:
         st_im, hdrs_im, body_im = _raw_http_request(
@@ -327,25 +374,43 @@ def run_http_smoke(
             hdrs_im.get("cache-control") == "public, max-age=31536000, immutable",
             f"Unexpected immutable manifest Cache-Control: {hdrs_im}",
         )
-        json.loads(body_im.decode("utf-8"))
+        if allowlist_mode:
+            _assert(
+                hdrs_im.get("access-control-allow-origin") == origin,
+                f"Immutable manifest missing ACAO={origin}: {hdrs_im}",
+            )
+            _assert(
+                _vary_includes_origin(hdrs_im.get("vary")),
+                f"Immutable manifest missing Vary: Origin: {hdrs_im}",
+            )
+        im_doc = json.loads(body_im.decode("utf-8"))
+        if validated_edition is not None:
+            _assert(
+                im_doc.get("edition") == validated_edition,
+                f"Immutable manifest edition {im_doc.get('edition')!r} != {validated_edition!r}",
+            )
         checks["immutable_manifest"] = {
             "status": st_im,
             "bytes": len(body_im),
             "cache_control": hdrs_im.get("cache-control"),
+            "edition": im_doc.get("edition"),
+            "vary": hdrs_im.get("vary"),
         }
 
-    # 6. Denied paths (403, no ACAO) & write methods (405)
-    denied_paths = (
+    # 6. Denied paths (strict 403, or 403/404 for raw '..' if edge proxy normalizes; zero ACAO) & write methods (405)
+    strict_403_paths = (
         "/",
         "/v1/maps/editions/",
         "/v1/maps/manifests/",
         "/v1/maps/candidates/builds/b1/test.pmtiles",
         "/v1/maps/restricted/originals/ccs/2026-12-15.1/bathy.tif",
-        "/v1/maps/editions/../../etc/passwd",
         "/v1/maps/editions/%2e%2e/secret",
     )
+    raw_traversal_paths = (
+        "/v1/maps/editions/../../etc/passwd",
+    )
     denied_results: dict[str, int] = {}
-    for bad_path in denied_paths:
+    for bad_path in strict_403_paths:
         st_bad, hdrs_bad, _ = _raw_http_request(
             base_url, "GET", bad_path, headers={"Origin": origin}, timeout=timeout
         )
@@ -355,6 +420,20 @@ def run_http_smoke(
             f"403 path {bad_path!r} must not emit ACAO",
         )
         denied_results[bad_path] = st_bad
+    for raw_path in raw_traversal_paths:
+        st_bad, hdrs_bad, _ = _raw_http_request(
+            base_url, "GET", raw_path, headers={"Origin": origin}, timeout=timeout
+        )
+        _assert(
+            st_bad in (403, 404),
+            f"Expected 403 or edge-proxy 404 for {raw_path!r}, got {st_bad}",
+        )
+        if st_bad == 403:
+            _assert(
+                "access-control-allow-origin" not in hdrs_bad,
+                f"403 path {raw_path!r} must not emit ACAO",
+            )
+        denied_results[raw_path] = st_bad
 
     method_results: dict[str, int] = {}
     for write_method in ("POST", "PUT", "DELETE", "PATCH"):
@@ -534,6 +613,9 @@ def run_offline_smoke() -> dict[str, Any]:
                 )
 
                 # Isolate a fresh PMTiles partial-read measurement to prove exact S3 byte parity.
+                deadline = time.monotonic() + 2.0
+                while s3.metrics.bytes_downloaded < delivery_store.bytes_read and time.monotonic() < deadline:
+                    time.sleep(0.005)
                 s3_bytes_before = s3.metrics.bytes_downloaded
                 store_bytes_before = delivery_store.bytes_read
                 isolated_reader = PMTilesHttpReader(
@@ -541,6 +623,9 @@ def run_offline_smoke() -> dict[str, Any]:
                     origin=DEFAULT_ORIGIN,
                 )
                 tile_bytes, isolated_report = isolated_reader.read_tile(*target_tile)
+                deadline = time.monotonic() + 2.0
+                while s3.metrics.bytes_downloaded < delivery_store.bytes_read and time.monotonic() < deadline:
+                    time.sleep(0.005)
                 s3_bytes_delta = s3.metrics.bytes_downloaded - s3_bytes_before
                 store_bytes_delta = delivery_store.bytes_read - store_bytes_before
 
@@ -611,6 +696,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Current manifest pointer path (empty string to skip in live mode).",
     )
     parser.add_argument(
+        "--manifest-edition",
+        default=None,
+        help="Optional immutable edition (YYYY-MM-DD.N) to verify at /v1/maps/manifests/<edition>/manifest.json.",
+    )
+    parser.add_argument(
         "--immutable-manifest-path",
         default=None,
         help="Optional immutable edition manifest path to verify in live mode.",
@@ -641,6 +731,7 @@ def main(argv: list[str] | None = None) -> int:
             origin=args.origin,
             manifest_path=args.manifest_path or None,
             immutable_manifest_path=args.immutable_manifest_path,
+            manifest_edition=args.manifest_edition,
             target_tile=args.tile,
             timeout=args.timeout,
         )

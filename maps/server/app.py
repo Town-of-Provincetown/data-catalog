@@ -194,10 +194,18 @@ class MapsDeliveryApp:
         return self._logger
 
     def log_event(self, level: int, event: str, **fields: Any) -> None:
-        """Emit a single-line secret-redacted JSON log event."""
-        payload = {"event": event}
+        """Emit a single-line secret-redacted JSON log event compatible with Railway log ingestion."""
+        payload: dict[str, Any] = {
+            "event": event,
+            "level": logging.getLevelName(level).lower(),
+        }
         for key, val in fields.items():
             payload[key] = redact_secrets(val) if isinstance(val, str) else val
+        if "method" in payload and "path" in payload and "status" in payload:
+            summary = f"{event}: {payload['method']} {payload['path']} -> {payload['status']}"
+        else:
+            summary = event
+        payload["message"] = redact_secrets(summary)
         self._logger.log(level, json.dumps(payload, sort_keys=True, separators=(",", ":")))
 
     def _json_response(

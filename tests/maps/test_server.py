@@ -826,8 +826,16 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
         self.assertEqual(st_h, 200)
         self.assertEqual(body_h, b"")
 
+    def _sync_s3_downloads(self, timeout: float = 2.0) -> None:
+        deadline = time.monotonic() + timeout
+        while self.s3.metrics.bytes_downloaded < self.delivery_store.bytes_read:
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.005)
+
     def test_head_full_range_and_invalid_range_read_zero_backend_payload_bytes(self) -> None:
         path = "/v1/maps/editions/sample.layer/2026-12-15.1/payload.bin"
+        self._sync_s3_downloads()
         s3_before = self.s3.metrics.bytes_downloaded
         store_before = self.delivery_store.bytes_read
 
@@ -878,6 +886,7 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
         self.assertEqual(hdrs["content-length"], "1024")
 
         # Single Range GET proves backend S3 only downloads requested slice
+        self._sync_s3_downloads()
         s3_before = self.s3.metrics.bytes_downloaded
         st_p, hdrs_p, body_p = _http_request(
             self.server.bound_host,
@@ -890,6 +899,7 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
         self.assertEqual(body_p, self.sample_bytes[100:200])
         self.assertEqual(hdrs_p["content-range"], "bytes 100-199/1024")
         self.assertEqual(hdrs_p["content-length"], "100")
+        self._sync_s3_downloads()
         self.assertEqual(self.s3.metrics.bytes_downloaded - s3_before, 100)
 
         # Suffix range
@@ -1224,6 +1234,7 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
         pmtiles_url = (
             f"{self.server.base_url}/v1/maps/editions/basemap.fixture/2026-12-15.1/provincetown.pmtiles"
         )
+        self._sync_s3_downloads()
         s3_before = self.s3.metrics.bytes_downloaded
         store_before = self.delivery_store.bytes_read
 
@@ -1232,6 +1243,7 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
         self.assertIn("vector_layers", meta)
         tile_bytes, report = reader.read_tile(12, 1249, 1519)
 
+        self._sync_s3_downloads()
         s3_delta = self.s3.metrics.bytes_downloaded - s3_before
         store_delta = self.delivery_store.bytes_read - store_before
 
@@ -1269,9 +1281,11 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
 
         # 3. Leaf-directory PMTiles archive (3 HTTP 206 Range requests: root -> leaf -> tile)
         leaf_url = f"{self.server.base_url}/v1/maps/editions/basemap.leaf/2026-12-15.1/leaf.pmtiles"
+        self._sync_s3_downloads()
         s3_leaf_before = self.s3.metrics.bytes_downloaded
         leaf_reader = PMTilesHttpReader(leaf_url, origin=ALLOWED_ORIGIN)
         leaf_tile, leaf_report = leaf_reader.read_tile(12, 1249, 1519)
+        self._sync_s3_downloads()
         s3_leaf_delta = self.s3.metrics.bytes_downloaded - s3_leaf_before
 
         self.assertEqual(leaf_tile, expected_tile)
@@ -1439,6 +1453,113 @@ class SmokeSuiteCliTests(unittest.TestCase):
                 if proc.poll() is None:
                     proc.kill()
                     proc.communicate(timeout=5.0)
+
+    def test_structured_log_event_populates_railway_message_and_redacts_secrets(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="maps_log_test_") as tmpdir:
+            fs_store = ScopedObjectStore(
+                FilesystemObjectStore(Path(tmpdir), zone=BucketZone.PUBLISHED),
+                role=PrincipalRole.DELIVERY,
+                zone=BucketZone.PUBLISHED,
+            )
+            handler = _MemoryLogHandler()
+            logger = logging.getLogger(f"maps.delivery.logtest.{id(self)}")
+            logger.handlers = [handler]
+            logger.setLevel(logging.INFO)
+            logger.propagate = False
+            app = MapsDeliveryApp(fs_store, DeliveryConfig(), logger=logger)
+
+            app.log_event(
+                logging.INFO,
+                "http_request",
+                method="GET",
+                path="/v1/maps/editions/basemap.fixture/2026-12-16.1/provincetown.pmtiles",
+                status=206,
+                detail="Authorization: Bearer tsec_supersecretvalue12345678",
+            )
+            self.assertEqual(len(handler.records), 1)
+            parsed = json.loads(handler.records[0].getMessage())
+            self.assertEqual(parsed["event"], "http_request")
+            self.assertEqual(parsed["level"], "info")
+            self.assertEqual(
+                parsed["message"],
+                "http_request: GET /v1/maps/editions/basemap.fixture/2026-12-16.1/provincetown.pmtiles -> 206",
+            )
+            self.assertNotIn("tsec_supersecretvalue12345678", parsed["detail"])
+            self.assertNotIn("tsec_supersecretvalue12345678", parsed["message"])
+
+    def test_smoke_suite_manifest_edition_flag_and_multi_value_vary(self) -> None:
+        from deploy.railway.maps.smoke_test import _vary_includes_origin
+
+        self.assertTrue(_vary_includes_origin("Origin"))
+        self.assertTrue(_vary_includes_origin("Origin, accept-encoding"))
+        self.assertTrue(_vary_includes_origin("Accept-Encoding, origin"))
+        self.assertFalse(_vary_includes_origin("accept-encoding"))
+        self.assertFalse(_vary_includes_origin(None))
+
+        archive_bytes, _tiles = build_provincetown_fixture_pmtiles(
+            extra_tiles=4, tile_payload_bytes=4096
+        )
+        edition = "2026-12-16.1"
+        with tempfile.TemporaryDirectory(prefix="maps_smoke_edition_") as tmpdir:
+            fs_backend = FilesystemObjectStore(Path(tmpdir), zone=BucketZone.PUBLISHED)
+            fs_backend.put_object(
+                published_edition_key("basemap.fixture", edition, "provincetown.pmtiles"),
+                archive_bytes,
+                content_type="application/vnd.pmtiles",
+            )
+            fs_backend.put_object(
+                published_manifest_key(edition),
+                json.dumps({"schema_version": 1, "edition": edition, "assets": []}).encode(),
+                content_type="application/json",
+            )
+            fs_backend.put_object(
+                published_current_pointer_key(),
+                json.dumps({"schema_version": 1, "edition": edition}).encode(),
+                content_type="application/json",
+            )
+            store = ScopedObjectStore(
+                fs_backend, role=PrincipalRole.DELIVERY, zone=BucketZone.PUBLISHED
+            )
+            app = MapsDeliveryApp(store, DeliveryConfig(env="development"))
+            server = create_server(app, host="127.0.0.1", port=0)
+            thread = threading.Thread(
+                target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+            )
+            thread.start()
+            try:
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        "-m",
+                        "deploy.railway.maps.smoke_test",
+                        "--base-url",
+                        server.base_url,
+                        "--pmtiles-path",
+                        f"/v1/maps/editions/basemap.fixture/{edition}/provincetown.pmtiles",
+                        "--manifest-edition",
+                        edition,
+                        "--origin",
+                        ALLOWED_ORIGIN,
+                    ],
+                    cwd=str(REPO_ROOT),
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, f"stderr={proc.stderr}\nstdout={proc.stdout}")
+                report = json.loads(proc.stdout)
+                self.assertTrue(report["ok"])
+                self.assertEqual(report["mode"], "live")
+                self.assertEqual(report["checks"]["immutable_manifest"]["edition"], edition)
+                self.assertEqual(report["checks"]["current_manifest"]["vary"], "Origin")
+                self.assertEqual(report["checks"]["immutable_manifest"]["vary"], "Origin")
+                self.assertIsNone(report["checks"]["cors_preflight"]["spoofed_localhost_acao"])
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5.0)
 
 
 if __name__ == "__main__":

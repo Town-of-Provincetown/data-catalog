@@ -36,12 +36,13 @@ MAPS_LOCAL_FIXTURES_DIR=/path/to/local-published docker compose -f deploy/railwa
 
 ### 3. Live Railway HTTPS Smoke Test
 
-After deploying `maps-delivery` to Railway and publishing a PMTiles fixture into `map-published`, verify live HTTPS Range, CORS, and signed-out partial reads:
+After deploying `maps-delivery` to Railway and publishing a PMTiles fixture into `map-published`, verify live HTTPS Range, CORS, and signed-out partial reads (live service URL: `https://maps-delivery-production.up.railway.app`):
 
 ```bash
-python3.12 -B -m deploy.railway.maps.smoke_test \
-  --base-url "https://<maps-delivery-host>" \
-  --pmtiles-path "/v1/maps/editions/<asset_id>/<edition>/<filename>" \
+python3.12 -B -W error::ResourceWarning -m deploy.railway.maps.smoke_test \
+  --base-url "https://maps-delivery-production.up.railway.app" \
+  --pmtiles-path "/v1/maps/editions/basemap.fixture/2026-12-16.1/provincetown.pmtiles" \
+  --manifest-edition "2026-12-16.1" \
   --origin "https://town-of-provincetown.github.io"
 ```
 

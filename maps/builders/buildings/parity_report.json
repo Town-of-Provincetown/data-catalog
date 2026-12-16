@@ -1,0 +1,141 @@
+{
+  "artifacts": {
+    "address_lookup_bytes": 1778340,
+    "address_lookup_sha256": "84247f56440aae4bbd9a052b34b4e25ce1ba60a1df9e756efece94adc8b59af2",
+    "buildings_geojson_bytes": 2528442,
+    "buildings_pmtiles_bytes": 1355377,
+    "buildings_pmtiles_sha256": "a96e382f857c918fd5710e7f07a4f20a091c8085ca207202dab0c645dfcd7847"
+  },
+  "build_mode": "live",
+  "built_counts": {
+    "address_lookup_entries": 5295,
+    "condo_buildings": 1052,
+    "hero_landmarks": 11,
+    "matched_loc_id": 3294,
+    "max_buildings_on_shared_parcel": 41,
+    "max_shared_parcel_loc_id": "M_306857_868493",
+    "neighborhoods": {
+      "center": 749,
+      "east_end": 431,
+      "seashore": 123,
+      "upland": 652,
+      "west_end": 1327
+    },
+    "non_landmark_non_pier_structures": 3282,
+    "pier_zone_structures": 7,
+    "polygon_holes_preserved": 2,
+    "raw_mad_points_fetched": 6478,
+    "raw_parcel_rows_fetched": 4955,
+    "raw_structures_fetched": 3300,
+    "shared_parcel_loc_ids": 662,
+    "total_structures": 3300,
+    "unique_loc_ids": 2093,
+    "unmatched_loc_id": 6,
+    "valid_struct_id_format": 3300
+  },
+  "canonical_fixtures_verified": {
+    "condo_M_308090_866752_present": true,
+    "shared_parcel_M_308026_866032_count": 2,
+    "town_hall_lookup": [
+      {
+        "addr": "260 Commercial St",
+        "building_count": 1,
+        "is_landmark": true,
+        "landmark_id": "town_hall",
+        "landmark_name": "Provincetown Town Hall",
+        "lat": 42.051276,
+        "loc_id": "M_308646_867600",
+        "lon": -70.187603,
+        "neighborhood": "center",
+        "normalized_addr": "260 COMMERCIAL ST",
+        "struct_id": "308638_867600",
+        "struct_ids": [
+          "308638_867600"
+        ],
+        "use_code": "9310"
+      }
+    ],
+    "unmatched_308302_866766_present": true
+  },
+  "control_point_alignment": [
+    {
+      "addr": "260 Commercial St",
+      "centroid_lonlat": [
+        -70.187603,
+        42.051276
+      ],
+      "control_point_id": "town_hall",
+      "distance_ft": 0.07,
+      "loc_id": "M_308646_867600",
+      "reference_lonlat": [
+        -70.187603005,
+        42.051275625
+      ],
+      "struct_id": "308638_867600",
+      "within_150ft": true
+    },
+    {
+      "addr": "1 High Pole Hill Rd",
+      "centroid_lonlat": [
+        -70.188668,
+        42.052213
+      ],
+      "control_point_id": "pilgrim_monument",
+      "distance_ft": 0.03,
+      "loc_id": "M_308556_867711",
+      "reference_lonlat": [
+        -70.188667588,
+        42.052213062
+      ],
+      "struct_id": "308548_867703",
+      "within_150ft": true
+    },
+    {
+      "addr": "Long Point Spit",
+      "centroid_lonlat": [
+        -70.168636,
+        42.033131
+      ],
+      "control_point_id": "long_point_light",
+      "distance_ft": 0.02,
+      "loc_id": "M_306857_868493",
+      "reference_lonlat": [
+        -70.168635798,
+        42.033131536
+      ],
+      "struct_id": "310240_865610",
+      "within_150ft": true
+    },
+    {
+      "addr": "176 Race Point Rd",
+      "centroid_lonlat": [
+        -70.216798,
+        42.076113
+      ],
+      "control_point_id": "kpvc_airport",
+      "distance_ft": 0.01,
+      "loc_id": "M_306857_868493",
+      "reference_lonlat": [
+        -70.216798372,
+        42.076112796
+      ],
+      "struct_id": "306180_870322",
+      "within_150ft": true
+    }
+  ],
+  "edition": "2026-12-16.1",
+  "issue": 197,
+  "macmillan_baseline": {
+    "baseline_max_buildings_on_shared_parcel": 26,
+    "baseline_polygon_holes": 2,
+    "baseline_shared_parcel_loc_ids": 656,
+    "baseline_unmatched_footprints": 51,
+    "hero_landmarks": 11,
+    "macmillan_bundled_buildings": 3282,
+    "pier_zone_masked": 7,
+    "raw_massgis_structures": 3300,
+    "reconciled_formula": "3282 bundled + 11 hero landmarks + 7 pier-masked = 3300 raw MassGIS structures",
+    "valuation_rollup_note": "Condo parcel valuation sums BLDG_VAL and TOTAL_VAL across condo accounts sharing a LOC_ID (matching MacMillan pipeline parity) and assigns identical deduplicated parcel totals to sibling footprints sharing that LOC_ID."
+  },
+  "schema_version": 1
+}

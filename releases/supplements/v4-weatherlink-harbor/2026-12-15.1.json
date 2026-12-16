@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "supplement_id": "v4-weatherlink-harbor",
+  "edition": "2026-12-15.1",
+  "base_release": "v1.0.0",
+  "base_index_path": "releases/v1/index.json",
+  "base_index_sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+  "previous_version": null,
+  "publisher_revision": 2,
+  "reviewed_by": "Town of Provincetown Harbormaster (@provincetown-harbormaster) via #131 (candidate metadata-only pending Davis v2 credentials & terms)",
+  "status": "draft",
+  "selected_records": [
+    {
+      "id": "weather.station-harbor",
+      "edition": "2026-12-15.1",
+      "owner": "weather",
+      "status": "candidate",
+      "sha256": "c0e72da8db7888b6cfa1f42324b9e406f50fd0f5df5e6d031ec7eb49cd91f199"
+    },
+    {
+      "id": "weather.observed-harbor",
+      "edition": "2026-12-15.1",
+      "owner": "weather",
+      "status": "candidate",
+      "sha256": "29451f9d839d72b66b7cc1dbdb9e07c3dd4808c4dca63dbbc1a2b25a65c68d58"
+    },
+    {
+      "id": "weather.history-harbor",
+      "edition": "2026-12-15.1",
+      "owner": "weather",
+      "status": "candidate",
+      "sha256": "1e6c2372f75550fd9c59b2f94fdb009862205507ab79fec0538fc920b9eccdd4"
+    },
+    {
+      "id": "weather.summary-harbor",
+      "edition": "2026-12-15.1",
+      "owner": "weather",
+      "status": "candidate",
+      "sha256": "7d7a4679ca9250c5d69013bd097c73a4ba47bedfbdc76458857a7c1e84f2a443"
+    }
+  ]
+}

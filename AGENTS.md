@@ -1,5 +1,7 @@
 # Working on the Provincetown Data Catalog
 
+Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
+
 **Start with public evidence. Finish every independent part of the issue. Flag only the specific decision, permission or missing source that the Town must provide.** An agent with a checkout and public internet access can begin a survey without access to staff systems.
 
 [Inventory and assignments](docs/inventory.md) · [Publication and migration rules](docs/plan.md) · [Open requests for the owner](https://github.com/Town-of-Provincetown/data-catalog/issues?q=is%3Aissue%20is%3Aopen%20label%3Aneeds-owner-input)
@@ -50,6 +52,6 @@ Continue unrelated work. Keep unmet checks open. When the answer arrives, verify
 
 1. Run [the clean-checkout checks](scripts/catalog/README.md) with `python -m scripts.catalog`, then the tests in the assignment. Review the coverage diff and generated summary outside the checkout. Verify external data and sample results separately. CI cannot certify licensing, ownership, present conditions or completeness of the inventory.
 2. Open a PR against `production`. Link the issue and include public evidence, inspected revisions, commands, results, unverified checks, exclusions and any open owner requests. Use a draft and leave the issue open while an acceptance check or prerequisite is unresolved. Use a closing keyword only for completed work.
-3. Follow the [review policy](docs/governance.md). Obtain a human decision for new authority, licensing, access, redistribution, datum or release policy. Put shared decisions in a separately owned policy or registry PR. Never self-approve, bypass protection, suppress a check, change a required check name or treat a green build as permission to release.
-4. For a ready, routine PR, update from `production`, resolve review threads and enable squash auto-merge when available. If unavailable, merge normally only when authorized and every required check and review has passed. Fix failures on the same branch. Keep the PR open and explain a blocker if you cannot fix it.
+3. Follow the [review policy](docs/governance.md). Obtain a human decision for new authority, licensing, access, redistribution, datum or release policy. Record shared decisions in a separate policy or registry PR. Never self-approve, bypass protection, suppress a check, change a required check name or treat a green build as permission to release.
+4. Update the PR from `production`, resolve review threads and pass all five catalog checks. Follow the review requirements GitHub enforces on the PR. A reviewer request alone does not block a merge. For an authorized, ready PR, use squash auto-merge when available or merge normally after the checks pass. Fix failures on the same branch. Keep the PR open and explain any remaining blocker.
 5. Verify the merged revision on `production`. Link the PR and test evidence in the handoff. Keep release tags, deployment and V2 consumer edits with the designated owners.

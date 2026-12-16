@@ -1668,6 +1668,264 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
         self.assertNotIn("content-range", hdrs)
         self.assertEqual(body, self.sample_bytes)
 
+    def test_strict_rfc9112_request_line_framing_rejects_smuggling_on_s3_and_fs(self) -> None:
+        # N1: Strict RFC 9112 §3 / §2.2 / §2.3 request-line validation must reject bare CR,
+        # non-SP whitespace, multi/leading/trailing SP, trailing \r\r\n, multi-digit HTTP
+        # versions, and empty/whitespace-only request lines with hardened JSON 400 on both
+        # S3 and FS backends — never returning 200 OK or silently dropping with 0 bytes.
+        asset = b"/v1/maps/editions/sample.layer/2026-12-15.1/payload.bin"
+        tail = (
+            b"Host: 127.0.0.1\r\n"
+            + f"Origin: {ALLOWED_ORIGIN}\r\n".encode("ascii")
+            + b"Connection: close\r\n\r\n"
+        )
+        bad_request_lines: list[tuple[str, bytes, bool]] = [
+            ("double_sp_vt", b"GET  " + asset + b"\x0b HTTP/1.1\r\n" + tail, False),
+            ("bare_cr_mid", b"GET " + asset + b"\rHTTP/1.1\r\n" + tail, False),
+            ("bare_cr_after_method", b"GET\r" + asset + b" HTTP/1.1\r\n" + tail, False),
+            ("double_sp_bare_cr", b"GET  " + asset + b"\r HTTP/1.1\r\n" + tail, False),
+            ("tab_delimiters", b"GET\t" + asset + b"\tHTTP/1.1\r\n" + tail, False),
+            ("ff_delimiter", b"GET " + asset + b"\x0cHTTP/1.1\r\n" + tail, False),
+            ("us_delimiter", b"GET " + asset + b"\x1fHTTP/1.1\r\n" + tail, False),
+            ("nel_delimiter", b"GET " + asset + b"\x85HTTP/1.1\r\n" + tail, False),
+            ("nbsp_delimiter", b"GET " + asset + b"\xa0HTTP/1.1\r\n" + tail, False),
+            ("trailing_sp_and_tab", b"GET " + asset + b"\t HTTP/1.1 \r\n" + tail, False),
+            ("multi_sp_after_method", b"GET  /healthz HTTP/1.1\r\n" + tail, False),
+            ("multi_sp_before_version", b"GET /healthz  HTTP/1.1\r\n" + tail, False),
+            ("leading_sp", b" GET /healthz HTTP/1.1\r\n" + tail, False),
+            ("trailing_sp", b"GET /healthz HTTP/1.1 \r\n" + tail, False),
+            ("trailing_double_cr", b"GET /healthz HTTP/1.1\r\r\n" + tail, False),
+            ("version_01_1", b"GET /healthz HTTP/01.1\r\n" + tail, False),
+            ("version_1_01", b"GET /healthz HTTP/1.01\r\n" + tail, False),
+            ("version_long_zeros", b"GET /healthz HTTP/0000000001.0000000001\r\n" + tail, False),
+            ("version_lowercase", b"GET /healthz http/1.1\r\n" + tail, False),
+            ("version_no_minor", b"GET /healthz HTTP/1\r\n" + tail, False),
+            ("version_trailing_nul", b"GET /healthz HTTP/1.1\x00\r\n" + tail, False),
+            ("empty_crlf_line", b"\r\n", True),
+            ("leading_empty_line_before_get", b"\r\nGET /healthz HTTP/1.1\r\n" + tail, False),
+            ("whitespace_only_line", b"   \r\n", True),
+        ]
+
+        def _assert_all_rejected(host: str, port: int, backend_label: str) -> None:
+            for label, payload, shut_wr in bad_request_lines:
+                with self.subTest(backend=backend_label, case=label):
+                    status_line, hdrs, body = _raw_tcp_exchange(
+                        host, port, payload, shutdown_write=shut_wr
+                    )
+                    self.assertTrue(
+                        status_line.startswith("HTTP/1.1 400 "),
+                        f"{backend_label}/{label}: expected 400, got {status_line!r}",
+                    )
+                    self.assertEqual(hdrs.get("content-type"), "application/json; charset=utf-8")
+                    self.assertEqual(hdrs.get("cache-control"), "no-store")
+                    self.assertEqual(hdrs.get("x-content-type-options"), "nosniff")
+                    self.assertEqual(hdrs.get("referrer-policy"), "strict-origin")
+                    self.assertEqual(hdrs.get("vary"), "Origin")
+                    self.assertEqual(hdrs.get("connection"), "close")
+                    self.assertNotIn("access-control-allow-origin", hdrs)
+                    self.assertEqual(json.loads(body), {"error": "bad_request"})
+                    self.assertNotIn(self.sample_bytes[:16], body)
+
+            # Valid HTTP/1.0 and HTTP/1.1 requests continue to succeed cleanly.
+            for ver in (b"HTTP/1.0", b"HTTP/1.1"):
+                with self.subTest(backend=backend_label, valid_version=ver.decode("ascii")):
+                    st_line, _, ok_body = _raw_tcp_exchange(
+                        host, port, b"GET /healthz " + ver + b"\r\n" + tail
+                    )
+                    self.assertTrue(st_line.startswith("HTTP/1.1 200 "), st_line)
+                    self.assertEqual(json.loads(ok_body), {"status": "ok", "service": "maps-delivery"})
+
+            # NUL in target still reaches paths.py and returns 403 Forbidden.
+            st_nul, hdrs_nul, body_nul = _raw_tcp_exchange(
+                host, port, b"GET /healthz\x00 HTTP/1.1\r\n" + tail
+            )
+            self.assertTrue(st_nul.startswith("HTTP/1.1 403 "), st_nul)
+            self.assertNotIn("access-control-allow-origin", hdrs_nul)
+            self.assertEqual(json.loads(body_nul), {"error": "forbidden"})
+
+            # True TCP EOF (0 bytes sent) still closes cleanly without emitting 400.
+            st_eof, _, body_eof = _raw_tcp_exchange(host, port, b"", shutdown_write=True)
+            self.assertEqual(st_eof, "")
+            self.assertEqual(body_eof, b"")
+
+        # 1. S3 backend
+        _assert_all_rejected(self.server.bound_host, self.server.bound_port, "s3")
+
+        # 2. FilesystemObjectStore backend
+        fs_root = self.tmp_path / "fs-rfc9112"
+        fs_backend = FilesystemObjectStore(fs_root, zone=BucketZone.PUBLISHED)
+        fs_backend.put_object(
+            self.sample_key, self.sample_bytes, content_type="application/octet-stream"
+        )
+        fs_store = ScopedObjectStore(
+            fs_backend, role=PrincipalRole.DELIVERY, zone=BucketZone.PUBLISHED
+        )
+        fs_server = create_server(MapsDeliveryApp(fs_store, self.config), host="127.0.0.1", port=0)
+        fs_thread = threading.Thread(
+            target=fs_server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        )
+        fs_thread.start()
+        try:
+            _assert_all_rejected(fs_server.bound_host, fs_server.bound_port, "fs")
+        finally:
+            fs_server.shutdown()
+            fs_server.server_close()
+            fs_thread.join(timeout=5.0)
+
+    def test_pmtiles_reader_rejects_clamped_truncation_on_tile_metadata_and_leaf_reads(self) -> None:
+        # N2: Only load_header_and_root() may accept end-of-archive 206 clamping.
+        # Exact-length tile, metadata, and leaf-directory reads MUST raise PMTilesError
+        # against a real RFC 9110 clamping server (MapsDeliveryHTTPServer) serving truncated bytes.
+        # 1. Valid <16 KiB archive still succeeds via clamped initial probe, while 5-byte-truncated
+        #    copy raises PMTilesError on read_tile(0, 0, 0).
+        tiny_uncomp = build_pmtiles_v3(
+            {(0, 0, 0): b"TILE000_PAYLOAD"},
+            metadata={"vector_layers": [{"id": "n2_tile"}]},
+            internal_compression=Compression.NONE,
+            tile_compression=Compression.NONE,
+        )
+        self.assertLess(len(tiny_uncomp), 16384)
+        valid_key = published_edition_key("basemap.n2ok", "2026-12-15.1", "ok.pmtiles")
+        trunc_tile_key = published_edition_key("basemap.n2tile", "2026-12-15.1", "trunc.pmtiles")
+        self.builder_store.put_immutable(
+            valid_key, tiny_uncomp, content_type="application/vnd.pmtiles"
+        )
+        self.builder_store.put_immutable(
+            trunc_tile_key, tiny_uncomp[:-5], content_type="application/vnd.pmtiles"
+        )
+
+        ok_reader = PMTilesHttpReader(
+            f"{self.server.base_url}/v1/maps/editions/basemap.n2ok/2026-12-15.1/ok.pmtiles",
+            origin=ALLOWED_ORIGIN,
+        )
+        ok_tile, _ = ok_reader.read_tile(0, 0, 0)
+        self.assertEqual(ok_tile, b"TILE000_PAYLOAD")
+
+        trunc_tile_reader = PMTilesHttpReader(
+            f"{self.server.base_url}/v1/maps/editions/basemap.n2tile/2026-12-15.1/trunc.pmtiles",
+            origin=ALLOWED_ORIGIN,
+        )
+        with self.assertRaises(PMTilesError):
+            trunc_tile_reader.read_tile(0, 0, 0)
+
+        # 2. Truncated metadata extending past the initial 16 KiB probe -> clamped 206 -> PMTilesError.
+        meta_hdr = PMTilesHeader.unpack(self.leaf_pmtiles)
+        meta_end = meta_hdr.metadata_offset + meta_hdr.metadata_length
+        self.assertGreater(meta_end, 16384)
+        trunc_meta_key = published_edition_key("basemap.n2meta", "2026-12-15.1", "truncmeta.pmtiles")
+        self.builder_store.put_immutable(
+            trunc_meta_key, self.leaf_pmtiles[: meta_end - 5], content_type="application/vnd.pmtiles"
+        )
+        trunc_meta_reader = PMTilesHttpReader(
+            f"{self.server.base_url}/v1/maps/editions/basemap.n2meta/2026-12-15.1/truncmeta.pmtiles",
+            origin=ALLOWED_ORIGIN,
+        )
+        with self.assertRaises(PMTilesError):
+            trunc_meta_reader.read_metadata()
+
+        # 3. Truncated leaf directory past the initial 16 KiB probe -> clamped 206 -> PMTilesError.
+        root_entries = decode_directory(
+            self.leaf_pmtiles[
+                meta_hdr.root_dir_offset : meta_hdr.root_dir_offset + meta_hdr.root_dir_length
+            ],
+            compression=meta_hdr.internal_compression,
+        )
+        target_leaf = find_tile_entry(root_entries, zxy_to_tileid(12, 1249, 1519))
+        self.assertIsNotNone(target_leaf)
+        assert target_leaf is not None and target_leaf.run_length == 0
+        leaf_end = meta_hdr.leaf_dirs_offset + target_leaf.offset + target_leaf.length
+        self.assertGreater(leaf_end, 16384)
+        trunc_leaf_key = published_edition_key("basemap.n2leaf", "2026-12-15.1", "truncleaf.pmtiles")
+        self.builder_store.put_immutable(
+            trunc_leaf_key, self.leaf_pmtiles[: leaf_end - 5], content_type="application/vnd.pmtiles"
+        )
+        trunc_leaf_reader = PMTilesHttpReader(
+            f"{self.server.base_url}/v1/maps/editions/basemap.n2leaf/2026-12-15.1/truncleaf.pmtiles",
+            origin=ALLOWED_ORIGIN,
+        )
+        with self.assertRaises(PMTilesError):
+            trunc_leaf_reader.read_tile(12, 1249, 1519)
+
+    def test_expect_100_continue_does_not_emit_premature_100_before_rejections(self) -> None:
+        # N3: RFC 9110 §10.1.1 — a read-only server must NEVER emit HTTP/1.1 100 Continue
+        # prior to rejecting POST/PUT (405) or forbidden paths (403).
+        cases = [
+            (
+                "post_healthz_405",
+                (
+                    "POST /healthz HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    f"Origin: {ALLOWED_ORIGIN}\r\n"
+                    "Expect: 100-continue\r\n"
+                    "Content-Length: 4\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii"),
+                b"HTTP/1.1 405 ",
+                {"error": "method_not_allowed"},
+            ),
+            (
+                "put_asset_405",
+                (
+                    "PUT /v1/maps/editions/sample.layer/2026-12-15.1/payload.bin HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    f"Origin: {ALLOWED_ORIGIN}\r\n"
+                    "Expect: 100-continue\r\n"
+                    "Content-Length: 1024\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii"),
+                b"HTTP/1.1 405 ",
+                {"error": "method_not_allowed"},
+            ),
+            (
+                "get_double_slash_403",
+                (
+                    "GET //healthz HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    f"Origin: {ALLOWED_ORIGIN}\r\n"
+                    "Expect: 100-continue\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii"),
+                b"HTTP/1.1 403 ",
+                {"error": "forbidden"},
+            ),
+            (
+                "get_healthz_200",
+                (
+                    "GET /healthz HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    "Expect: 100-continue\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii"),
+                b"HTTP/1.1 200 ",
+                {"service": "maps-delivery", "status": "ok"},
+            ),
+        ]
+        for label, req_bytes, expected_prefix, expected_json in cases:
+            with self.subTest(case=label):
+                with socket.create_connection(
+                    (self.server.bound_host, self.server.bound_port), timeout=5.0
+                ) as sock:
+                    sock.settimeout(5.0)
+                    sock.sendall(req_bytes)
+                    chunks: list[bytes] = []
+                    while True:
+                        chunk = sock.recv(65536)
+                        if not chunk:
+                            break
+                        chunks.append(chunk)
+                raw_resp = b"".join(chunks)
+                self.assertTrue(
+                    raw_resp.startswith(expected_prefix),
+                    f"{label}: expected prefix {expected_prefix!r}, got {raw_resp[:64]!r}",
+                )
+                self.assertNotIn(b"100 Continue", raw_resp)
+                head_bytes, sep, body = raw_resp.partition(b"\r\n\r\n")
+                self.assertEqual(sep, b"\r\n\r\n")
+                self.assertEqual(json.loads(body), expected_json)
+                if expected_prefix in (b"HTTP/1.1 403 ", b"HTTP/1.1 405 "):
+                    self.assertNotIn(b"access-control-allow-origin", head_bytes.lower())
+
+
 
 # =============================================================================
 # 7. Smoke Suite CLI Execution Test

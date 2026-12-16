@@ -803,7 +803,13 @@ class PMTilesHttpReader:
             timeout=self._timeout,
         )
 
-    def _fetch_range(self, start: int, end: int) -> tuple[bytes, dict[str, str]]:
+    def _fetch_range(
+        self,
+        start: int,
+        end: int,
+        *,
+        allow_clamp: bool = False,
+    ) -> tuple[bytes, dict[str, str]]:
         if start < 0 or end < start:
             raise ValueError(f"Invalid byte range ({start}, {end})")
         range_spec = f"bytes={start}-{end}"
@@ -846,7 +852,15 @@ class PMTilesHttpReader:
             raise PMTilesError(
                 f"Content-Range {content_range!r} invalid for requested range {range_spec!r}"
             )
-        expected_end = min(end, cr_total - 1)
+        if allow_clamp:
+            expected_end = min(end, cr_total - 1)
+        else:
+            if end >= cr_total:
+                raise PMTilesError(
+                    f"Requested range {range_spec!r} extends past archive size {cr_total} "
+                    f"(Content-Range {content_range!r})"
+                )
+            expected_end = end
         expected_len = expected_end - start + 1
         if cr_start != start or cr_end != expected_end or len(body) != expected_len:
             raise PMTilesError(
@@ -875,7 +889,9 @@ class PMTilesHttpReader:
         if self._header is not None and self._root_entries is not None:
             return self._header, self._root_entries
 
-        probe, _headers = self._fetch_range(0, ROOT_DIRECTORY_PROBE_BYTES - 1)
+        probe, _headers = self._fetch_range(
+            0, ROOT_DIRECTORY_PROBE_BYTES - 1, allow_clamp=True
+        )
         header = PMTilesHeader.unpack(probe)
         root_end = header.root_dir_offset + header.root_dir_length
         if root_end > len(probe):

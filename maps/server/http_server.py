@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import logging
+import re
 import signal
 import socket
 import threading
@@ -16,6 +17,8 @@ from typing import Any
 
 from maps.server.app import SECURITY_HEADERS, MapsDeliveryApp
 from maps.storage.errors import redact_secrets
+
+_HTTP_VERSION_RE = re.compile(r"\AHTTP/([0-9])\.([0-9])\Z", re.ASCII)
 
 _PARSER_ERROR_SLUGS: dict[int, str] = {
     400: "bad_request",
@@ -60,42 +63,48 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
         # Suppress default unredacted stderr logging; structured JSON events are emitted via app.logger.
         return
 
+    def handle_expect_100(self) -> bool:
+        # Read-only service never accepts request bodies; suppress premature
+        # HTTP/1.1 100 Continue frames before _dispatch() enforces method/path
+        # checks (RFC 9110 §10.1.1).
+        return True
+
     def parse_request(self) -> bool:
         self.raw_target = ""
-        raw_line = str(self.raw_requestline, "iso-8859-1").rstrip("\r\n")
-        words = raw_line.split()
-        if len(words) == 2:
-            # Disable HTTP/0.9 headerless responses; emit a hardened HTTP/1.1 JSON 400.
+        decoded_line = str(self.raw_requestline, "iso-8859-1")
+
+        def _reject(status: HTTPStatus, line_for_state: str) -> bool:
             self.command = None
-            self.requestline = raw_line
+            self.requestline = line_for_state
             self.close_connection = True
-            self.send_error(HTTPStatus.BAD_REQUEST)
+            self.send_error(status)
             return False
-        if len(words) == 3:
-            version_token = words[2]
-            if not version_token.startswith("HTTP/"):
-                self.command = None
-                self.requestline = raw_line
-                self.close_connection = True
-                self.send_error(HTTPStatus.BAD_REQUEST)
-                return False
-            ver_parts = version_token.split("/", 1)[1].split(".")
-            if len(ver_parts) != 2 or any(
-                not part.isascii() or not part.isdigit() or len(part) > 10
-                for part in ver_parts
-            ):
-                self.command = None
-                self.requestline = raw_line
-                self.close_connection = True
-                self.send_error(HTTPStatus.BAD_REQUEST)
-                return False
-            major = int(ver_parts[0])
-            if major < 1 or major >= 2:
-                self.command = None
-                self.requestline = raw_line
-                self.close_connection = True
-                self.send_error(HTTPStatus.HTTP_VERSION_NOT_SUPPORTED)
-                return False
+
+        # Strip at most one trailing CRLF or LF (RFC 9112 §2.2); never use
+        # .rstrip("\r\n"), which silently hides trailing bare CRs (\r\r\n).
+        if decoded_line.endswith("\r\n"):
+            raw_line = decoded_line[:-2]
+        elif decoded_line.endswith("\n"):
+            raw_line = decoded_line[:-1]
+        else:
+            return _reject(HTTPStatus.BAD_REQUEST, decoded_line)
+
+        # Reject empty lines, bare CR/LF, and any non-SP whitespace (\t, \x0b,
+        # \x0c, \x1c-\x1f, \x85, \xa0) before splitting (RFC 9112 §3 / §2.2).
+        if not raw_line or any(ch != " " and ch.isspace() for ch in raw_line):
+            return _reject(HTTPStatus.BAD_REQUEST, raw_line)
+
+        # Strict RFC 9112 §3 single-SP framing: method SP request-target SP HTTP-version.
+        sp_parts = raw_line.split(" ")
+        if len(sp_parts) != 3 or not all(sp_parts):
+            return _reject(HTTPStatus.BAD_REQUEST, raw_line)
+
+        # Strict RFC 9112 §2.3 ABNF: HTTP-version = "HTTP/" DIGIT "." DIGIT.
+        version_match = _HTTP_VERSION_RE.fullmatch(sp_parts[2])
+        if version_match is None:
+            return _reject(HTTPStatus.BAD_REQUEST, raw_line)
+        if int(version_match.group(1)) != 1:
+            return _reject(HTTPStatus.HTTP_VERSION_NOT_SUPPORTED, raw_line)
 
         if not super().parse_request():
             return False
@@ -103,16 +112,9 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.send_error(HTTPStatus.HTTP_VERSION_NOT_SUPPORTED)
             return False
-        # Preserve the true unnormalized request-target before CPython's gh-87389
-        # leading '//' reduction mutates self.path (and without stripping trailing
-        # non-SP whitespace such as \t or \x0b from the target token).
-        sp_parts = raw_line.split(" ")
-        if len(sp_parts) == 3:
-            self.raw_target = sp_parts[1]
-        elif len(words) == 3:
-            self.raw_target = words[1]
-        else:
-            self.raw_target = self.path
+        # Preserve the exact SP-delimited unnormalized request-target before
+        # CPython's gh-87389 leading '//' reduction mutates self.path.
+        self.raw_target = sp_parts[1]
         return True
 
     def send_error(
@@ -339,12 +341,14 @@ def serve_forever_with_signals(
     shutdown_triggered = threading.Event()
 
     def _shutdown_worker(signum: int) -> None:
-        server.app.log_event(
-            logging.INFO,
-            "server_shutdown_signal",
-            signal=signum,
-        )
-        server.shutdown()
+        try:
+            server.app.log_event(
+                logging.INFO,
+                "server_shutdown_signal",
+                signal=signum,
+            )
+        finally:
+            server.shutdown()
 
     def _request_shutdown(signum: int, _frame: Any) -> None:
         if not shutdown_triggered.is_set():

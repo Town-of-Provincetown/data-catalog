@@ -1,0 +1,88 @@
+{
+  "asset_id": "basemap.global",
+  "edition": "2026-12-16.1",
+  "route_path": "/v1/maps/editions/basemap.global/2026-12-16.1/global-basemap.pmtiles",
+  "archive_size_bytes": 1999350,
+  "http_requests": 5,
+  "status_codes": [
+    206,
+    206,
+    206,
+    206,
+    206
+  ],
+  "all_206": true,
+  "ranges_requested": [
+    "bytes=0-16383",
+    "bytes=295403-339317",
+    "bytes=590196-598499",
+    "bytes=964642-971116",
+    "bytes=1451909-1456578"
+  ],
+  "wire_bytes_transferred": 79748,
+  "bytes_transferred": 79748,
+  "savings_percent": 96.01,
+  "partial_read_proven": true,
+  "access_control_allow_origin": "https://town-of-provincetown.github.io",
+  "tiles_fetched": 4,
+  "all_tiles_found": true,
+  "pan_steps": [
+    {
+      "label": "North Atlantic overview",
+      "lon": -40.0,
+      "lat": 42.0,
+      "zxy": [
+        2,
+        1,
+        1
+      ],
+      "tile_found": true,
+      "tile_size_bytes": 71120,
+      "tile_sha256": "e382e09ec85db77ea777a21b936c1d7e36b5eb5589fc47228e682cc617af56a6"
+    },
+    {
+      "label": "North Atlantic mid-basin",
+      "lon": -40.0,
+      "lat": 42.0,
+      "zxy": [
+        3,
+        3,
+        2
+      ],
+      "tile_found": true,
+      "tile_size_bytes": 11656,
+      "tile_sha256": "1a01a2b28c3852401fde091fe79ebfdcd00616f11438eae638beef2999b40523"
+    },
+    {
+      "label": "Grand Banks approach",
+      "lon": -55.0,
+      "lat": 43.0,
+      "zxy": [
+        4,
+        5,
+        5
+      ],
+      "tile_found": true,
+      "tile_size_bytes": 8231,
+      "tile_sha256": "674f49a93b914a10ab94e201d17a7e4d4f2f479985098a27f06f25eb6f591438"
+    },
+    {
+      "label": "Gulf of Maine",
+      "lon": -68.0,
+      "lat": 42.5,
+      "zxy": [
+        5,
+        9,
+        11
+      ],
+      "tile_found": true,
+      "tile_size_bytes": 5897,
+      "tile_sha256": "e76118f6a303ccb43400e3e78533f0c29fd5ef3727b55bd09cf68bd4164a7bf9"
+    }
+  ],
+  "build_duration_seconds": 44.93,
+  "addressed_tiles_count": 1365,
+  "tile_entries_count": 1033,
+  "tile_contents_count": 810,
+  "sha256": "1675d35fe186b565e43bce49bac097188df883f57bb205707576b68297925f20"
+}

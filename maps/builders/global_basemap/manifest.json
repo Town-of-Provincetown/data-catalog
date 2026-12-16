@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "manifest_id": "basemap-global-v5-1",
+  "edition": "2026-12-16.1",
+  "status": "published",
+  "published_at": "2026-12-16T10:45:00Z",
+  "catalog_revision": "v1.0.0",
+  "title": "Lightweight Global Vector Basemap (V5.1)",
+  "description": "Low-zoom (z0-z5) global vector basemap compiled from pinned Natural Earth v5.1.2 (Public Domain) covering land, ocean, boundaries, and places for North Atlantic approach and global fallback outside New England.",
+  "assets": [
+    {
+      "id": "basemap.global",
+      "edition": "2026-12-16.1",
+      "title": "Global Vector Basemap (z0-z5)",
+      "description": "Deterministic PMTiles v3 MVT archive compiled from Natural Earth v5.1.2 1:50m land, ocean, lakes, boundaries, countries, populated places, and 1:10m marine labels with 64-pixel buffered Web Mercator tile seams.",
+      "kind": "vector",
+      "format": "pmtiles",
+      "encoding": "mvt",
+      "quantity": "basemap",
+      "delivery_mode": "hosted",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/basemap.global/2026-12-16.1/global-basemap.pmtiles",
+      "sha256": "1675d35fe186b565e43bce49bac097188df883f57bb205707576b68297925f20",
+      "size_bytes": 1999350,
+      "bounds": [
+        -180.0,
+        -85.0511,
+        180.0,
+        85.0511
+      ],
+      "minzoom": 0,
+      "maxzoom": 5,
+      "resolution": {
+        "description": "z0-z5 Natural Earth 1:50m physical/cultural vectors and 1:10m marine labels"
+      },
+      "crs": "EPSG:3857",
+      "units": "unitless",
+      "nodata": null,
+      "data_kind": "static",
+      "synthetic": false,
+      "source_layers": [
+        "land",
+        "ocean",
+        "boundaries",
+        "places"
+      ],
+      "rights": {
+        "access": "public",
+        "redistribution": "permitted",
+        "license": "Public Domain (Natural Earth v5.1.2)",
+        "attribution": "Made with Natural Earth (Public Domain)",
+        "display_warning": "Not for navigation. Low-zoom reference basemap only.",
+        "cache": "PMTiles v3 archive served with Accept-Ranges: bytes and immutable edition URLs."
+      },
+      "parents": [
+        {
+          "id": "boundaries.reference",
+          "edition": "2026-12-14.1"
+        }
+      ],
+      "source_editions": [
+        {
+          "id": "natural-earth-v5.1.2",
+          "provider": "Natural Earth",
+          "edition": "v5.1.2",
+          "updated_at": "2022-05-13",
+          "url": "https://github.com/nvkelso/natural-earth-vector/tree/f1890d9f152c896d250a77557a5751a93d494776"
+        }
+      ],
+      "limitations": [
+        "Generalized 1:50m coastlines and boundaries intended for global and North Atlantic overview (z0-z5) only; superseded by regional New England vector tiles at closer zooms.",
+        "Web Mercator latitudes are clamped to [-85.0511, 85.0511] degrees."
+      ]
+    }
+  ]
+}

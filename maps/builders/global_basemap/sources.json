@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "dataset": "natural-earth-vector",
+  "edition": "v5.1.2",
+  "commit_sha": "f1890d9f152c896d250a77557a5751a93d494776",
+  "updated_at": "2022-05-13",
+  "license": "Public Domain (Natural Earth v5.1.2)",
+  "license_url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/LICENSE.md",
+  "attribution": "Made with Natural Earth (Public Domain)",
+  "repository_url": "https://github.com/nvkelso/natural-earth-vector/tree/f1890d9f152c896d250a77557a5751a93d494776",
+  "target_bounds": [
+    -180.0,
+    -85.0511,
+    180.0,
+    85.0511
+  ],
+  "minzoom": 0,
+  "maxzoom": 5,
+  "layers": [
+    "land",
+    "ocean",
+    "boundaries",
+    "places"
+  ],
+  "sources": [
+    {
+      "name": "ne_50m_land",
+      "filename": "ne_50m_land.geojson",
+      "target_layer": "land",
+      "kind": "land",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_land.geojson",
+      "sha256": "e874b27a51d146452be360cafb3cc50c86001074a67d534113e6534682f9826b",
+      "size_bytes": 1636166,
+      "feature_count": 1420
+    },
+    {
+      "name": "ne_50m_ocean",
+      "filename": "ne_50m_ocean.geojson",
+      "target_layer": "ocean",
+      "kind": "ocean",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_ocean.geojson",
+      "sha256": "5b810162af4b20805838cfd766ef1a445c350cf6aafc8b589515daef30033adf",
+      "size_bytes": 1383426,
+      "feature_count": 1
+    },
+    {
+      "name": "ne_50m_lakes",
+      "filename": "ne_50m_lakes.geojson",
+      "target_layer": "ocean",
+      "kind": "lake",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_lakes.geojson",
+      "sha256": "d350b75978b26fe839b797c2c529b2fb8f47fb3983c03f4964e36d5df9378a52",
+      "size_bytes": 876018,
+      "feature_count": 412
+    },
+    {
+      "name": "ne_10m_geography_marine_polys",
+      "filename": "ne_10m_geography_marine_polys.geojson",
+      "target_layer": "ocean",
+      "kind": "marine_label",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_10m_geography_marine_polys.geojson",
+      "sha256": "53f865e8ffa966cdd402145c82c5cd14ee7ce974cd0eb9a3f59f03a4cfd2d66c",
+      "size_bytes": 1692635,
+      "feature_count": 306
+    },
+    {
+      "name": "ne_50m_admin_0_boundary_lines_land",
+      "filename": "ne_50m_admin_0_boundary_lines_land.geojson",
+      "target_layer": "boundaries",
+      "kind": "country",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_admin_0_boundary_lines_land.geojson",
+      "sha256": "2faac4f6b34386f3d21b6e018cf151f241f00e5c936d44dd17d7d9bfb147fa48",
+      "size_bytes": 760189,
+      "feature_count": 390
+    },
+    {
+      "name": "ne_50m_admin_1_states_provinces_lines",
+      "filename": "ne_50m_admin_1_states_provinces_lines.geojson",
+      "target_layer": "boundaries",
+      "kind": "region",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_admin_1_states_provinces_lines.geojson",
+      "sha256": "72cca93c850d412628a5da4bc5ebfe21ba4d376eb34611bde6b623ee73f0fdcf",
+      "size_bytes": 882513,
+      "feature_count": 581
+    },
+    {
+      "name": "ne_50m_admin_0_countries",
+      "filename": "ne_50m_admin_0_countries.geojson",
+      "target_layer": "places",
+      "kind": "country",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_admin_0_countries.geojson",
+      "sha256": "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
+      "size_bytes": 3083490,
+      "feature_count": 242
+    },
+    {
+      "name": "ne_50m_populated_places_simple",
+      "filename": "ne_50m_populated_places_simple.geojson",
+      "target_layer": "places",
+      "kind": "populated_place",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_50m_populated_places_simple.geojson",
+      "sha256": "8e70756b39fae9bcdc1e332bfc510c024c5edd3a13203ffd20092ee37b61d978",
+      "size_bytes": 850767,
+      "feature_count": 1251
+    }
+  ]
+}

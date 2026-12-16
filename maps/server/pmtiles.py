@@ -24,7 +24,9 @@ assert HEADER_SIZE == 127, f"PMTiles v3 header must be exactly 127 bytes, got {H
 ROOT_DIRECTORY_PROBE_BYTES = 16384
 MAX_LEAF_DEPTH = 4
 
-_CONTENT_RANGE_RE = re.compile(r"\Abytes ([0-9]+)-([0-9]+)/([0-9]+)\Z", re.ASCII)
+_CONTENT_RANGE_RE = re.compile(
+    r"\Abytes ([0-9]{1,20})-([0-9]{1,20})/([0-9]{1,20})\Z", re.ASCII
+)
 
 
 class PMTilesError(ValueError):
@@ -840,11 +842,20 @@ class PMTilesHttpReader:
         if not cr_match:
             raise PMTilesError(f"Missing or malformed Content-Range header: {content_range!r}")
         cr_start, cr_end, cr_total = (int(g) for g in cr_match.groups())
-        expected_len = cr_end - cr_start + 1
-        if cr_start != start or cr_end > end or len(body) != expected_len:
+        if cr_total <= 0 or start >= cr_total:
+            raise PMTilesError(
+                f"Content-Range {content_range!r} invalid for requested range {range_spec!r}"
+            )
+        expected_end = min(end, cr_total - 1)
+        expected_len = expected_end - start + 1
+        if cr_start != start or cr_end != expected_end or len(body) != expected_len:
             raise PMTilesError(
                 f"Content-Range {content_range!r} inconsistent with request {range_spec!r} "
-                f"or body length {len(body)}"
+                f"(expected bytes {start}-{expected_end}/{cr_total}, got {len(body)} bytes)"
+            )
+        if self._archive_size_bytes and cr_total != self._archive_size_bytes:
+            raise PMTilesError(
+                f"Archive total size changed mid-read: {self._archive_size_bytes} -> {cr_total}"
             )
 
         strong_etag = _validate_strong_etag_header(headers.get("etag"))

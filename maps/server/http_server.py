@@ -3,17 +3,27 @@
 from __future__ import annotations
 
 import errno
+import json
 import logging
 import signal
 import socket
 import threading
 import time
 from collections.abc import Callable
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from maps.server.app import MapsDeliveryApp
+from maps.server.app import SECURITY_HEADERS, MapsDeliveryApp
 from maps.storage.errors import redact_secrets
+
+_PARSER_ERROR_SLUGS: dict[int, str] = {
+    400: "bad_request",
+    414: "uri_too_long",
+    431: "header_fields_too_large",
+    501: "not_implemented",
+    505: "http_version_not_supported",
+}
 
 _DISCONNECT_ERRNOS = frozenset(
     code
@@ -50,12 +60,130 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
         # Suppress default unredacted stderr logging; structured JSON events are emitted via app.logger.
         return
 
+    def parse_request(self) -> bool:
+        self.raw_target = ""
+        raw_line = str(self.raw_requestline, "iso-8859-1").rstrip("\r\n")
+        words = raw_line.split()
+        if len(words) == 2:
+            # Disable HTTP/0.9 headerless responses; emit a hardened HTTP/1.1 JSON 400.
+            self.command = None
+            self.requestline = raw_line
+            self.close_connection = True
+            self.send_error(HTTPStatus.BAD_REQUEST)
+            return False
+        if len(words) == 3:
+            version_token = words[2]
+            if not version_token.startswith("HTTP/"):
+                self.command = None
+                self.requestline = raw_line
+                self.close_connection = True
+                self.send_error(HTTPStatus.BAD_REQUEST)
+                return False
+            ver_parts = version_token.split("/", 1)[1].split(".")
+            if len(ver_parts) != 2 or any(
+                not part.isascii() or not part.isdigit() or len(part) > 10
+                for part in ver_parts
+            ):
+                self.command = None
+                self.requestline = raw_line
+                self.close_connection = True
+                self.send_error(HTTPStatus.BAD_REQUEST)
+                return False
+            major = int(ver_parts[0])
+            if major < 1 or major >= 2:
+                self.command = None
+                self.requestline = raw_line
+                self.close_connection = True
+                self.send_error(HTTPStatus.HTTP_VERSION_NOT_SUPPORTED)
+                return False
+
+        if not super().parse_request():
+            return False
+        if self.request_version == "HTTP/0.9":
+            self.close_connection = True
+            self.send_error(HTTPStatus.HTTP_VERSION_NOT_SUPPORTED)
+            return False
+        # Preserve the true unnormalized request-target before CPython's gh-87389
+        # leading '//' reduction mutates self.path (and without stripping trailing
+        # non-SP whitespace such as \t or \x0b from the target token).
+        sp_parts = raw_line.split(" ")
+        if len(sp_parts) == 3:
+            self.raw_target = sp_parts[1]
+        elif len(words) == 3:
+            self.raw_target = words[1]
+        else:
+            self.raw_target = self.path
+        return True
+
+    def send_error(
+        self,
+        code: int,
+        message: str | None = None,
+        explain: str | None = None,
+    ) -> None:
+        status_code = int(code)
+        reason = self.responses.get(status_code, ("Error", ""))[0]
+        error_slug = _PARSER_ERROR_SLUGS.get(status_code, f"http_error_{status_code}")
+        body = json.dumps(
+            {"error": error_slug}, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+
+        # Always emit an HTTP/1.1 status line and full security headers even if
+        # parse_request() failed while self.request_version was still "HTTP/0.9" or "".
+        self.request_version = self.protocol_version
+        self.close_connection = True
+
+        server = getattr(self, "server", None)
+        app = getattr(server, "app", None)
+        cors_headers = (
+            app.cors.response_headers(None, forbidden=True)
+            if app is not None
+            else [("Vary", "Origin")]
+        )
+
+        omit_body = status_code < 200 or status_code in (204, 205, 304)
+        bytes_sent = 0
+        try:
+            self.send_response(status_code, reason)
+            if not omit_body:
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for name, value in SECURITY_HEADERS:
+                self.send_header(name, value)
+            for name, value in cors_headers:
+                self.send_header(name, value)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if not omit_body and self.command != "HEAD":
+                self.wfile.write(body)
+                bytes_sent = len(body)
+            self.wfile.flush()
+        except BaseException as exc:
+            if is_client_disconnect(exc) or isinstance(exc, (TimeoutError, socket.timeout)):
+                self.close_connection = True
+                if app is not None and is_client_disconnect(exc):
+                    app.metrics.record_client_disconnect()
+                return
+            raise
+
+        if app is not None:
+            app.metrics.record_request(status_code)
+            app.metrics.record_wire_bytes(bytes_sent)
+            app.log_event(
+                logging.INFO,
+                "http_parse_error",
+                status=status_code,
+                error=error_slug,
+            )
+
     def _dispatch(self) -> None:
         server: MapsDeliveryHTTPServer = self.server  # type: ignore[assignment]
         app = server.app
         started = time.monotonic()
         raw_headers = list(self.headers.items())
-        response = app.handle_request(self.command, self.path, raw_headers)
+        raw_target = getattr(self, "raw_target", self.path)
+        response = app.handle_request(self.command, raw_target, raw_headers)
         bytes_sent = 0
         disconnected = False
 
@@ -85,7 +213,7 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
                     logging.DEBUG,
                     "client_disconnect",
                     method=self.command,
-                    path=self.path.partition("?")[0],
+                    path=raw_target.partition("?")[0],
                     status=response.status,
                     bytes_sent=bytes_sent,
                 )
@@ -96,7 +224,7 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
                     logging.DEBUG,
                     "client_timeout",
                     method=self.command,
-                    path=self.path.partition("?")[0],
+                    path=raw_target.partition("?")[0],
                     status=response.status,
                     bytes_sent=bytes_sent,
                 )
@@ -106,7 +234,7 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
                     logging.ERROR,
                     "response_stream_error",
                     method=self.command,
-                    path=self.path.partition("?")[0],
+                    path=raw_target.partition("?")[0],
                     status=response.status,
                     error=redact_secrets(str(exc)),
                 )
@@ -122,7 +250,7 @@ class _MapsDeliveryRequestHandler(BaseHTTPRequestHandler):
                 logging.INFO,
                 "http_request",
                 method=self.command,
-                path=self.path.partition("?")[0],
+                path=raw_target.partition("?")[0],
                 status=response.status,
                 bytes_sent=bytes_sent,
                 elapsed_ms=elapsed_ms,
@@ -210,18 +338,22 @@ def serve_forever_with_signals(
     """Run ``server.serve_forever()`` with deadlock-free SIGTERM/SIGINT shutdown handling."""
     shutdown_triggered = threading.Event()
 
+    def _shutdown_worker(signum: int) -> None:
+        server.app.log_event(
+            logging.INFO,
+            "server_shutdown_signal",
+            signal=signum,
+        )
+        server.shutdown()
+
     def _request_shutdown(signum: int, _frame: Any) -> None:
         if not shutdown_triggered.is_set():
             shutdown_triggered.set()
-            server.app.log_event(
-                logging.INFO,
-                "server_shutdown_signal",
-                signal=signum,
-            )
-            # Never call server.shutdown() directly on the main thread inside a signal handler
-            # because serve_forever() is paused on the main thread and would deadlock.
+            # Never call server.shutdown() or stdio logging directly inside a signal handler
+            # because serve_forever() is paused on the main thread (deadlock / stdio reentrancy).
             threading.Thread(
-                target=server.shutdown,
+                target=_shutdown_worker,
+                args=(signum,),
                 name="maps-delivery-shutdown",
                 daemon=True,
             ).start()

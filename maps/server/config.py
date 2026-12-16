@@ -18,7 +18,8 @@ from maps.storage.policy import PrincipalRole, TopologyConfig
 from maps.storage.s3v4 import S3V4Client
 from maps.storage.store import ScopedObjectStore
 
-_ASCII_INT_RE = re.compile(r"\A[0-9]+\Z", re.ASCII)
+_MAX_CONFIG_INT_DIGITS = 20
+_ASCII_INT_RE = re.compile(rf"\A[0-9]{{1,{_MAX_CONFIG_INT_DIGITS}}}\Z", re.ASCII)
 
 PRODUCTION_DEFAULT_ORIGINS: tuple[str, ...] = (
     "https://town-of-provincetown.github.io",
@@ -30,11 +31,26 @@ DEVELOPMENT_DEFAULT_ORIGINS: tuple[str, ...] = (
 )
 
 
-def _parse_ascii_port(raw: str) -> int:
+def _preview_value(raw: str, limit: int = 64) -> str:
+    return raw if len(raw) <= limit else f"{raw[:limit]}...({len(raw)} chars)"
+
+
+def _parse_ascii_int(raw: str, name: str) -> int:
     trimmed = raw.strip()
     if not _ASCII_INT_RE.fullmatch(trimmed):
-        raise StorageConfigurationError(f"Invalid PORT value (expected ASCII integer 1..65535): {raw!r}")
-    port = int(trimmed)
+        raise StorageConfigurationError(
+            f"Invalid {name} value (expected ASCII integer): {_preview_value(raw)!r}"
+        )
+    try:
+        return int(trimmed)
+    except ValueError as exc:
+        raise StorageConfigurationError(
+            f"Invalid {name} value: {_preview_value(raw)!r}"
+        ) from exc
+
+
+def _parse_ascii_port(raw: str) -> int:
+    port = _parse_ascii_int(raw, "PORT")
     if not (1 <= port <= 65535):
         raise StorageConfigurationError(f"PORT out of range 1..65535: {port}")
     return port
@@ -170,10 +186,7 @@ class DeliveryConfig:
 
         raw_chunk = env.get("MAPS_CHUNK_SIZE")
         if raw_chunk is not None and str(raw_chunk).strip() != "":
-            clean_chunk = str(raw_chunk).strip()
-            if not _ASCII_INT_RE.fullmatch(clean_chunk):
-                raise StorageConfigurationError(f"Invalid MAPS_CHUNK_SIZE: {raw_chunk!r}")
-            chunk_size = int(clean_chunk)
+            chunk_size = _parse_ascii_int(str(raw_chunk), "MAPS_CHUNK_SIZE")
         else:
             chunk_size = 65536
 

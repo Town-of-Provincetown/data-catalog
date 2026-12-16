@@ -240,16 +240,16 @@ class MapsDeliveryApp:
         headers: Sequence[tuple[str, str]] | Mapping[str, str] = (),
     ) -> StreamingResponse:
         """Route and process a single HTTP request, returning a StreamingResponse."""
-        upper_method = str(method).upper()
+        req_method = method if isinstance(method, str) else str(method)
         multi = _collect_headers(headers)
         origin = _single_origin(multi)
 
-        # 1. Method allowlist (strictly read-only: GET, HEAD, OPTIONS).
-        if upper_method not in ("GET", "HEAD", "OPTIONS"):
+        # 1. Method allowlist (strictly read-only, case-sensitive per RFC 9110 §9.1: GET, HEAD, OPTIONS).
+        if req_method not in ("GET", "HEAD", "OPTIONS"):
             return self._json_response(
                 405,
                 {"error": "method_not_allowed"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
                 forbidden=True,
                 extra_headers=(("Allow", ALLOW_METHODS),),
@@ -266,7 +266,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 403,
                 {"error": "forbidden"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
                 forbidden=True,
             )
@@ -275,12 +275,12 @@ class MapsDeliveryApp:
             return self._json_response(
                 404,
                 {"error": "not_found"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
 
         if isinstance(route, HealthRoute):
-            if upper_method == "OPTIONS":
+            if req_method == "OPTIONS":
                 resp_headers: list[tuple[str, str]] = [
                     ("Allow", ALLOW_METHODS),
                     ("Content-Length", "0"),
@@ -294,14 +294,14 @@ class MapsDeliveryApp:
             return self._json_response(
                 200,
                 {"service": "maps-delivery", "status": "ok"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
 
         assert isinstance(route, AssetRoute)
 
         # 3. CORS preflight for valid asset/manifest routes.
-        if upper_method == "OPTIONS":
+        if req_method == "OPTIONS":
             preflight_headers: list[tuple[str, str]] = [
                 ("Allow", ALLOW_METHODS),
                 ("Content-Length", "0"),
@@ -320,7 +320,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 404,
                 {"error": "not_found"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
         except StoragePermissionError as exc:
@@ -333,7 +333,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 403,
                 {"error": "forbidden"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
                 forbidden=True,
             )
@@ -347,7 +347,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 502,
                 {"error": "upstream_error"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
 
@@ -363,7 +363,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 502,
                 {"error": "upstream_error"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
 
@@ -414,7 +414,7 @@ class MapsDeliveryApp:
             ]
             partial_headers.extend(common_headers)
 
-            if upper_method == "HEAD":
+            if req_method == "HEAD":
                 return StreamingResponse(status=206, headers=partial_headers, body_bytes=b"")
 
             try:
@@ -428,7 +428,7 @@ class MapsDeliveryApp:
                 return self._json_response(
                     404,
                     {"error": "not_found"},
-                    method=upper_method,
+                    method=req_method,
                     origin=origin,
                 )
             except StoragePermissionError as exc:
@@ -441,7 +441,7 @@ class MapsDeliveryApp:
                 return self._json_response(
                     403,
                     {"error": "forbidden"},
-                    method=upper_method,
+                    method=req_method,
                     origin=origin,
                     forbidden=True,
                 )
@@ -468,7 +468,7 @@ class MapsDeliveryApp:
                 return self._json_response(
                     502,
                     {"error": "upstream_error"},
-                    method=upper_method,
+                    method=req_method,
                     origin=origin,
                 )
 
@@ -487,7 +487,7 @@ class MapsDeliveryApp:
         ]
         full_headers.extend(common_headers)
 
-        if upper_method == "HEAD" or meta.size == 0:
+        if req_method == "HEAD" or meta.size == 0:
             return StreamingResponse(status=200, headers=full_headers, body_bytes=b"")
 
         try:
@@ -499,7 +499,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 404,
                 {"error": "not_found"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
         except StoragePermissionError as exc:
@@ -512,7 +512,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 403,
                 {"error": "forbidden"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
                 forbidden=True,
             )
@@ -526,7 +526,7 @@ class MapsDeliveryApp:
             return self._json_response(
                 502,
                 {"error": "upstream_error"},
-                method=upper_method,
+                method=req_method,
                 origin=origin,
             )
 

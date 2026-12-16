@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 
+_MAX_BYTE_RANGE_DIGITS = 20
 _SINGLE_BYTE_RANGE_RE = re.compile(
-    r"\Abytes=([0-9]*)-([0-9]*)\Z",
+    rf"\Abytes=([0-9]{{0,{_MAX_BYTE_RANGE_DIGITS}}})-([0-9]{{0,{_MAX_BYTE_RANGE_DIGITS}}})\Z",
     re.IGNORECASE | re.ASCII,
 )
 
@@ -73,8 +74,9 @@ def parse_single_byte_range(range_header: str, size: int) -> ByteRange:
 
     match = _SINGLE_BYTE_RANGE_RE.fullmatch(trimmed)
     if not match:
+        preview = trimmed if len(trimmed) <= 128 else f"{trimmed[:128]}..."
         raise InvalidRangeError(
-            f"Malformed or unsupported Range header: {trimmed!r}",
+            f"Malformed or unsupported Range header: {preview!r}",
             total=safe_size,
         )
 
@@ -88,13 +90,19 @@ def parse_single_byte_range(range_header: str, size: int) -> ByteRange:
         )
 
     if not start_str:
-        suffix = int(end_str)
+        try:
+            suffix = int(end_str)
+        except ValueError as exc:
+            raise InvalidRangeError("Invalid suffix byte range length", total=size) from exc
         if suffix <= 0:
             raise InvalidRangeError("Zero-length suffix range is unsatisfiable", total=size)
         start = max(0, size - suffix)
         return ByteRange(start=start, end=size - 1, total=size)
 
-    start = int(start_str)
+    try:
+        start = int(start_str)
+    except ValueError as exc:
+        raise InvalidRangeError("Invalid byte range start offset", total=size) from exc
     if start >= size:
         raise InvalidRangeError(
             f"Range start {start} >= resource size {size}",
@@ -104,7 +112,10 @@ def parse_single_byte_range(range_header: str, size: int) -> ByteRange:
     if not end_str:
         return ByteRange(start=start, end=size - 1, total=size)
 
-    end = int(end_str)
+    try:
+        end = int(end_str)
+    except ValueError as exc:
+        raise InvalidRangeError("Invalid byte range end offset", total=size) from exc
     if end < start:
         raise InvalidRangeError(
             f"Range end {end} < range start {start}",
@@ -272,7 +283,7 @@ def if_range_allows_range(
         return False
     trimmed = if_range.strip()
     if not trimmed:
-        return True
+        return False
 
     if trimmed.startswith(('"', "W/", "w/")):
         # Entity-tag comparison MUST use strong comparison only (RFC 9110 §13.1.5).

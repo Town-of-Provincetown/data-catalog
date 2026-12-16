@@ -53,15 +53,16 @@ This runbook documents the standalone read-only HTTP Range and CORS delivery ser
 
 ### Denied Paths & Write Methods
 
-Path security is evaluated on the **raw HTTP request target** (`maps/server/paths.py`) before any URL decoding or path normalization:
+Path security is evaluated on the **true unnormalized raw HTTP request target** (`maps/server/http_server.py` + `maps/server/paths.py`) captured directly from the request line before CPython's leading `//` reduction (`gh-87389`) or any URL decoding/normalization:
 
 - **`403 Forbidden`** (with `Cache-Control: no-store` and **no** `Access-Control-Allow-Origin`):
-  - Any NUL/ASCII control character (`< 0x20` or `0x7f`), backslash (`\`), percent sign (`%`, blocking `%2e%2e`, `%2f`, `%5c`, `%25`, `%00`), or double slash (`//`).
+  - Any NUL/ASCII control character (`< 0x20` or `0x7f`), backslash (`\`), percent sign (`%`, blocking `%2e%2e`, `%2f`, `%5c`, `%25`, `%00`), or double/multi slash (`//`, including leading `//healthz`, `////healthz`, `//v1/maps/...`).
   - Any `.` or `..` segment, `..` inside a segment, or hidden dot-prefixed segment (`._meta`, `.git`, `.env`).
   - Any forbidden storage/private segment (`candidate`, `candidates`, `map-candidates`, `restricted`, `map-restricted`, `private`, `internal`, `secrets`, `bucket`, `buckets`).
   - Any root or prefix directory listing path (`/`, `/v1`, `/v1/`, `/v1/maps`, `/v1/maps/`, `/v1/maps/editions`, `/v1/maps/editions/`, `/v1/maps/editions/{a}`, `/v1/maps/editions/{a}/`, `/v1/maps/editions/{a}/{e}`, `/v1/maps/editions/{a}/{e}/`, `/v1/maps/manifests`, `/v1/maps/manifests/`, `/v1/maps/manifests/{e}`, `/v1/maps/manifests/{e}/`).
 - **`404 Not Found`**: Unknown non-forbidden routes or absent editions/manifests.
-- **`405 Method Not Allowed`** (`Allow: GET, HEAD, OPTIONS`): Any non-`GET`/`HEAD`/`OPTIONS` method (`POST`, `PUT`, `DELETE`, `PATCH`, `TRACE`, etc.).
+- **`405 Method Not Allowed`** (`Allow: GET, HEAD, OPTIONS`, `Cache-Control: no-store`, `Connection: close`, zero `ACAO`): Any non-`GET`/`HEAD`/`OPTIONS` method (`POST`, `PUT`, `DELETE`, `PATCH`, `TRACE`, etc.) and any non-uppercase variant (`get`, `head`, `options`, `Get`, etc. — strictly case-sensitive per RFC 9110 §9.1).
+- **Hardened Parser Errors & HTTP/0.9 Rejection (`400` / `414` / `431` / `505`):** HTTP/0.9 headerless requests are disabled (`400`/`505`), and all parser-level errors emit an `HTTP/1.1` status line, fixed sanitized JSON body `{"error": ...}` (never HTML or reflected request input), `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin`, `Vary: Origin` (in allowlist mode), and `Connection: close`.
 
 ---
 
@@ -77,15 +78,16 @@ Path security is evaluated on the **raw HTTP request target** (`maps/server/path
 2. **`If-Range` (RFC 9110 §13.1.5, evaluated when `Range` is present):**
    - Entity-tag values use **strong comparison only** (any `W/`/`w/` prefix on either side fails and falls back to full `200 OK`).
    - HTTP-date values compare whole-second UTC timestamps against `Last-Modified`.
+   - An explicit empty or whitespace-only `If-Range:` header does not satisfy the precondition and falls back to full `200 OK`.
 3. **`Range` (RFC 9110 §14.1.2, strict single-range):**
    - Duplicate `Range` headers are combined with `,` per RFC 9110 §5.3 (forcing `416`).
-   - Strict ASCII digits (`[0-9]+`) and case-insensitive `bytes=` unit.
+   - Strict bounded ASCII digits (`[0-9]{0,20}`, preventing oversized integer-string parsing failures) and case-insensitive `bytes=` unit.
    - Supported valid forms returning **`206 Partial Content`** (`Content-Range: bytes <start>-<end>/<total>`, exact `Content-Length`):
      - Closed: `bytes=0-16383` (clamps `end = min(end, size - 1)` so `pmtiles.js` initial 16 KiB probes succeed cleanly on archives `< 16 KiB`).
      - Open-ended: `bytes=<start>-`.
      - Suffix: `bytes=-<suffix>` (clamps `start = max(0, size - suffix)`).
    - Rejected forms returning **`416 Range Not Satisfiable`** (`Content-Range: bytes */<total>` computed directly from `HEAD` metadata, `Content-Length: 0`, CORS headers preserved for allowed origins, 0 backend payload bytes read):
-     - Multi-range (`bytes=0-10, 20-30`), zero-byte resources, `start >= size`, `start > end`, `bytes=-0`, unknown units (`items=0-5`), non-ASCII digits, or malformed bounds.
+     - Multi-range (`bytes=0-10, 20-30`), zero-byte resources, `start >= size`, `start > end`, `bytes=-0`, unknown units (`items=0-5`), non-ASCII digits, oversized (>20-digit) bounds, or malformed bounds.
    - `HEAD` with valid `Range` returns `206` with exact partial `Content-Range` and `Content-Length`, empty body, and **0 backend payload bytes read**.
 
 ### CORS Policy (`maps/server/cors.py`)
@@ -154,7 +156,7 @@ Executed under Owner Decisions **Q1a** & **Q3a** (`2026-12-16`) against Railway 
 | Railway Service (`maps-delivery`) | `e5f96de3-147c-49bd-85c1-c3cfb2f974a9` |
 | Railway ServiceInstance | `d3bf7390-8df7-4479-b857-bcfcfa0e3243` (`us-east4-eqdc4a`, `1` replica; initial container uploaded via CLI, `source: null`, pending GitHub repo-link once `#190` merges to `production`) |
 | Public HTTPS URL / Domain ID | `https://maps-delivery-production.up.railway.app` (`95f8eb96-9152-4e6d-b156-89aac5902aa0`) |
-| Active Healthy Deployment | `479f8822-bf74-449c-b32e-0c708ac07b4e` (`SUCCESS`, `updatedAt: 2026-12-16T02:15:42.291Z`; `DOCKERFILE` `deploy/railway/maps/Dockerfile`, start `python -B -m maps.server`, healthcheck `/healthz`) |
+| Active Healthy Deployment | `d7226577-2a42-4d28-8299-e86f65b77bdd` (`SUCCESS`, `updatedAt: 2026-12-16T03:00:39.793Z`; `DOCKERFILE` `deploy/railway/maps/Dockerfile`, start `python -B -m maps.server`, healthcheck `/healthz`; supersedes initial `479f8822-bf74-449c-b32e-0c708ac07b4e`) |
 | Bound Published Bucket (`map-published`) | `fe2d62e1-4011-4deb-8de5-f5789db64e4a` (S3 bucket `map-published-qo46kkfkhwu`) |
 
 ### Live Read-Only Credential Binding & Isolation Audit
@@ -172,7 +174,7 @@ Executed under Owner Decisions **Q1a** & **Q3a** (`2026-12-16`) against Railway 
   - `MAPS_SOCKET_TIMEOUT_SECONDS` = `30.0`
 - **Zero Non-Published Credentials:** `0` `MAPS_CANDIDATES_*` variables and `0` `MAPS_RESTRICTED_*` variables exist on `maps-delivery`.
 - **In-Memory Credential Parity Check:** Comparing `maps-delivery` rendered `MAPS_PUBLISHED_ACCESS_KEY_ID` in memory against `bucketS3Credentials` on `map-published` (`fe2d62e1-4011-4deb-8de5-f5789db64e4a`) confirmed `matches_read_only = true`, `matches_read_write = false`, and `ro_disjoint_from_rw = true` (zero secrets printed).
-- **Structured Runtime Logging Verified:** Railway `deploymentLogs` on `479f8822-bf74-449c-b32e-0c708ac07b4e` confirmed single-line redacted JSON ingestion with `level`, `message`, `event`, `method`, `path`, `status`, `bytes_sent`, and `elapsed_ms`.
+- **Structured Runtime Logging Verified:** Railway `deploymentLogs` on `d7226577-2a42-4d28-8299-e86f65b77bdd` confirmed single-line redacted JSON ingestion with `level`, `message`, `event`, `method`, `path`, `status`, `bytes_sent`, and `elapsed_ms`, with `0` errors or tracebacks.
 
 ### Published Live Immutable Verification Fixture (`2026-12-16.1`)
 
@@ -195,7 +197,8 @@ Verified via `python3.12 -B -W error::ResourceWarning -m deploy.railway.maps.smo
 | `GET + Range` (`206`), OOB & Multi-Range (`416`), `If-None-Match` (`304`), `If-Range` | `206` single range, `416` OOB & multi-range, `304` on strong and Railway-weakened `W/"..."` `If-None-Match`, `206` on matching strong `If-Range`, `200` full fallback on mismatched `If-Range` |
 | `GET /v1/maps/manifests/current.json` & `.../2026-12-16.1/manifest.json` | `200 OK`, `application/json`, `Cache-Control: public, max-age=60` / `public, max-age=31536000, immutable`, `ACAO: https://town-of-provincetown.github.io`, `Vary: Origin, accept-encoding` |
 | Denied Paths (`/` · `/v1/maps/editions/` · `/v1/maps/manifests/` · `candidates` · `restricted` · `%2e%2e` · raw `../../etc/passwd`) | **7/7 returned `403 Forbidden`** with `Cache-Control: no-store` and **zero `ACAO`** |
-| Write Methods (`POST`, `PUT`, `DELETE`, `PATCH`) | **4/4 returned `405 Method Not Allowed`** with `Allow: GET, HEAD, OPTIONS` and **zero `ACAO`** |
+| Write Methods (`POST`, `PUT`, `DELETE`, `PATCH`) & Lowercase Methods (`get`, `head`, `options`) | **7/7 returned `405 Method Not Allowed`** with `Allow: GET, HEAD, OPTIONS`, `Cache-Control: no-store`, and **zero `ACAO`** |
+| Protocol Hardening Live Spot-Probes (`d7226577-2a42-4d28-8299-e86f65b77bdd`) | 5,000-digit `Range` bounds (`bytes=0-999...`, `bytes=999...-`, `bytes=-999...`) → **`416`** (`bytes */722354`, `no-store`); leading `//v1/maps/...`, `//healthz`, `////healthz` → **`403`** (`no-store`, `Vary: Origin`, zero `ACAO`); explicit empty `If-Range:` + `Range: bytes=0-9` → full **`200 OK`** (`722,354 B` / `319 B`, no `Content-Range`) |
 | Live Signed-Out PMTiles v3 Partial Read (`(12, 1249, 1519)`) | **2** HTTP `206` requests (`bytes=0-16383`, `bytes=476249-492655`), **`32,791 B`** wire transferred vs **`722,354 B`** archive (**`95.46%` savings**), strong `ETag: "cb6d9297cfd7bad42e68a9897ae281b1"`, `ACAO: https://town-of-provincetown.github.io`, decoded tile `16,384 B` SHA-256 `fd3a34a5543d7ce22ac25bc531f2806e14cbe5163492c5f2b5a417d4ab43c07e` |
 
 ### Observed Railway Edge-Proxy (`x-railway-edge`) Header Behavior

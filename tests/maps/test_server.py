@@ -127,6 +127,41 @@ def _http_request(
         conn.close()
 
 
+def _raw_tcp_exchange(
+    host: str,
+    port: int,
+    wire_bytes: bytes,
+    *,
+    shutdown_write: bool = False,
+) -> tuple[str, dict[str, str], bytes]:
+    """Send raw wire bytes over TCP without http.client normalization and parse the HTTP reply."""
+    with socket.create_connection((host, port), timeout=5.0) as sock:
+        sock.settimeout(5.0)
+        sock.sendall(wire_bytes)
+        if shutdown_write:
+            sock.shutdown(socket.SHUT_WR)
+        chunks: list[bytes] = []
+        while True:
+            data = sock.recv(65536)
+            if not data:
+                break
+            chunks.append(data)
+    raw_resp = b"".join(chunks)
+    head_bytes, sep, body = raw_resp.partition(b"\r\n\r\n")
+    if not sep:
+        return "", {}, raw_resp
+    lines = head_bytes.decode("iso-8859-1").split("\r\n")
+    status_line = lines[0] if lines else ""
+    headers: dict[str, str] = {}
+    for line in lines[1:]:
+        if ":" in line:
+            k, v = line.split(":", 1)
+            lk = k.strip().lower()
+            lv = v.strip()
+            headers[lk] = f"{headers[lk]}, {lv}" if lk in headers else lv
+    return status_line, headers, body
+
+
 # =============================================================================
 # 1. Configuration & Role/Zone Isolation Tests
 # =============================================================================
@@ -169,10 +204,16 @@ class DeliveryConfigTests(unittest.TestCase):
             )
 
     def test_rejects_invalid_port_and_timeout(self) -> None:
-        for bad_port in ("0", "65536", "-1", "abc", "٨٠٨٠", "8080.0"):
-            with self.subTest(bad_port=bad_port):
+        huge_digits = "9" * 5000
+        for bad_port in ("0", "65536", "-1", "abc", "٨٠٨٠", "8080.0", huge_digits):
+            with self.subTest(bad_port=bad_port[:32]):
                 with self.assertRaises(StorageConfigurationError):
                     DeliveryConfig.from_env({"PORT": bad_port})
+
+        for bad_chunk in ("0", "512", "-1", "abc", "١٦٣٨٤", huge_digits):
+            with self.subTest(bad_chunk=bad_chunk[:32]):
+                with self.assertRaises(StorageConfigurationError):
+                    DeliveryConfig.from_env({"MAPS_CHUNK_SIZE": bad_chunk})
 
         for bad_timeout in ("0", "-1", "nan", "inf", "-inf", "fast"):
             with self.subTest(bad_timeout=bad_timeout):
@@ -310,12 +351,15 @@ class RangesUnitTests(unittest.TestCase):
             ("bytes=abc-def", 100),
             ("bytes=٠-٩", 100),  # Arabic-Indic Unicode digits MUST be rejected
             ("bytes=²-⁵", 100),  # Superscript Unicode digits MUST be rejected
+            ("bytes=0-" + ("9" * 5000), 100),  # >4300-digit bound must raise InvalidRangeError (F1)
+            ("bytes=" + ("9" * 5000) + "-", 100),
+            ("bytes=-" + ("9" * 5000), 100),
             ("bytes=0-0", 0),
             ("bytes=0-", 0),
             ("bytes=-1", 0),
         ]
         for header, size in bad_cases:
-            with self.subTest(header=header, size=size):
+            with self.subTest(header=header[:40], size=size):
                 with self.assertRaises(InvalidRangeError) as ctx:
                     parse_single_byte_range(header, size)
                 self.assertEqual(ctx.exception.total, size)
@@ -357,7 +401,8 @@ class RangesUnitTests(unittest.TestCase):
         lm_str = format_http_date(lm_dt)
 
         self.assertTrue(if_range_allows_range(None, etag, lm_dt))
-        self.assertTrue(if_range_allows_range("   ", etag, lm_dt))
+        self.assertFalse(if_range_allows_range("", etag, lm_dt))
+        self.assertFalse(if_range_allows_range("   ", etag, lm_dt))
         self.assertTrue(if_range_allows_range('"deadbeef"', etag, lm_dt))
         self.assertFalse(if_range_allows_range('"other"', etag, lm_dt))
         self.assertFalse(if_range_allows_range('W/"deadbeef"', etag, lm_dt))
@@ -1357,6 +1402,272 @@ class MapsDeliveryHttpIntegrationTests(unittest.TestCase):
             httpd.server_close()
             t.join(timeout=5.0)
 
+    def test_oversized_range_digits_return_416_without_handler_crash(self) -> None:
+        # F1: >4,300-digit Range bounds must cleanly return 416 with Content-Range: bytes */<total>.
+        path = "/v1/maps/editions/sample.layer/2026-12-15.1/payload.bin"
+        huge = "9" * 5000
+        for range_val in (f"bytes=0-{huge}", f"bytes={huge}-", f"bytes=-{huge}"):
+            with self.subTest(range_prefix=range_val[:20]):
+                req = (
+                    f"GET {path} HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    f"Range: {range_val}\r\n"
+                    f"Origin: {ALLOWED_ORIGIN}\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii")
+                status_line, hdrs, body = _raw_tcp_exchange(
+                    self.server.bound_host, self.server.bound_port, req
+                )
+                self.assertTrue(status_line.startswith("HTTP/1.1 416 "), status_line)
+                self.assertEqual(hdrs.get("content-range"), "bytes */1024")
+                self.assertEqual(hdrs.get("cache-control"), "no-store")
+                self.assertEqual(hdrs.get("access-control-allow-origin"), ALLOWED_ORIGIN)
+                self.assertEqual(body, b"")
+
+    def test_leading_double_and_multi_slash_raw_targets_return_403_on_s3_and_fs(self) -> None:
+        # F2: Raw leading '//' and '////' must bypass CPython's gh-87389 normalization and return 403.
+        targets = (
+            "//v1/maps/editions/sample.layer/2026-12-15.1/payload.bin",
+            "//healthz",
+            "////healthz",
+            "//v1/maps/manifests/current.json",
+        )
+        for target in targets:
+            with self.subTest(backend="s3", target=target):
+                req = (
+                    f"GET {target} HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    f"Origin: {ALLOWED_ORIGIN}\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii")
+                status_line, hdrs, body = _raw_tcp_exchange(
+                    self.server.bound_host, self.server.bound_port, req
+                )
+                self.assertTrue(status_line.startswith("HTTP/1.1 403 "), status_line)
+                self.assertEqual(hdrs.get("cache-control"), "no-store")
+                self.assertEqual(hdrs.get("vary"), "Origin")
+                self.assertNotIn("access-control-allow-origin", hdrs)
+                self.assertEqual(json.loads(body), {"error": "forbidden"})
+
+        # Verify identical 403 enforcement on FilesystemObjectStore backend as well.
+        fs_root = self.tmp_path / "fs-double-slash"
+        fs_backend = FilesystemObjectStore(fs_root, zone=BucketZone.PUBLISHED)
+        fs_backend.put_object(
+            self.sample_key, self.sample_bytes, content_type="application/octet-stream"
+        )
+        fs_store = ScopedObjectStore(
+            fs_backend, role=PrincipalRole.DELIVERY, zone=BucketZone.PUBLISHED
+        )
+        fs_server = create_server(MapsDeliveryApp(fs_store, self.config), host="127.0.0.1", port=0)
+        fs_thread = threading.Thread(
+            target=fs_server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        )
+        fs_thread.start()
+        try:
+            for target in targets[:3]:
+                with self.subTest(backend="fs", target=target):
+                    req = (
+                        f"GET {target} HTTP/1.1\r\n"
+                        f"Host: {fs_server.bound_host}:{fs_server.bound_port}\r\n"
+                        f"Origin: {ALLOWED_ORIGIN}\r\n"
+                        "Connection: close\r\n\r\n"
+                    ).encode("ascii")
+                    status_line, hdrs, body = _raw_tcp_exchange(
+                        fs_server.bound_host, fs_server.bound_port, req
+                    )
+                    self.assertTrue(status_line.startswith("HTTP/1.1 403 "), status_line)
+                    self.assertEqual(hdrs.get("cache-control"), "no-store")
+                    self.assertEqual(hdrs.get("vary"), "Origin")
+                    self.assertNotIn("access-control-allow-origin", hdrs)
+                    self.assertEqual(json.loads(body), {"error": "forbidden"})
+        finally:
+            fs_server.shutdown()
+            fs_server.server_close()
+            fs_thread.join(timeout=5.0)
+
+    def test_lowercase_and_mixed_case_http_methods_return_405(self) -> None:
+        # F3: RFC 9110 §9.1 HTTP methods are strictly case-sensitive.
+        for bad_method in ("get", "head", "options", "Get", "Head", "Options"):
+            with self.subTest(method=bad_method):
+                req = (
+                    f"{bad_method} /healthz HTTP/1.1\r\n"
+                    f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+                    f"Origin: {ALLOWED_ORIGIN}\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii")
+                status_line, hdrs, body = _raw_tcp_exchange(
+                    self.server.bound_host, self.server.bound_port, req
+                )
+                self.assertTrue(status_line.startswith("HTTP/1.1 405 "), status_line)
+                self.assertEqual(hdrs.get("allow"), ALLOW_METHODS)
+                self.assertEqual(hdrs.get("cache-control"), "no-store")
+                self.assertEqual(hdrs.get("connection"), "close")
+                self.assertEqual(hdrs.get("vary"), "Origin")
+                self.assertNotIn("access-control-allow-origin", hdrs)
+                self.assertEqual(json.loads(body), {"error": "method_not_allowed"})
+
+    def test_pmtiles_reader_rejects_truncated_short_range_206(self) -> None:
+        # F4: PMTilesHttpReader must reject truncated short-range 206 responses while preserving <16 KiB clamping.
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        uncompressed_tiles = {(0, 0, 0): b"0123456789abcde"}
+        archive = build_pmtiles_v3(
+            uncompressed_tiles,
+            metadata={"vector_layers": [{"id": "short_read"}]},
+            internal_compression=Compression.NONE,
+            tile_compression=Compression.NONE,
+        )
+        total = len(archive)
+        self.assertLess(total, 16384)
+        call_count = 0
+
+        class _TruncatedRangeHandler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+            def do_GET(self) -> None:
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    # Legitimate end-of-archive clamped probe for Range: bytes=0-16383
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes 0-{total - 1}/{total}")
+                    self.send_header("Content-Length", str(total))
+                    self.send_header("ETag", '"strong-etag-v1"')
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(archive)
+                else:
+                    # Adversarial truncated short-range 206 (only 5 bytes of the requested tile)
+                    req_range = self.headers.get("Range", "")
+                    start = int(req_range.split("=")[1].split("-")[0])
+                    truncated = archive[start : start + 5]
+                    self.send_response(206)
+                    self.send_header(
+                        "Content-Range", f"bytes {start}-{start + len(truncated) - 1}/{total}"
+                    )
+                    self.send_header("Content-Length", str(len(truncated)))
+                    self.send_header("ETag", '"strong-etag-v1"')
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(truncated)
+                self.close_connection = True
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), _TruncatedRangeHandler)
+        t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t.start()
+        try:
+            host, port = httpd.server_address
+            reader = PMTilesHttpReader(f"http://{host}:{port}/truncated.pmtiles")
+            with self.assertRaises(PMTilesError):
+                reader.read_tile(0, 0, 0)
+            self.assertEqual(call_count, 2)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            t.join(timeout=5.0)
+
+    def test_hardened_json_parser_errors_and_http09_rejection(self) -> None:
+        # F5: Parser-level errors and HTTP/0.9 must emit hardened HTTP/1.1 JSON + security headers,
+        # never HTML and never raw headerless asset bytes.
+        asset_path = "/v1/maps/editions/sample.layer/2026-12-15.1/payload.bin"
+        cases = [
+            (
+                "http_0_9_two_word",
+                f"GET {asset_path}\r\n".encode("ascii"),
+                "HTTP/1.1 400 ",
+                "bad_request",
+                True,
+            ),
+            (
+                "http_0_9_explicit",
+                f"GET {asset_path} HTTP/0.9\r\nHost: 127.0.0.1\r\n\r\n".encode("ascii"),
+                "HTTP/1.1 505 ",
+                "http_version_not_supported",
+                False,
+            ),
+            (
+                "malformed_request_line",
+                b"BAD REQUEST LINE FOUR WORDS\r\n\r\n",
+                "HTTP/1.1 400 ",
+                "bad_request",
+                False,
+            ),
+            (
+                "malformed_utf8_nbsp",
+                b"GET /v1/maps/\xd9\xa0/test HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+                "HTTP/1.1 400 ",
+                "bad_request",
+                False,
+            ),
+            (
+                "uri_too_long_414",
+                b"GET /" + (b"a" * 70000) + b" HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+                "HTTP/1.1 414 ",
+                "uri_too_long",
+                False,
+            ),
+            (
+                "too_many_headers_431",
+                (
+                    "GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                    + "".join(f"X-Hdr-{i}: 1\r\n" for i in range(105))
+                    + "\r\n"
+                ).encode("ascii"),
+                "HTTP/1.1 431 ",
+                "header_fields_too_large",
+                False,
+            ),
+            (
+                "http_2_0_unsupported_505",
+                b"GET /healthz HTTP/2.0\r\nHost: 127.0.0.1\r\n\r\n",
+                "HTTP/1.1 505 ",
+                "http_version_not_supported",
+                False,
+            ),
+        ]
+        for label, payload, expected_prefix, expected_slug, shut_wr in cases:
+            with self.subTest(case=label):
+                status_line, hdrs, body = _raw_tcp_exchange(
+                    self.server.bound_host,
+                    self.server.bound_port,
+                    payload,
+                    shutdown_write=shut_wr,
+                )
+                self.assertTrue(
+                    status_line.startswith(expected_prefix),
+                    f"{label}: expected {expected_prefix!r}, got {status_line!r}",
+                )
+                self.assertEqual(hdrs.get("content-type"), "application/json; charset=utf-8")
+                self.assertEqual(hdrs.get("cache-control"), "no-store")
+                self.assertEqual(hdrs.get("x-content-type-options"), "nosniff")
+                self.assertEqual(hdrs.get("referrer-policy"), "strict-origin")
+                self.assertEqual(hdrs.get("vary"), "Origin")
+                self.assertEqual(hdrs.get("connection"), "close")
+                self.assertNotIn("access-control-allow-origin", hdrs)
+                self.assertEqual(json.loads(body), {"error": expected_slug})
+                self.assertNotIn(self.sample_bytes[:16], body)
+
+    def test_explicit_empty_if_range_header_falls_back_to_200(self) -> None:
+        # F6: Explicit empty/whitespace If-Range does not satisfy RFC 9110 §13.1.5 -> full 200 OK.
+        path = "/v1/maps/editions/sample.layer/2026-12-15.1/payload.bin"
+        req = (
+            f"GET {path} HTTP/1.1\r\n"
+            f"Host: {self.server.bound_host}:{self.server.bound_port}\r\n"
+            "Range: bytes=0-9\r\n"
+            "If-Range: \r\n"
+            "Connection: close\r\n\r\n"
+        ).encode("ascii")
+        status_line, hdrs, body = _raw_tcp_exchange(
+            self.server.bound_host, self.server.bound_port, req
+        )
+        self.assertTrue(status_line.startswith("HTTP/1.1 200 "), status_line)
+        self.assertEqual(hdrs.get("content-length"), "1024")
+        self.assertNotIn("content-range", hdrs)
+        self.assertEqual(body, self.sample_bytes)
+
 
 # =============================================================================
 # 7. Smoke Suite CLI Execution Test
@@ -1404,6 +1715,28 @@ class SmokeSuiteCliTests(unittest.TestCase):
         )
         self.assertEqual(proc_bad.returncode, 2)
         self.assertIn("MAPS_CANDIDATES_BUCKET", proc_bad.stderr)
+
+        # 1b. Fail-fast exit code 2 (no raw traceback) when PORT or MAPS_CHUNK_SIZE exceeds 4,300 digits (F1)
+        huge_digits = "9" * 5000
+        for env_key in ("PORT", "MAPS_CHUNK_SIZE"):
+            with self.subTest(oversized_env=env_key):
+                oversized_env = {
+                    "PATH": os.environ.get("PATH", ""),
+                    "MAPS_ENV": "development",
+                    env_key: huge_digits,
+                }
+                proc_huge = subprocess.run(
+                    [sys.executable, "-B", "-m", "maps.server"],
+                    cwd=str(REPO_ROOT),
+                    env=oversized_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                self.assertEqual(proc_huge.returncode, 2)
+                self.assertIn("maps-delivery configuration error", proc_huge.stderr)
+                self.assertNotIn("Traceback", proc_huge.stderr)
 
         # 2. Pick a free local port, boot `python -B -m maps.server`, verify /healthz, send SIGTERM -> clean exit 0
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe_sock:

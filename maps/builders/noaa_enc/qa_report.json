@@ -1,0 +1,1029 @@
+{
+  "report_type": "noaa_enc_compilation_qa",
+  "generated_at": "2026-12-16T14:26:45Z",
+  "edition": "2026-12-16.1",
+  "bounds": [
+    -74.0,
+    40.5,
+    -66.5,
+    47.6
+  ],
+  "units": "m",
+  "vertical_datum": {
+    "datum": "MLLW",
+    "epoch": "1983-2001",
+    "units": "m",
+    "positive": "down"
+  },
+  "scale_priority": [
+    "US6",
+    "US5",
+    "US4"
+  ],
+  "shoals_scale_priority": [
+    "US6",
+    "US5",
+    "US4",
+    "US3",
+    "US2"
+  ],
+  "shoals_max_drval2_m": 5.5,
+  "duplicate_count": 0,
+  "duplicate_depth_areas": 0,
+  "duplicate_soundings": 0,
+  "zoom_handoff": {
+    "shoals_minzoom": 0,
+    "shoals_maxzoom": 9,
+    "detail_minzoom": 10,
+    "detail_maxzoom": 14,
+    "gap": 0,
+    "overlap": 0
+  },
+  "excluded_non_mllw_cells": [
+    {
+      "cell_id": "US5BOSDB",
+      "dsnm": "US5BOSDB.000",
+      "scale_band": "US5",
+      "source_zip": "MA_ENCs.zip",
+      "edition": "3",
+      "update": "0",
+      "uadt": "2025-02-25",
+      "isdt": "2025-02-25",
+      "updated_at": "2025-02-25",
+      "cscl": 12000,
+      "sdat": 24,
+      "duni": 1,
+      "title": "Mystic River",
+      "reason": "non-MLLW sounding datum DSPM_SDAT=24 (required 12 MLLW)"
+    }
+  ],
+  "overlap_verification": {
+    "intra_band_overlap_pairs": {
+      "US6": 0,
+      "US5": 0,
+      "US4": 0
+    },
+    "band_residual_overlap_deg2": {
+      "US6": 0.0,
+      "US5": 0.0,
+      "US4": 0.0
+    },
+    "US5MA1LQ_over_US4MA1GF": {
+      "winner_cell": "US5MA1LQ",
+      "winner_band": "US5",
+      "preempted_cell": "US4MA1GF",
+      "preempted_band": "US4",
+      "raw_overlap_deg2": 0.005625,
+      "post_clip_overlap_deg2": 0.0
+    },
+    "US6ME56M_over_US5": {
+      "winner_cell": "US6ME56M",
+      "winner_band": "US6",
+      "preempted_cells": [
+        "US5ME3GG"
+      ],
+      "preempted_band": "US5",
+      "raw_overlap_deg2": 3.0864e-05,
+      "post_clip_overlap_deg2": 0.0
+    },
+    "empirical_feature_audit": {
+      "audited_depare_features": 54095,
+      "audited_soundg_features": 266174,
+      "cross_band_depare_overlaps": 0,
+      "zone_pairwise_depare_overlaps": 0,
+      "cross_band_soundg_overlaps": 0,
+      "cross_cell_duplicate_soundings": 0
+    }
+  },
+  "cell_inventory_summary": {
+    "total_unique_cells": 538,
+    "mllw_meter_included_cells": 537,
+    "excluded_non_mllw_count": 1,
+    "shoals_compiled_cells": 535,
+    "detail_compiled_cells": 510,
+    "total_by_band": {
+      "US2": 5,
+      "US3": 22,
+      "US4": 87,
+      "US5": 423,
+      "US6": 1
+    },
+    "mllw_by_band": {
+      "US2": 5,
+      "US3": 22,
+      "US4": 87,
+      "US5": 422,
+      "US6": 1
+    },
+    "compiled_features_by_layer": {
+      "depare": 54095,
+      "depcnt": 56666,
+      "drgare": 1346,
+      "sbdare": 31901,
+      "sndwav": 34,
+      "soundg": 266174
+    },
+    "compiled_features_by_band": {
+      "US6": {
+        "depare": 26,
+        "depcnt": 26,
+        "drgare": 3,
+        "sbdare": 5,
+        "soundg": 89
+      },
+      "US5": {
+        "depare": 38380,
+        "depcnt": 40252,
+        "drgare": 1318,
+        "sbdare": 21379,
+        "sndwav": 18,
+        "soundg": 208596
+      },
+      "US4": {
+        "depare": 15689,
+        "depcnt": 16388,
+        "drgare": 25,
+        "sbdare": 10517,
+        "sndwav": 16,
+        "soundg": 57489
+      }
+    },
+    "shoals_input_polygons": 35355,
+    "shoals_dissolved_polygons": 9724
+  },
+  "archive_verification": {
+    "shoals": {
+      "asset_id": "basemap.nautical-shoals",
+      "filename": "shoals-new-england.pmtiles",
+      "size_bytes": 1410617,
+      "sha256": "5b345c1bc9577f4bc1ebce13460af04b959b2f187e4e287ae388ebebe1a72abe",
+      "min_zoom": 0,
+      "max_zoom": 9,
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "vector_layers": [
+        "shoals"
+      ],
+      "addressed_tiles_count": 71,
+      "tile_contents_count": 71,
+      "root_dir_bytes": 271,
+      "leaf_dir_count": 0,
+      "provincetown_z8": {
+        "zxy": [
+          8,
+          78,
+          94
+        ],
+        "present": true,
+        "size_bytes": 1371,
+        "layers": {
+          "shoals": {
+            "feature_count": 16,
+            "sample_properties": [
+              {},
+              {},
+              {}
+            ]
+          }
+        }
+      }
+    },
+    "detail": {
+      "asset_id": "basemap.nautical-enc-detail",
+      "filename": "noaa-enc-new-england.pmtiles",
+      "size_bytes": 70610812,
+      "sha256": "2d3b1598b80fe9037333179a0403a1dc74df02da004c3f6b7d64137c25b807ef",
+      "min_zoom": 10,
+      "max_zoom": 14,
+      "bounds": [
+        -74.0,
+        40.5,
+        -66.5,
+        47.6
+      ],
+      "vector_layers": [
+        "depare",
+        "depcnt",
+        "drgare",
+        "sbdare",
+        "sndwav",
+        "soundg"
+      ],
+      "addressed_tiles_count": 22716,
+      "tile_contents_count": 21209,
+      "root_dir_bytes": 59,
+      "leaf_dir_count": 6,
+      "provincetown_z12": {
+        "zxy": [
+          12,
+          1249,
+          1519
+        ],
+        "present": true,
+        "size_bytes": 19882,
+        "layers": {
+          "depare": {
+            "feature_count": 71,
+            "sample_properties": [
+              {
+                "DRVAL1": -2.8,
+                "DRVAL2": 0.0
+              },
+              {
+                "DRVAL1": 30.0,
+                "DRVAL2": 50.0
+              },
+              {
+                "DRVAL1": 5.0,
+                "DRVAL2": 10.0
+              }
+            ]
+          },
+          "depcnt": {
+            "feature_count": 84,
+            "sample_properties": [
+              {
+                "VALDCO": 20.0
+              },
+              {
+                "VALDCO": 2.0
+              },
+              {
+                "VALDCO": 0.0
+              }
+            ]
+          },
+          "soundg": {
+            "feature_count": 159,
+            "sample_properties": [
+              {
+                "VALSOU": 0.1
+              },
+              {
+                "VALSOU": 0.1
+              },
+              {
+                "VALSOU": 0.1
+              }
+            ]
+          }
+        }
+      },
+      "provincetown_z14": {
+        "zxy": [
+          14,
+          4997,
+          6078
+        ],
+        "present": true,
+        "size_bytes": 727,
+        "layers": {
+          "depare": {
+            "feature_count": 6,
+            "sample_properties": [
+              {
+                "DRVAL1": -2.8,
+                "DRVAL2": 0.0
+              },
+              {
+                "DRVAL1": 0.0,
+                "DRVAL2": 2.0
+              },
+              {
+                "DRVAL1": -2.8,
+                "DRVAL2": 0.0
+              }
+            ]
+          },
+          "depcnt": {
+            "feature_count": 3,
+            "sample_properties": [
+              {
+                "VALDCO": 2.0
+              },
+              {
+                "VALDCO": 0.0
+              },
+              {
+                "VALDCO": 0.0
+              }
+            ]
+          },
+          "soundg": {
+            "feature_count": 4,
+            "sample_properties": [
+              {
+                "VALSOU": 0.1
+              },
+              {
+                "VALSOU": 0.2
+              },
+              {
+                "VALSOU": 0.8
+              }
+            ]
+          }
+        }
+      },
+      "drgare_tile_check": {
+        "cell_id": "US5MA1HK",
+        "lon": -70.612159,
+        "lat": 41.7426,
+        "zxy": [
+          14,
+          4978,
+          6097
+        ],
+        "present": true,
+        "size_bytes": 3505,
+        "layers": {
+          "depare": {
+            "feature_count": 20,
+            "sample_properties": [
+              {
+                "DRVAL1": -2.7,
+                "DRVAL2": 0.0
+              },
+              {
+                "DRVAL1": 2.0,
+                "DRVAL2": 5.0
+              },
+              {
+                "DRVAL1": 0.0,
+                "DRVAL2": 2.0
+              }
+            ]
+          },
+          "depcnt": {
+            "feature_count": 12,
+            "sample_properties": [
+              {
+                "VALDCO": 5.0
+              },
+              {
+                "VALDCO": 5.0
+              },
+              {
+                "VALDCO": 2.0
+              }
+            ]
+          },
+          "drgare": {
+            "feature_count": 4,
+            "sample_properties": [
+              {
+                "DRVAL1": 9.9,
+                "OBJNAM": "Buzzards Bay Channel RIQ"
+              },
+              {
+                "DRVAL1": 9.9,
+                "OBJNAM": "Buzzards Bay Channel LIQ"
+              },
+              {
+                "DRVAL1": 7.9,
+                "OBJNAM": "Buzzards Bay Channel ROQ"
+              }
+            ]
+          },
+          "soundg": {
+            "feature_count": 18,
+            "sample_properties": [
+              {
+                "VALSOU": 0.6
+              },
+              {
+                "VALSOU": 1.5
+              },
+              {
+                "VALSOU": 0.6
+              }
+            ]
+          }
+        }
+      },
+      "sndwav_tile_checks": [
+        {
+          "cell_id": "US5MA1CR",
+          "geometry_type": "Polygon",
+          "lon": -70.067489,
+          "lat": 41.382428,
+          "zxy": [
+            14,
+            5003,
+            6119
+          ],
+          "present": true,
+          "size_bytes": 3344,
+          "layers": {
+            "depare": {
+              "feature_count": 18,
+              "sample_properties": [
+                {
+                  "DRVAL1": -0.9,
+                  "DRVAL2": 0.0
+                },
+                {
+                  "DRVAL1": 0.0,
+                  "DRVAL2": 2.0
+                },
+                {
+                  "DRVAL1": 5.0,
+                  "DRVAL2": 10.0
+                }
+              ]
+            },
+            "depcnt": {
+              "feature_count": 15,
+              "sample_properties": [
+                {
+                  "VALDCO": 0.0
+                },
+                {
+                  "VALDCO": 10.0
+                },
+                {
+                  "VALDCO": 15.0
+                }
+              ]
+            },
+            "sbdare": {
+              "feature_count": 1,
+              "sample_properties": [
+                {
+                  "NATSUR": "4"
+                }
+              ]
+            },
+            "sndwav": {
+              "feature_count": 1,
+              "sample_properties": [
+                {}
+              ]
+            },
+            "soundg": {
+              "feature_count": 44,
+              "sample_properties": [
+                {
+                  "VALSOU": 10.3
+                },
+                {
+                  "VALSOU": 11.3
+                },
+                {
+                  "VALSOU": 11.8
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cell_id": "US5MA1DH",
+          "geometry_type": "Point",
+          "lon": -70.822824,
+          "lat": 41.436172,
+          "zxy": [
+            14,
+            4968,
+            6116
+          ],
+          "present": true,
+          "size_bytes": 10618,
+          "layers": {
+            "depare": {
+              "feature_count": 39,
+              "sample_properties": [
+                {
+                  "DRVAL1": 8.0,
+                  "DRVAL2": 10.0
+                },
+                {
+                  "DRVAL1": 8.0,
+                  "DRVAL2": 10.0
+                },
+                {
+                  "DRVAL1": 0.0,
+                  "DRVAL2": 2.0
+                }
+              ]
+            },
+            "depcnt": {
+              "feature_count": 41,
+              "sample_properties": [
+                {
+                  "VALDCO": 10.0
+                },
+                {
+                  "VALDCO": 10.0
+                },
+                {
+                  "VALDCO": 8.0
+                }
+              ]
+            },
+            "sbdare": {
+              "feature_count": 2,
+              "sample_properties": [
+                {
+                  "NATSUR": "9"
+                },
+                {
+                  "NATSUR": "9"
+                }
+              ]
+            },
+            "sndwav": {
+              "feature_count": 1,
+              "sample_properties": [
+                {}
+              ]
+            },
+            "soundg": {
+              "feature_count": 89,
+              "sample_properties": [
+                {
+                  "VALSOU": 9.3
+                },
+                {
+                  "VALSOU": 10.4
+                },
+                {
+                  "VALSOU": 9.7
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cell_id": "US4MA1EF",
+          "geometry_type": "Point",
+          "lon": -69.914031,
+          "lat": 41.418521,
+          "zxy": [
+            14,
+            5010,
+            6117
+          ],
+          "present": true,
+          "size_bytes": 3752,
+          "layers": {
+            "depare": {
+              "feature_count": 13,
+              "sample_properties": [
+                {
+                  "DRVAL1": 5.4,
+                  "DRVAL2": 9.1
+                },
+                {
+                  "DRVAL1": 9.1,
+                  "DRVAL2": 18.2
+                },
+                {
+                  "DRVAL1": 9.1,
+                  "DRVAL2": 18.2
+                }
+              ]
+            },
+            "depcnt": {
+              "feature_count": 11,
+              "sample_properties": [
+                {
+                  "VALDCO": 9.1
+                },
+                {
+                  "VALDCO": 9.1
+                },
+                {
+                  "VALDCO": 9.1
+                }
+              ]
+            },
+            "sbdare": {
+              "feature_count": 1,
+              "sample_properties": [
+                {
+                  "NATSUR": "4,6"
+                }
+              ]
+            },
+            "sndwav": {
+              "feature_count": 2,
+              "sample_properties": [
+                {},
+                {}
+              ]
+            },
+            "soundg": {
+              "feature_count": 49,
+              "sample_properties": [
+                {
+                  "VALSOU": 9.7
+                },
+                {
+                  "VALSOU": 8.5
+                },
+                {
+                  "VALSOU": 9.1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cell_id": "US4MA1EF",
+          "geometry_type": "Point",
+          "lon": -69.914329,
+          "lat": 41.425693,
+          "zxy": [
+            14,
+            5010,
+            6117
+          ],
+          "present": true,
+          "size_bytes": 3752,
+          "layers": {
+            "depare": {
+              "feature_count": 13,
+              "sample_properties": [
+                {
+                  "DRVAL1": 5.4,
+                  "DRVAL2": 9.1
+                },
+                {
+                  "DRVAL1": 9.1,
+                  "DRVAL2": 18.2
+                },
+                {
+                  "DRVAL1": 9.1,
+                  "DRVAL2": 18.2
+                }
+              ]
+            },
+            "depcnt": {
+              "feature_count": 11,
+              "sample_properties": [
+                {
+                  "VALDCO": 9.1
+                },
+                {
+                  "VALDCO": 9.1
+                },
+                {
+                  "VALDCO": 9.1
+                }
+              ]
+            },
+            "sbdare": {
+              "feature_count": 1,
+              "sample_properties": [
+                {
+                  "NATSUR": "4,6"
+                }
+              ]
+            },
+            "sndwav": {
+              "feature_count": 2,
+              "sample_properties": [
+                {},
+                {}
+              ]
+            },
+            "soundg": {
+              "feature_count": 49,
+              "sample_properties": [
+                {
+                  "VALSOU": 9.7
+                },
+                {
+                  "VALSOU": 8.5
+                },
+                {
+                  "VALSOU": 9.1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "samples": [
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.188874,
+      "lat": 42.047314,
+      "properties": {
+        "DRVAL1": -2.8,
+        "DRVAL2": 0.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.184832,
+      "lat": 42.034185,
+      "properties": {
+        "DRVAL1": 0.0,
+        "DRVAL2": 2.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.17266,
+      "lat": 42.032251,
+      "properties": {
+        "DRVAL1": 10.0,
+        "DRVAL2": 15.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.183756,
+      "lat": 42.035194,
+      "properties": {
+        "DRVAL1": 5.0,
+        "DRVAL2": 10.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.131266,
+      "lat": 42.072522,
+      "properties": {
+        "DRVAL1": 0.0,
+        "DRVAL2": 2.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.185029,
+      "lat": 42.012914,
+      "properties": {
+        "DRVAL1": 30.0,
+        "DRVAL2": 50.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.139015,
+      "lat": 42.074758,
+      "properties": {
+        "DRVAL1": 2.0,
+        "DRVAL2": 5.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depare",
+      "lon": -70.153182,
+      "lat": 42.019371,
+      "properties": {
+        "DRVAL1": 20.0,
+        "DRVAL2": 30.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.186364,
+      "lat": 42.039519,
+      "properties": {
+        "VALDCO": 2.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.179633,
+      "lat": 42.019441,
+      "properties": {
+        "VALDCO": 30.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.159596,
+      "lat": 42.057626,
+      "properties": {
+        "VALDCO": 0.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.156302,
+      "lat": 42.05308,
+      "properties": {
+        "VALDCO": 2.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.155096,
+      "lat": 42.056625,
+      "properties": {
+        "VALDCO": 0.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.138745,
+      "lat": 42.074413,
+      "properties": {
+        "VALDCO": 2.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.148036,
+      "lat": 42.033392,
+      "properties": {
+        "VALDCO": 20.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "depcnt",
+      "lon": -70.179507,
+      "lat": 42.029064,
+      "properties": {
+        "VALDCO": 2.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.197493,
+      "lat": 42.019519,
+      "properties": {
+        "VALSOU": 37.9
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.194276,
+      "lat": 42.017967,
+      "properties": {
+        "VALSOU": 38.3
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.191915,
+      "lat": 42.010534,
+      "properties": {
+        "VALSOU": 37.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.191581,
+      "lat": 42.015942,
+      "properties": {
+        "VALSOU": 38.2
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.190232,
+      "lat": 42.013542,
+      "properties": {
+        "VALSOU": 37.5
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.188934,
+      "lat": 42.011286,
+      "properties": {
+        "VALSOU": 36.4
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.188903,
+      "lat": 42.017411,
+      "properties": {
+        "VALSOU": 38.4
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.186504,
+      "lat": 42.015706,
+      "properties": {
+        "VALSOU": 37.8
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.186005,
+      "lat": 42.004471,
+      "properties": {
+        "VALSOU": 34.0
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.185548,
+      "lat": 42.008439,
+      "properties": {
+        "VALSOU": 34.9
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.184723,
+      "lat": 42.00045,
+      "properties": {
+        "VALSOU": 32.5
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "soundg",
+      "lon": -70.184718,
+      "lat": 42.013167,
+      "properties": {
+        "VALSOU": 36.5
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "sbdare",
+      "lon": -70.177479,
+      "lat": 42.045057,
+      "properties": {
+        "NATSUR": "4"
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "sbdare",
+      "lon": -70.146513,
+      "lat": 42.00182,
+      "properties": {
+        "NATSUR": "1"
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "sbdare",
+      "lon": -70.191815,
+      "lat": 42.000391,
+      "properties": {
+        "NATSUR": "1"
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "sbdare",
+      "lon": -70.188543,
+      "lat": 42.011863,
+      "properties": {
+        "NATSUR": "1"
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "sbdare",
+      "lon": -70.186093,
+      "lat": 42.044269,
+      "properties": {
+        "NATSUR": "4"
+      }
+    },
+    {
+      "cell_id": "US5MA1LQ",
+      "layer": "sbdare",
+      "lon": -70.174744,
+      "lat": 42.037645,
+      "properties": {
+        "NATSUR": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "provider": "NOAA Office of Coast Survey",
+  "dataset": "noaa-s57-enc-new-england",
+  "catalog_url": "https://charts.noaa.gov/ENCs/ENCProdCat.xml",
+  "catalog_metadata": {
+    "filename": "ENCProdCat.xml",
+    "url": "https://charts.noaa.gov/ENCs/ENCProdCat.xml",
+    "size_bytes": 10540836,
+    "sha256": "d0b1ce866037765d2d70483c0118a5cc18be7350caea67771af3180271067a77",
+    "etag": "\"c79118730fa423ae8a033b1809b62a4f\"",
+    "last_modified": "Wed, 16 Dec 2026 05:56:59 GMT"
+  },
+  "license": "Public Domain (U.S. Government, 17 U.S.C. \u00a7 105)",
+  "attribution": "NOAA Office of Coast Survey ENC (not for navigation)",
+  "display_warning": "Not for navigation. Display-only bathymetry and nautical chart layers derived from NOAA S-57 ENC cells (raw meters below MLLW).",
+  "target_bounds": [
+    -74.0,
+    40.5,
+    -66.5,
+    47.6
+  ],
+  "scale_priority": [
+    "US6",
+    "US5",
+    "US4"
+  ],
+  "required_sdat_code": 12,
+  "required_sdat_name": "MLLW",
+  "required_duni_code": 1,
+  "required_duni_name": "m",
+  "shoals_max_drval2_m": 5.5,
+  "shoals_zooms": [
+    0,
+    9
+  ],
+  "detail_zooms": [
+    10,
+    14
+  ],
+  "unique_cell_count": 538,
+  "state_archives": [
+    {
+      "state": "ME",
+      "filename": "ME_ENCs.zip",
+      "url": "https://charts.noaa.gov/ENCs/ME_ENCs.zip",
+      "size_bytes": 40195754,
+      "sha256": "bab4c3314f474d538749f4dda73b5d35d5fc58e7c3f913929fd59de62fc8b054",
+      "etag": "\"1026c390894d414efd7d2f3ba76aa346-1\"",
+      "last_modified": "Wed, 16 Dec 2026 05:45:17 GMT",
+      "cell_count": 177
+    },
+    {
+      "state": "NH",
+      "filename": "NH_ENCs.zip",
+      "url": "https://charts.noaa.gov/ENCs/NH_ENCs.zip",
+      "size_bytes": 2930233,
+      "sha256": "ec19d03c41d473484a90cfba04ef9f92465a15667c471467179cde79b6f95385",
+      "etag": "\"f289e74d658a33559887b7b94d32ce11\"",
+      "last_modified": "Wed, 16 Dec 2026 05:45:39 GMT",
+      "cell_count": 18
+    },
+    {
+      "state": "MA",
+      "filename": "MA_ENCs.zip",
+      "url": "https://charts.noaa.gov/ENCs/MA_ENCs.zip",
+      "size_bytes": 24869069,
+      "sha256": "9d12e9f31a592383c0cf21148793a27d8266cc034631a155e992ff3b436cebe9",
+      "etag": "\"62f400131613ef49fa630d5c6b9fd3d6-1\"",
+      "last_modified": "Wed, 16 Dec 2026 05:45:13 GMT",
+      "cell_count": 228
+    },
+    {
+      "state": "RI",
+      "filename": "RI_ENCs.zip",
+      "url": "https://charts.noaa.gov/ENCs/RI_ENCs.zip",
+      "size_bytes": 5532441,
+      "sha256": "0b25639220cd69d161d6ee9c8f9388294bd27d0496b36732f2ca589b37c2590a",
+      "etag": "\"dbf5e37b7da7c41004c43ec129b3e912\"",
+      "last_modified": "Wed, 16 Dec 2026 05:45:51 GMT",
+      "cell_count": 47
+    },
+    {
+      "state": "CT",
+      "filename": "CT_ENCs.zip",
+      "url": "https://charts.noaa.gov/ENCs/CT_ENCs.zip",
+      "size_bytes": 8369389,
+      "sha256": "dbd0b4c75e4e31ce0352807059532c844675067586d44007290be75fc5df65bd",
+      "etag": "\"d1a96a8d21a443f020f00ce8103fecc5\"",
+      "last_modified": "Wed, 16 Dec 2026 05:44:30 GMT",
+      "cell_count": 79
+    }
+  ],
+  "regeneration_steps": [
+    "1. Download the 5 NOAA Office of Coast Survey state ENC zips (ME, NH, MA, RI, CT) and ENCProdCat.xml into a scratch cache directory.",
+    "2. Run: python -B -m maps.builders.noaa_enc build --shoals-output <out>/shoals-new-england.pmtiles --detail-output <out>/noaa-enc-new-england.pmtiles --cache-dir <scratch>/enc_cache --manifest-out maps/builders/noaa_enc/manifest.json --qa-out maps/builders/noaa_enc/qa_report.json",
+    "3. Verify both archives: python -B -m maps.builders.noaa_enc verify --shoals-archive <out>/shoals-new-england.pmtiles --detail-archive <out>/noaa-enc-new-england.pmtiles --manifest maps/builders/noaa_enc/manifest.json",
+    "4. Validate the manifest: python -B -m maps.validate maps/builders/noaa_enc/manifest.json"
+  ]
+}

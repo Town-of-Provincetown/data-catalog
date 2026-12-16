@@ -168,11 +168,14 @@ def publish_run(
                 raise ValueError("Older forecast refused. Use verified rollback for recovery.")
             if current == run_id:
                 # Retrieval metadata may differ. Never rewrite a published cycle in place.
-                verify_run_checksums(target_run_dir)
+                checked = verify_run_checksums(target_run_dir)
                 kept = json.loads((target_run_dir / "manifest.json").read_bytes())
                 validate_manifest(kept)
                 if kept["run_id"] != current or kept["dataset"] != dataset:
                     raise ValueError("Live forecast identity mismatch")
+                expected_files = {"manifest.json", *(info["path"] for info in kept["subsets"].values())}
+                if set(checked) != expected_files:
+                    raise ValueError("Live forecast checksum coverage mismatch")
                 return kept
         if target_run_dir.exists():
             raise ValueError("Prior cycle retained. Use verified rollback for recovery.")
@@ -233,9 +236,12 @@ def rollback_run(
     if not target_dir.is_dir():
         raise ValueError(f"Target rollback run directory missing: {target_dir}")
 
-    verify_run_checksums(target_dir)
+    checked = verify_run_checksums(target_dir)
     target_manifest = json.loads((target_dir / "manifest.json").read_text(encoding="utf-8"))
     validate_manifest(target_manifest)
+    expected_files = {"manifest.json", *(info["path"] for info in target_manifest["subsets"].values())}
+    if set(checked) != expected_files:
+        raise ValueError("Target rollback run checksum coverage mismatch")
     for region, sub_info in target_manifest["subsets"].items():
         subset = json.loads((target_dir / sub_info["path"]).read_text(encoding="utf-8"))
         validate_subset(subset, target_manifest)

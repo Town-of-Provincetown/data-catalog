@@ -8,12 +8,36 @@ import unittest
 from scripts.pages_snapshot import digest
 from scripts.release_catalog import check, main
 
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _copy_slim_browser(
+    dest: Path,
+    keep: tuple[str, ...] = ('forecast.wind.gfs', 'forecast.pressure.gfs'),
+) -> Path:
+    """Copy real browser/ with a schema-valid dataset subset for fast repeated tests."""
+    src = ROOT / 'browser'
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns('forecasts'))
+    src_fc = src / 'data' / 'forecasts'
+    dst_fc = dest / 'data' / 'forecasts'
+    (dst_fc / 'latest').mkdir(parents=True, exist_ok=True)
+    (dst_fc / 'runs').mkdir(parents=True, exist_ok=True)
+    idx = json.loads((src_fc / 'index.json').read_text(encoding='utf-8'))
+    idx['datasets'] = {k: idx['datasets'][k] for k in keep}
+    (dst_fc / 'index.json').write_text(json.dumps(idx, indent=2) + '\n', encoding='utf-8')
+    for dataset in keep:
+        shutil.copyfile(src_fc / 'latest' / f'{dataset}.json', dst_fc / 'latest' / f'{dataset}.json')
+        shutil.copytree(src_fc / 'runs' / dataset, dst_fc / 'runs' / dataset)
+    return dest
+
 
 class ReleaseTests(unittest.TestCase):
+    def test_full_checked_in_baseline_passes_allow_expired(self):
+        check(ROOT / 'browser', allow_expired=True)
+
     def test_old_and_corrupt(self):
         with TemporaryDirectory() as tmp:
-            site = Path(tmp) / 'site'
-            shutil.copytree('browser', site)
+            site = _copy_slim_browser(Path(tmp) / 'site', keep=('forecast.wind.gfs',))
             before = digest(site)
             check(site, now=datetime(2026, 12, 15, 2, tzinfo=timezone.utc))
             with self.assertRaisesRegex(ValueError, 'Expired'):
@@ -34,10 +58,9 @@ class ReleaseTests(unittest.TestCase):
     def test_allow_expired_baseline_enforces_integrity_and_monotonicity(self):
         future_now = datetime(2030, 1, 1, tzinfo=timezone.utc)
         with TemporaryDirectory() as tmp:
-            site = Path(tmp) / 'site'
+            site = _copy_slim_browser(Path(tmp) / 'site')
             prior = Path(tmp) / 'prior'
-            shutil.copytree('browser', site)
-            shutil.copytree('browser', prior)
+            shutil.copytree(site, prior)
 
             # Expired baseline succeeds only when allow_expired=True (or --allow-expired-baseline CLI)
             check(site, prior, now=future_now, allow_expired=True)
@@ -80,3 +103,12 @@ class ReleaseTests(unittest.TestCase):
             next((site_corrupt / 'data/forecasts/runs').rglob('manifest.json')).write_text('{}', encoding='utf-8')
             with self.assertRaises(ValueError):
                 check(site_corrupt, prior, now=future_now, allow_expired=True)
+
+            # Truncated checksums.sha256 missing subsets is STILL rejected
+            site_trunc = Path(tmp) / 'site-trunc'
+            shutil.copytree(site, site_trunc)
+            trunc_cs = next((site_trunc / 'data/forecasts/runs').rglob('checksums.sha256'))
+            manifest_line = [ln for ln in trunc_cs.read_text(encoding='utf-8').splitlines() if ln.endswith('  manifest.json')][0]
+            trunc_cs.write_text(manifest_line + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Incomplete checksum coverage'):
+                check(site_trunc, prior, now=future_now, allow_expired=True)

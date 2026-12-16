@@ -118,15 +118,18 @@ def snapshot(root):
     info = json.loads(before)
     validate_catalog_index(info)
     for dataset, item in info['datasets'].items():
-        if not re.fullmatch(r'[a-z0-9.-]+', dataset):
+        if not re.fullmatch(r'[a-z0-9.-]+', dataset) or dataset in ('.', '..') or '..' in dataset:
             raise ValueError(dataset)
         pointer = f'data/forecasts/latest/{dataset}.json'
         save(pointer, allow_404=False)
         data = json.loads((root / pointer).read_bytes())
         if item['current_run'] != data['current_run']:
             raise ValueError(dataset)
-        for run in [data['current_run']] + [x['run_id'] for x in data['previous_runs']]:
-            if not run.isalnum():
+        previous_runs = data.get('previous_runs', [])
+        if not isinstance(previous_runs, list):
+            raise ValueError(dataset)
+        for run in [data['current_run']] + [x['run_id'] for x in previous_runs]:
+            if not isinstance(run, str) or not run or not run.isascii() or not run.isalnum():
                 raise ValueError(run)
             prefix = f'data/forecasts/runs/{dataset}/{run}/'
             save(prefix + 'checksums.sha256', allow_404=False)

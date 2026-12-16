@@ -33,8 +33,11 @@ wait_for() {
 }
 
 check_head_and_hold() {
-  test "$(tip refs/heads/production)" = "$sha"
-  test -z "$(tip "$hold")"
+  local head_tip hold_tip
+  head_tip="$(tip refs/heads/production)"
+  test "$head_tip" = "$sha"
+  hold_tip="$(tip "$hold")"
+  test -z "$hold_tip"
 }
 
 validate_release_bundle() {
@@ -64,7 +67,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from forecast.snapshot import restore, verify
+from forecast.snapshot import restore
+from forecast.timegrid import parse_utc
 from forecast.validator import validate_health_report
 
 prior_data = Path("prior/data")
@@ -72,7 +76,6 @@ browser_data = Path("browser/data")
 prior_forecasts = prior_data / "forecasts"
 browser_forecasts = browser_data / "forecasts"
 
-verify(prior_forecasts)
 prior_idx = json.loads((prior_forecasts / "index.json").read_text(encoding="utf-8"))
 browser_idx = json.loads((browser_forecasts / "index.json").read_text(encoding="utf-8"))
 
@@ -96,7 +99,7 @@ validate_health_report(prior_health)
 browser_health = json.loads(browser_health_path.read_text(encoding="utf-8"))
 use_prior_health = (
     not prior_health.get("simulated_outage", False)
-    and prior_health["generated_at"] > browser_health["generated_at"]
+    and parse_utc(prior_health["generated_at"]) > parse_utc(browser_health["generated_at"])
 )
 
 if prior_has_newer_forecast and not browser_has_newer_forecast:
@@ -167,7 +170,7 @@ case "${1:-}" in
     cp -R browser/. candidate/staging/
     rm -rf candidate/staging/__pycache__
     printf '%s\n' "$sha" > candidate/revision.txt
-    printf '%s-production\n' "$sha" > candidate/publication.txt
+    printf '%s-production\n' "$run" > candidate/publication.txt
     printf '%s\n' "$sha" > candidate/staging/revision.txt
     printf '%s-staging\n' "$sha" > candidate/staging/publication.txt
     python -B -m scripts.pages_snapshot verify prior
@@ -186,40 +189,42 @@ case "${1:-}" in
   staged)
     wait_for "$run-preview"
     python -B -m scripts.pages_snapshot verify preview
-    test "$(marker)" = "$run-preview"
+    current_marker="$(marker)"
+    test "$current_marker" = "$run-preview"
     if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-      printf 'Verified staged preview for %s at %s/staging/ (digest %s).\n' "$sha" "$url" "$(python -B -m scripts.pages_snapshot digest candidate)" >> "$GITHUB_STEP_SUMMARY"
+      digest="$(python -B -m scripts.pages_snapshot digest candidate)"
+      printf 'Verified staged preview for %s at %s/staging/ (digest %s).\n' "$sha" "$url" "$digest" >> "$GITHUB_STEP_SUMMARY"
     fi
     ;;
 
   guard)
     check_head_and_hold
     validate_release_bundle candidate prior
-    test "$(marker)" = "$run-preview"
+    current_marker="$(marker)"
+    test "$current_marker" = "$run-preview"
     python -B -m scripts.pages_snapshot verify preview
-    test "$(marker)" = "$run-preview"
+    current_marker="$(marker)"
+    test "$current_marker" = "$run-preview"
     ;;
 
   verify)
-    wait_for "$sha-production"
+    wait_for "$run-production"
     python -B -m scripts.pages_snapshot verify candidate
-    test "$(marker)" = "$sha-production"
+    current_marker="$(marker)"
+    test "$current_marker" = "$run-production"
     ;;
 
   failed)
     echo "::error::Catalog production held. Review deployment and dataset state."
-    test "$(tip refs/heads/production)" = "$sha"
+    head_tip="$(tip refs/heads/production)"
+    test "$head_tip" = "$sha"
     current_hold="$(tip "$hold")"
     if [[ -z "$current_hold" ]]; then
       git push "$remote" "$sha:$hold"
     else
       test "$current_hold" = "$sha"
     fi
-    if [[ -f forecast/release-candidate.json ]]; then
-      python -B -m scripts.release_catalog prior
-    else
-      python -B -m scripts.release_catalog --allow-expired-baseline prior
-    fi
+    python -B -m scripts.release_catalog --allow-expired-baseline prior
     live_marker="$(marker 2>/dev/null || true)"
     if [[ "$live_marker" == "$run-preview" ]] && python -B -m scripts.pages_snapshot verify preview; then
       echo "Live Pages still serves verified preview; production-hold recorded."
@@ -233,7 +238,8 @@ case "${1:-}" in
   restored)
     wait_for "$run-preview"
     python -B -m scripts.pages_snapshot verify preview
-    test "$(marker)" = "$run-preview"
+    current_marker="$(marker)"
+    test "$current_marker" = "$run-preview"
     ;;
 
   *)

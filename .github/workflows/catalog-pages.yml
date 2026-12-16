@@ -141,16 +141,19 @@ jobs:
         with:
           name: release-${{ github.run_attempt }}
       - name: Verify approved package digest
-        run: test "$(python -B -m scripts.pages_snapshot digest candidate)" = "$DIGEST"
-      - name: Guard production head and live preview state
-        id: guard
-        run: bash scripts/catalog-pages.sh guard
+        run: |
+          actual="$(python -B -m scripts.pages_snapshot digest candidate)"
+          test -n "$DIGEST"
+          test "$actual" = "$DIGEST"
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Wait for selected Pages artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/catalog-pages.sh wait-artifact "selected-${{ github.run_attempt }}"
+      - name: Guard production head and live preview state
+        id: guard
+        run: bash scripts/catalog-pages.sh guard
       - name: Deploy selected catalog to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4
@@ -160,16 +163,17 @@ jobs:
         run: bash scripts/catalog-pages.sh verify
       - name: Hold production and prepare rollback on failure
         id: recovery
-        if: failure() && steps.guard.outcome == 'success'
+        if: failure() && steps.guard.outcome == 'success' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure')
         run: bash scripts/catalog-pages.sh failed
       - name: Wait for verified preview Pages artifact before restore
+        id: wait_restore
         if: failure() && steps.recovery.outputs.restore == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/catalog-pages.sh wait-artifact "verified-preview-${{ github.run_attempt }}"
       - name: Restore verified preview to GitHub Pages
         id: restore
-        if: failure() && steps.recovery.outputs.restore == 'true'
+        if: failure() && steps.recovery.outputs.restore == 'true' && steps.wait_restore.outcome == 'success'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: verified-preview-${{ github.run_attempt }}

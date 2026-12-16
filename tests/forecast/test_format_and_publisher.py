@@ -300,6 +300,27 @@ class FormatAndPublisherTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rollback_run(root, "forecast.wind.test", "20261214T1800Z")
 
+    def test_equal_run_retention_rejects_truncated_checksums(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "forecasts"
+            ensure_empty_catalog(root)
+            m2, s2 = _make_run_bundle(
+                run_id="20261214T1800Z",
+                run_time="2026-12-14T18:00:00Z",
+                issued_at="2026-12-14T21:30:00Z",
+                speed_offset=3.0,
+            )
+            publish_run(root, m2, s2)
+            run_dir = root / "runs" / "forecast.wind.test" / "20261214T1800Z"
+            cs_path = run_dir / "checksums.sha256"
+            manifest_line = [
+                ln for ln in cs_path.read_text(encoding="utf-8").splitlines() if ln.endswith("  manifest.json")
+            ][0]
+            cs_path.write_text(manifest_line + "\n", encoding="utf-8")
+            (run_dir / "wind" / "harbor.json").write_text('{"corrupt": true}\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "checksum coverage"):
+                publish_run(root, dict(m2, retrieved_at="2026-12-15T01:00:00Z"), s2)
+
 
 if __name__ == "__main__":
     unittest.main()

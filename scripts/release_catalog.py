@@ -1,6 +1,7 @@
 """Check candidate pointers and reject unsafe or stale forecast publications."""
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,13 +13,24 @@ from forecast.validator import (
     verify_run_checksums,
 )
 
+DATASET_RE = re.compile(r'[a-z0-9.-]+')
+
+
+def _require_within(path: Path, base: Path) -> Path:
+    resolved = path.resolve()
+    if not resolved.is_relative_to(base.resolve()):
+        raise ValueError(f'Unsafe path: {path}')
+    return resolved
+
 
 def check(root, prior=None, now=None, allow_expired=False):
     root = Path(root)
     prior = Path(prior) if prior is not None else None
     now = now or datetime.now(timezone.utc)
-    latest = root / 'data/forecasts/latest'
-    index = json.loads((latest.parent / 'index.json').read_bytes())
+    forecasts_root = root / 'data/forecasts'
+    forecasts_resolved = forecasts_root.resolve()
+    latest = forecasts_root / 'latest'
+    index = json.loads((forecasts_root / 'index.json').read_bytes())
     validate_catalog_index(index)
     pointers = sorted(latest.glob('*.json'))
     if set(index['datasets']) != {p.stem for p in pointers}:
@@ -31,23 +43,55 @@ def check(root, prior=None, now=None, allow_expired=False):
     for pointer in pointers:
         info = json.loads(pointer.read_bytes())
         dataset = pointer.stem
-        run = info['current_run']
-        if not run.isalnum() or info['dataset'] != dataset or info['manifest_path'] != f'runs/{dataset}/{run}/manifest.json':
+        if not DATASET_RE.fullmatch(dataset) or dataset in ('.', '..') or '..' in dataset:
             raise ValueError('Invalid dataset reference')
-        if index['datasets'][dataset]['current_run'] != run:
+        run = info.get('current_run')
+        if (
+            not isinstance(run, str)
+            or not run
+            or not run.isascii()
+            or not run.isalnum()
+            or info.get('dataset') != dataset
+            or info.get('manifest_path') != f'runs/{dataset}/{run}/manifest.json'
+        ):
+            raise ValueError('Invalid dataset reference')
+        if (
+            index['datasets'][dataset]['current_run'] != run
+            or index['datasets'][dataset].get('manifest_path') != info['manifest_path']
+        ):
             raise ValueError('Index mismatch')
-        folder = latest.parent / 'runs' / dataset / run
-        for item in info.get('previous_runs', []):
-            if not item['run_id'].isalnum():
+        folder = _require_within(forecasts_root / 'runs' / dataset / run, forecasts_resolved)
+        previous_runs = info.get('previous_runs', [])
+        if not isinstance(previous_runs, list):
+            raise ValueError('Unsafe run')
+        for item in previous_runs:
+            past_run = item.get('run_id') if isinstance(item, dict) else None
+            if not isinstance(past_run, str) or not past_run or not past_run.isascii() or not past_run.isalnum():
                 raise ValueError('Unsafe run')
-            verify_run_checksums(folder.parent / item['run_id'])
-        verify_run_checksums(folder)
+            past_folder = _require_within(folder.parent / past_run, forecasts_resolved)
+            past_checked = verify_run_checksums(past_folder)
+            past_manifest = json.loads((past_folder / 'manifest.json').read_bytes())
+            validate_manifest(past_manifest)
+            if past_manifest.get('synthetic') or past_manifest.get('data_kind') == 'simulation':
+                raise ValueError('Synthetic forecast refused')
+            if past_manifest['dataset'] != dataset or past_manifest['run_id'] != past_run:
+                raise ValueError('Mixed dataset')
+            past_expected = {'manifest.json', *(sub['path'] for sub in past_manifest['subsets'].values())}
+            if set(past_checked) != past_expected:
+                raise ValueError(f'Incomplete checksum coverage: {dataset}/{past_run}')
+        checked = verify_run_checksums(folder)
         manifest = json.loads((folder / 'manifest.json').read_bytes())
         validate_manifest(manifest)
+        if manifest.get('synthetic') or manifest.get('data_kind') == 'simulation':
+            raise ValueError('Synthetic forecast refused')
         if manifest['dataset'] != dataset or manifest['run_id'] != run:
             raise ValueError('Mixed dataset')
+        expected_files = {'manifest.json', *(item['path'] for item in manifest['subsets'].values())}
+        if set(checked) != expected_files:
+            raise ValueError(f'Incomplete checksum coverage: {dataset}/{run}')
         for item in manifest['subsets'].values():
-            validate_subset(json.loads((folder / item['path']).read_bytes()), manifest)
+            subset_path = _require_within(folder / item['path'], folder)
+            validate_subset(json.loads(subset_path.read_bytes()), manifest)
         if not allow_expired and parse_utc(manifest['expires_at']) <= now:
             expired.append(dataset)
         if prior:

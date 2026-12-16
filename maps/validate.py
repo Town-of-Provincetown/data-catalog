@@ -26,6 +26,7 @@ from .manifest import (
     MANIFEST_SCHEMA_PATH,
     MAX_MANIFEST_BYTES,
     PRIVATE,
+    SAFE_DUP_KEY_RE,
     SCHEMA_VERSION,
     UNKNOWN_TOKENS,
     ManifestLoadError,
@@ -55,11 +56,15 @@ TEMPLATE_TOKEN_RE = re.compile(r"\{([^{}]*)\}")
 MAX_PERCENT_DECODE_ROUNDS = 16
 ALLOWED_TEMPLATE_TOKENS: frozenset[str] = frozenset({"z", "x", "y", "-y", "r", "ratio", "s"})
 FORBIDDEN_HOST_SUFFIXES: tuple[str, ...] = (".localhost", ".local", ".internal", ".lan")
-FORBIDDEN_HOSTED_HOST_LABELS: frozenset[str] = frozenset({"map-candidates", "map-restricted"})
+FORBIDDEN_BUCKET_LABELS: frozenset[str] = frozenset({"map-candidates", "map-restricted"})
+FORBIDDEN_HOSTED_HOST_LABELS: frozenset[str] = FORBIDDEN_BUCKET_LABELS
 FORBIDDEN_HOSTED_SEGMENTS: frozenset[str] = frozenset(
     {"candidate", "candidates", "map-candidates", "restricted", "map-restricted"}
 )
+IPV6_GLOBAL_UNICAST = ipaddress.IPv6Network("2000::/3")
 FORBIDDEN_IPV6_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
+    ipaddress.IPv6Network("::/96"),
+    ipaddress.IPv6Network("fec0::/10"),
     ipaddress.IPv6Network("64:ff9b::/96"),
     ipaddress.IPv6Network("64:ff9b:1::/48"),
     ipaddress.IPv6Network("::ffff:0:0/96"),
@@ -104,19 +109,68 @@ HEIGHT_ID_KEYWORDS: tuple[str, ...] = (
     "height",
 )
 
+HEIGHT_QUANTITY_TOKENS: frozenset[str] = frozenset(
+    {
+        "elevation",
+        "depth",
+        "bathymetry",
+        "topobathymetry",
+        "topobathy",
+        "inundation",
+        "flood",
+        "sounding",
+        "soundings",
+        "surge",
+    }
+)
+HEIGHT_QUANTITY_SUBSTRINGS: tuple[str, ...] = (
+    "water_level",
+    "wave_height",
+    "flood_reach",
+    "sea_level",
+    "tide_height",
+    "tidal_height",
+    "water_surface",
+)
+
+CREDENTIAL_KEY_NAMES: frozenset[str] = frozenset(
+    {
+        "tok" + "en",
+        "pass" + "word",
+        "passwd",
+        "api" + "_key",
+        "apikey",
+        "signa" + "ture",
+        "sec" + "ret",
+        "access_" + "token",
+        "auth_" + "token",
+        "private_" + "key",
+    }
+)
+
 PII_FIELD_NAMES: frozenset[str] = frozenset(
     {
         "owner" + "_name",
         "owner",
         "owner1",
+        "owner2",
         "owner" + "_addr",
+        "owner" + "_address",
         "own_addr",
+        "own_addr1",
+        "own_addr2",
         "own_co",
         "own_city",
+        "own_state",
+        "own_zip",
         "mailing_address",
         "mailing_addr",
         "mail_addr",
+        "mail_addr1",
+        "mail_addr2",
         "mail_address",
+        "mail_city",
+        "mail_state",
         "mail_zip",
         "s" + "sn",
         "social_security" + "_number",
@@ -175,6 +229,8 @@ def _safe_repr(value: Any) -> str:
     if isinstance(value, str):
         if "\0" in value or _has_private_content(value):
             return "'<redacted>'"
+        if len(value) > 128:
+            return "'<truncated>'"
         rendered = repr(value)
         if _has_private_content(rendered):
             return "'<redacted>'"
@@ -182,7 +238,61 @@ def _safe_repr(value: Any) -> str:
     rendered = repr(value)
     if _has_private_content(rendered):
         return "'<redacted>'"
+    if len(rendered) > 128:
+        return "'<truncated>'"
     return rendered
+
+
+def _is_pii_field_name(name: Any) -> bool:
+    if not isinstance(name, str):
+        return False
+    norm = re.sub(r"[\s.-]+", "_", name.strip().lower())
+    return norm in PII_FIELD_NAMES
+
+
+def _is_non_empty_value(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, dict)):
+        return bool(value)
+    return True
+
+
+def _has_control_char(text: str) -> bool:
+    return any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in text)
+
+
+def _is_global_unicast_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if (
+        not address.is_global
+        or address.is_multicast
+        or address.is_private
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_reserved
+        or address.is_unspecified
+        or getattr(address, "is_site_local", False)
+    ):
+        return False
+    if isinstance(address, ipaddress.IPv6Address):
+        if (
+            address not in IPV6_GLOBAL_UNICAST
+            or address.scope_id is not None
+            or any(address in net for net in FORBIDDEN_IPV6_NETWORKS)
+            or (
+                address.ipv4_mapped is not None
+                and not _is_global_unicast_ip(address.ipv4_mapped)
+            )
+            or (
+                address.sixtofour is not None
+                and not _is_global_unicast_ip(address.sixtofour)
+            )
+            or address.teredo is not None
+        ):
+            return False
+    return True
 
 
 def _canonical_length_unit(value: Any) -> str | None:
@@ -195,7 +305,20 @@ def _canonical_length_unit(value: Any) -> str | None:
 def _normalize_quantity(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
-    return re.sub(r"[\s-]+", "_", value.strip().lower())
+    return re.sub(r"[\s.-]+", "_", value.strip().lower())
+
+
+def _is_height_quantity(normalized_quantity: str | None) -> bool:
+    if not normalized_quantity:
+        return False
+    if normalized_quantity in HEIGHT_QUANTITIES:
+        return True
+    tokens = [tok for tok in normalized_quantity.split("_") if tok]
+    if any(tok in HEIGHT_QUANTITY_TOKENS for tok in tokens):
+        return True
+    if any(sub in normalized_quantity for sub in HEIGHT_QUANTITY_SUBSTRINGS):
+        return True
+    return False
 
 
 def _format_json_path(parts: list[Any] | tuple[Any, ...]) -> str:
@@ -203,9 +326,75 @@ def _format_json_path(parts: list[Any] | tuple[Any, ...]) -> str:
     for part in parts:
         if isinstance(part, int):
             out += f"[{part}]"
-        else:
+        elif isinstance(part, str) and (
+            part in ("<redacted>", "<non-str-key>")
+            or (SAFE_DUP_KEY_RE.fullmatch(part) and not _has_private_content(part))
+        ):
             out += f".{part}"
+        else:
+            out += ".<redacted>"
     return out
+
+
+def _format_schema_error(err: Any) -> str:
+    """Format a jsonschema ValidationError without echoing untrusted raw instance values."""
+    validator = err.validator
+    if validator == "required":
+        return _scrub(err.message)
+    if validator == "additionalProperties":
+        if isinstance(err.instance, dict) and isinstance(err.schema, dict):
+            allowed = set(err.schema.get("properties", {}).keys())
+            extras = [k for k in err.instance.keys() if k not in allowed]
+            safe_extras = sorted(
+                {
+                    k
+                    if (
+                        isinstance(k, str)
+                        and SAFE_DUP_KEY_RE.fullmatch(k)
+                        and not _has_private_content(k)
+                        and re.sub(r"[\s-]+", "_", k.strip().lower()) not in CREDENTIAL_KEY_NAMES
+                    )
+                    else "<redacted>"
+                    for k in extras
+                }
+            )
+            if safe_extras:
+                return f"additional properties are not allowed ({', '.join(safe_extras)})"
+        return "additional properties are not allowed"
+    if validator == "type":
+        return f"value has invalid type (expected {err.validator_value})"
+    if validator == "pattern":
+        return "value does not match required pattern"
+    if validator == "enum":
+        return "value is not an allowed value"
+    if validator == "const":
+        return f"value must equal {err.validator_value!r}"
+    if validator in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"):
+        return f"value violates {validator} ({err.validator_value})"
+    if validator in ("minItems", "maxItems"):
+        return f"array length violates {validator} ({err.validator_value})"
+    if validator == "uniqueItems":
+        return "array items must be unique"
+    if validator == "items":
+        return "unexpected additional array items"
+    if validator == "minProperties":
+        return f"object must have at least {err.validator_value} properties"
+    if validator == "format":
+        return f"value is not a valid {err.validator_value!r}"
+    if validator == "dependentRequired":
+        if isinstance(err.instance, dict) and isinstance(err.validator_value, dict):
+            missing: list[str] = []
+            for prop, deps in err.validator_value.items():
+                if prop in err.instance:
+                    for dep in deps:
+                        if dep not in err.instance:
+                            missing.append(f"{dep!r} is required when {prop!r} is present")
+            if missing:
+                return "; ".join(missing)
+        return "missing required dependent property"
+    if validator in ("oneOf", "anyOf"):
+        return f"value does not satisfy schema {validator} constraint"
+    return f"value failed schema {validator} validation"
 
 
 def _parse_utc_timestamp(value: Any) -> dt.datetime | None:
@@ -283,11 +472,7 @@ def _validate_public_url(
     if not isinstance(url, str) or not url:
         errors.append(f"{path_prefix}: url: must be a non-empty https:// string")
         return None
-    if (
-        any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url)
-        or "\\" in url
-        or "\0" in url
-    ):
+    if any(ch.isspace() for ch in url) or _has_control_char(url) or "\\" in url or "\0" in url:
         errors.append(
             f"{path_prefix}: url: contains forbidden whitespace, control character, backslash, or NUL"
         )
@@ -302,6 +487,10 @@ def _validate_public_url(
         errors.append(f"{path_prefix}: url: must use https:// scheme")
     if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
         errors.append(f"{path_prefix}: url: embedded credentials are forbidden")
+
+    hostport = parsed.netloc.rsplit("@", 1)[-1]
+    if hostport.endswith(":"):
+        errors.append(f"{path_prefix}: url: empty port specification is forbidden")
 
     try:
         port = parsed.port
@@ -341,18 +530,21 @@ def _validate_public_url(
                         f"{path_prefix}: url: must use a valid public DNS hostname"
                     )
         else:
-            is_forbidden_ip = not address.is_global
-            if isinstance(address, ipaddress.IPv6Address):
-                if (
-                    address.scope_id is not None
-                    or any(address in net for net in FORBIDDEN_IPV6_NETWORKS)
-                    or (address.ipv4_mapped is not None and not address.ipv4_mapped.is_global)
-                    or (address.sixtofour is not None and not address.sixtofour.is_global)
-                    or address.teredo is not None
-                ):
-                    is_forbidden_ip = True
-            if is_forbidden_ip:
+            if host_lower.endswith("."):
+                errors.append(
+                    f"{path_prefix}: url: malformed IP literal with trailing dot is forbidden"
+                )
+            elif not _is_global_unicast_ip(address):
                 errors.append(f"{path_prefix}: url: non-global IP addresses are forbidden")
+
+    # Town-specific restricted/candidate storage bucket isolation applies to ALL URLs.
+    if host_norm:
+        for lbl in (lbl for lbl in host_norm.split(".") if lbl):
+            if any(bucket in lbl for bucket in FORBIDDEN_BUCKET_LABELS):
+                errors.append(
+                    f"{path_prefix}: url: URLs cannot reference restricted or candidate storage bucket hostname"
+                )
+                break
 
     decoded_path, path_converged = _decode_path_fully(parsed.path)
     decoded_url, url_converged = _decode_path_fully(url)
@@ -360,6 +552,25 @@ def _validate_public_url(
         errors.append(
             f"{path_prefix}: url: excessive nested percent-encoding is forbidden"
         )
+
+    if _has_control_char(decoded_url) or _has_control_char(decoded_path):
+        errors.append(
+            f"{path_prefix}: url: percent-decoded control characters or NUL bytes are forbidden"
+        )
+
+    raw_segments = [seg.lower() for seg in parsed.path.split("/") if seg]
+    decoded_segments = [seg.lower() for seg in decoded_path.split("/") if seg]
+    seen_bucket_seg = False
+    for seg_list in (raw_segments, decoded_segments):
+        if seen_bucket_seg:
+            break
+        for seg in seg_list:
+            if seg in FORBIDDEN_BUCKET_LABELS:
+                errors.append(
+                    f"{path_prefix}: url: URLs cannot reference restricted or candidate storage bucket segment {seg!r}"
+                )
+                seen_bucket_seg = True
+                break
 
     if _has_path_traversal(parsed.path, decoded_path):
         errors.append(f"{path_prefix}: url: path traversal segments ('..') are forbidden")
@@ -402,12 +613,19 @@ def _validate_crs_code(code: Any, path_prefix: str, errors: list[str]) -> None:
         return
     match = CRS_RE.fullmatch(code)
     if not match:
-        errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>', got {_safe_repr(code)}")
+        if len(code) > 64:
+            errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>'")
+        else:
+            errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>', got {_safe_repr(code)}")
         return
-    epsg_int = int(match.group(1))
+    digits = match.group(1)
+    if len(digits) > 9:
+        errors.append(f"{path_prefix}: crs: unknown EPSG code")
+        return
     try:
+        epsg_int = int(digits)
         crs = CRS.from_epsg(epsg_int)
-    except CRSError:
+    except (CRSError, ValueError, OverflowError):
         errors.append(f"{path_prefix}: crs: unknown EPSG code {_safe_repr(code)}")
         return
     if not (crs.is_geographic or crs.is_projected):
@@ -434,12 +652,24 @@ def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
                     errors.append(f"{path_str}: type: object keys must be strings")
                     children.append((value, [*path, "<non-str-key>"]))
                     continue
+                norm_key = re.sub(r"[\s-]+", "_", key.strip().lower())
+                key_non_converging = "%" in key and not _decode_path_fully(key)[1]
                 if "\0" in key:
                     privacy_errors.append(f"{path_str}: privacy: NUL byte detected in object key")
                     children.append((value, [*path, "<redacted>"]))
                 elif _has_private_content(key):
                     privacy_errors.append(
                         f"{path_str}: privacy: possible private path, credential, or PII detected in key"
+                    )
+                    children.append((value, [*path, "<redacted>"]))
+                elif key_non_converging:
+                    privacy_errors.append(
+                        f"{path_str}: privacy: excessive nested percent-encoding detected in key (redacted)"
+                    )
+                    children.append((value, [*path, "<redacted>"]))
+                elif norm_key in CREDENTIAL_KEY_NAMES and _is_non_empty_value(value):
+                    privacy_errors.append(
+                        f"{path_str}: privacy: possible credential object key detected (redacted)"
                     )
                     children.append((value, [*path, "<redacted>"]))
                 else:
@@ -469,6 +699,10 @@ def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
             elif _has_private_content(node):
                 privacy_errors.append(
                     f"{path_str}: privacy: possible private path, credential, or PII detected"
+                )
+            elif "%" in node and not _decode_path_fully(node)[1]:
+                privacy_errors.append(
+                    f"{path_str}: privacy: excessive nested percent-encoding detected (redacted)"
                 )
     return privacy_errors
 
@@ -576,6 +810,17 @@ def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -
             f"{path_prefix}.grid.byte_order: multi-byte binary dtype {_safe_repr(dtype)} "
             f"cannot use byte_order 'none'"
         )
+
+    if "units" in grid:
+        grid_units = grid["units"]
+        if not _is_known(grid_units):
+            errors.append(
+                f"{path_prefix}.grid.units: must be a known, non-placeholder unit string"
+            )
+        elif grid_units != grid_units.strip():
+            errors.append(
+                f"{path_prefix}.grid.units: leading or trailing whitespace is not allowed"
+            )
 
     if "nodata" in asset:
         nodata = asset["nodata"]
@@ -734,25 +979,12 @@ def _validate_asset(
         raw_segments = [seg.lower() for seg in parsed_url.path.split("/") if seg]
         decoded_segments = [seg.lower() for seg in decoded_path.split("/") if seg]
         if delivery_mode == "hosted":
-            host_raw = (parsed_url.hostname or "").lower()
-            host_norm = host_raw[:-1] if host_raw.endswith(".") else host_raw
-            host_labels = [lbl for lbl in host_norm.split(".") if lbl]
-            for lbl in host_labels:
-                if (
-                    lbl in FORBIDDEN_HOSTED_HOST_LABELS
-                    or "map-candidates" in lbl
-                    or "map-restricted" in lbl
-                ):
-                    errors.append(
-                        f"{prefix}.url: hosted URLs cannot reference restricted or candidate storage hostname"
-                    )
-                    break
             seen_bad_seg = False
             for seg_list in (raw_segments, decoded_segments):
                 if seen_bad_seg:
                     break
                 for seg in seg_list:
-                    if seg in FORBIDDEN_HOSTED_SEGMENTS:
+                    if seg in FORBIDDEN_HOSTED_SEGMENTS and seg not in FORBIDDEN_BUCKET_LABELS:
                         errors.append(
                             f"{prefix}.url: hosted URLs cannot reference restricted or candidate zone segment {seg!r}"
                         )
@@ -784,7 +1016,8 @@ def _validate_asset(
                 errors.append(
                     f"{prefix}.url: unsupported tile template placeholder(s): {safe_tokens}"
                 )
-            raw_token_set = set(TEMPLATE_TOKEN_RE.findall(url))
+            url_without_fragment = url.split("#", 1)[0]
+            raw_token_set = set(TEMPLATE_TOKEN_RE.findall(url_without_fragment))
             if not (
                 "z" in raw_token_set
                 and "x" in raw_token_set
@@ -830,8 +1063,23 @@ def _validate_asset(
         elif "grid" in asset:
             _validate_grid(asset, prefix, errors)
 
-    if "nodata" in asset and isinstance(asset["nodata"], bool):
-        errors.append(f"{prefix}.nodata: boolean values are not allowed")
+    if "nodata" in asset:
+        nodata_val = asset["nodata"]
+        if isinstance(nodata_val, bool):
+            errors.append(f"{prefix}.nodata: boolean values are not allowed")
+        elif isinstance(nodata_val, str) and not nodata_val.strip():
+            errors.append(f"{prefix}.nodata: string nodata cannot be empty or whitespace-only")
+
+    feature_id_field = asset.get("feature_id_field")
+    if isinstance(feature_id_field, str):
+        if feature_id_field != feature_id_field.strip():
+            errors.append(
+                f"{prefix}.feature_id_field: leading or trailing whitespace is not allowed"
+            )
+        if _is_pii_field_name(feature_id_field):
+            errors.append(
+                f"{prefix}.feature_id_field: prohibited personal/owner field name detected"
+            )
 
     # Units, Quantity & Rights checks
     units = asset.get("units")
@@ -865,7 +1113,7 @@ def _validate_asset(
             _validate_public_url(rights["terms_url"], f"{prefix}.rights.terms_url", errors)
         if isinstance(rights.get("fields"), list):
             for f_idx, field_name in enumerate(rights["fields"]):
-                if isinstance(field_name, str) and field_name.strip().lower() in PII_FIELD_NAMES:
+                if _is_pii_field_name(field_name):
                     errors.append(
                         f"{prefix}.rights.fields[{f_idx}]: prohibited personal/owner field name detected"
                     )
@@ -898,12 +1146,17 @@ def _validate_asset(
             p_ed = parent.get("edition")
             if not isinstance(p_id, str) or not isinstance(p_ed, str):
                 continue
+            parent_format_ok = True
             if not PARENT_ID_RE.fullmatch(p_id):
                 errors.append(f"{prefix}.parents[{p_idx}].id: invalid catalog parent ID format")
+                parent_format_ok = False
             if not PARENT_EDITION_RE.fullmatch(p_ed):
                 errors.append(
                     f"{prefix}.parents[{p_idx}].edition: invalid catalog parent edition format"
                 )
+                parent_format_ok = False
+            if not parent_format_ok:
+                continue
             key = (p_id, p_ed)
             if key in seen_parents:
                 errors.append(
@@ -995,7 +1248,7 @@ def _validate_asset(
     # Vertical datum & height semantics
     contains_height = asset.get("contains_elevation_or_depth")
     normalized_quantity = _normalize_quantity(quantity)
-    quantity_is_height = normalized_quantity in HEIGHT_QUANTITIES
+    quantity_is_height = _is_height_quantity(normalized_quantity)
     parent_has_vertical = any(_has_structured_vertical(rec) for _, _, rec in resolved_parents)
     canonical_unit = _canonical_length_unit(units)
     units_is_length = canonical_unit is not None
@@ -1008,13 +1261,18 @@ def _validate_asset(
         or parent_has_vertical
         or id_has_height_kw
     )
+    parent_vertical_length = parent_has_vertical and units_is_length
 
     if contains_height is False and (
-        fmt == "terrarium" or quantity_is_height or numeric_grid_is_height
+        fmt == "terrarium"
+        or quantity_is_height
+        or numeric_grid_is_height
+        or parent_vertical_length
     ):
         errors.append(
             f"{prefix}.contains_elevation_or_depth: cannot be false on a terrarium, "
-            f"height/depth quantity ({_safe_repr(quantity)}), or height/elevation numeric_grid asset"
+            f"height/depth quantity ({_safe_repr(quantity)}), height/elevation numeric_grid, "
+            f"or length-unit asset referencing a vertical catalog parent"
         )
 
     height_triggered = (
@@ -1022,10 +1280,11 @@ def _validate_asset(
         or quantity_is_height
         or fmt == "terrarium"
         or numeric_grid_is_height
+        or parent_vertical_length
         or (
             contains_height is not False
             and parent_has_vertical
-            and (units_is_length or id_has_height_kw)
+            and id_has_height_kw
         )
     )
 
@@ -1098,7 +1357,7 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
         else:
             for err in schema_errors:
                 jpath = _format_json_path(list(err.path))
-                msg = _scrub(err.message)
+                msg = _scrub(_format_schema_error(err))
                 errors.append(f"{jpath}: schema.{err.validator}: {msg}")
 
     # 3. Top-level strict Python type, ID, date, and timestamp checks
@@ -1146,6 +1405,15 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
                 errors.append(
                     "$.supersedes.sha256: must be a 64-character lowercase hex sha256"
                 )
+        if (
+            isinstance(sup_id, str)
+            and isinstance(sup_ed, str)
+            and sup_id == manifest_id
+            and sup_ed == edition
+        ):
+            errors.append(
+                "$.supersedes: manifest cannot supersede its own (manifest_id, edition)"
+            )
 
     # 4. Catalog parent records loading
     catalog_records: dict[tuple[str, str], dict[str, Any]] | None = None
@@ -1207,7 +1475,11 @@ def _validate_manifest_file_with_count(
 
     resolved_root: Path | str | None = catalog_root
     if resolved_root is None:
-        resolved_root = find_catalog_root(start=file_path.resolve().parent)
+        try:
+            start_dir: Path | None = file_path.resolve().parent
+        except OSError:
+            start_dir = None
+        resolved_root = find_catalog_root(start=start_dir)
 
     errors = validate_manifest(data, catalog_root=resolved_root)
     if errors:

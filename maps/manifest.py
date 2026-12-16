@@ -64,8 +64,35 @@ LENGTH_UNIT_ALIASES: dict[str, str] = {
     "foot": "ft",
     "feet": "ft",
     "ftus": "ftUS",
+    "ft_us": "ftUS",
+    "us_survey_ft": "ftUS",
     "us_survey_foot": "ftUS",
     "us_survey_feet": "ftUS",
+    "survey_foot": "ftUS",
+    "survey_feet": "ftUS",
+    "cm": "cm",
+    "centimeter": "cm",
+    "centimeters": "cm",
+    "centimetre": "cm",
+    "centimetres": "cm",
+    "mm": "mm",
+    "millimeter": "mm",
+    "millimeters": "mm",
+    "millimetre": "mm",
+    "millimetres": "mm",
+    "km": "km",
+    "kilometer": "km",
+    "kilometers": "km",
+    "kilometre": "km",
+    "kilometres": "km",
+    "in": "in",
+    "inch": "in",
+    "inches": "in",
+    "yd": "yd",
+    "yard": "yd",
+    "yards": "yd",
+    "fathom": "fathom",
+    "fathoms": "fathom",
 }
 
 INTEGER_DTYPE_RANGES: dict[str, tuple[int, int]] = {
@@ -133,16 +160,25 @@ def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES)
         raise ManifestLoadError("<file>: file path cannot be empty")
     file_path = Path(path)
     label = file_path.name or "<file>"
-    if file_path.is_symlink():
-        raise ManifestLoadError(f"{label}: symlinks are not allowed")
-    if not file_path.exists():
-        raise ManifestLoadError(f"{label}: file not found")
-    if not file_path.is_file():
-        raise ManifestLoadError(f"{label}: path is not a regular file")
-    size = file_path.stat().st_size
-    if size > max_bytes:
-        raise ManifestLoadError(f"{label}: file size {size} exceeds limit of {max_bytes} bytes")
-    raw = file_path.read_bytes()
+    try:
+        if file_path.is_symlink():
+            raise ManifestLoadError(f"{label}: symlinks are not allowed")
+        if not file_path.exists():
+            raise ManifestLoadError(f"{label}: file not found")
+        if not file_path.is_file():
+            raise ManifestLoadError(f"{label}: path is not a regular file")
+        size = file_path.stat().st_size
+        if size > max_bytes:
+            raise ManifestLoadError(
+                f"{label}: file size {size} exceeds limit of {max_bytes} bytes"
+            )
+        raw = file_path.read_bytes()
+    except ManifestLoadError:
+        raise
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
     if len(raw) > max_bytes:
         raise ManifestLoadError(f"{label}: file size {len(raw)} exceeds limit of {max_bytes} bytes")
     if b"\x00" in raw:
@@ -186,30 +222,50 @@ def _load_schema_cached(resolved_path: Path) -> dict[str, Any]:
 
 def load_schema(schema_path: Path | str = MANIFEST_SCHEMA_PATH) -> dict[str, Any]:
     """Load the map manifest JSON Schema (cached by resolved path)."""
-    resolved = Path(schema_path).resolve()
+    try:
+        resolved = Path(schema_path).resolve()
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
     return _load_schema_cached(resolved)
 
 
 def _is_full_catalog_root(directory: Path) -> bool:
-    return (directory / "products").is_dir() and (
-        directory / "schemas" / "v1" / "record.schema.json"
-    ).is_file()
+    try:
+        return (directory / "products").is_dir() and (
+            directory / "schemas" / "v1" / "record.schema.json"
+        ).is_file()
+    except OSError:
+        return False
 
 
 def _is_catalog_root(directory: Path) -> bool:
-    return (directory / "products").is_dir() or (
-        directory / "releases" / "v1" / "index.json"
-    ).is_file()
+    try:
+        return (directory / "products").is_dir() or (
+            directory / "releases" / "v1" / "index.json"
+        ).is_file()
+    except OSError:
+        return False
 
 
 def find_catalog_root(start: Path | str | None = None) -> Path | None:
     """Locate the enclosing data-catalog root directory, if present."""
     seeds: list[Path] = []
     if start is not None:
-        resolved = Path(start).resolve()
-        seeds.append(resolved if resolved.is_dir() else resolved.parent)
-    seeds.append(Path.cwd().resolve())
-    seeds.append(DEFAULT_CATALOG_ROOT.resolve())
+        try:
+            resolved = Path(start).resolve()
+            seeds.append(resolved if resolved.is_dir() else resolved.parent)
+        except OSError:
+            pass
+    try:
+        seeds.append(Path.cwd().resolve())
+    except OSError:
+        pass
+    try:
+        seeds.append(DEFAULT_CATALOG_ROOT.resolve())
+    except OSError:
+        pass
 
     for seed in seeds:
         ancestors = (seed, *seed.parents)
@@ -231,15 +287,38 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
         raise ManifestLoadError("Catalog root path cannot be empty or whitespace")
     root = Path(catalog_root)
     root_label = root.name or "<catalog_root>"
-    if not root.is_dir():
+    try:
+        root_is_dir = root.is_dir()
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+    if not root_is_dir:
         raise ManifestLoadError(f"Catalog root is not a directory: {root_label}")
 
     products_dir = root / "products"
-    if products_dir.is_dir():
+    try:
+        has_products = products_dir.is_dir()
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+    if has_products:
         records: dict[tuple[str, str], dict[str, Any]] = {}
-        for path in sorted(products_dir.rglob("records/*/*.json")):
-            if not path.is_file():
-                continue
+        try:
+            candidate_paths = sorted(products_dir.rglob("records/*/*.json"))
+        except OSError as exc:
+            raise ManifestLoadError(
+                f"Unable to read file ({exc.strerror or type(exc).__name__})"
+            ) from exc
+        for path in candidate_paths:
+            try:
+                if not path.is_file():
+                    continue
+            except OSError as exc:
+                raise ManifestLoadError(
+                    f"Unable to read file ({exc.strerror or type(exc).__name__})"
+                ) from exc
             rel = path.relative_to(products_dir)
             rel_parts = rel.parts
             if len(rel_parts) != 4 or rel_parts[1] != "records":
@@ -258,7 +337,13 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
         return records
 
     release_index = root / "releases" / "v1" / "index.json"
-    if release_index.is_file():
+    try:
+        has_release_index = release_index.is_file()
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+    if has_release_index:
         payload = load_json_strict(release_index)
         if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
             raise ManifestLoadError("releases/v1/index.json: invalid release index format")

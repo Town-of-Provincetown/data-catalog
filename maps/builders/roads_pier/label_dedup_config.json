@@ -1,0 +1,216 @@
+{
+  "label_layers": [
+    {
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "cls"
+          ],
+          "route6"
+        ],
+        [
+          "has",
+          "name"
+        ]
+      ],
+      "id": "local-roads-label-route6",
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 420,
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-max-angle": 30,
+        "text-padding": 6
+      },
+      "maxzoom": 17,
+      "minzoom": 11,
+      "source-layer": "roads"
+    },
+    {
+      "filter": [
+        "all",
+        [
+          "in",
+          [
+            "get",
+            "cls"
+          ],
+          [
+            "literal",
+            [
+              "commercial",
+              "arterial"
+            ]
+          ]
+        ],
+        [
+          "has",
+          "name"
+        ]
+      ],
+      "id": "local-roads-label-commercial-arterial",
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 340,
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-max-angle": 30,
+        "text-padding": 5
+      },
+      "maxzoom": 17,
+      "minzoom": 13,
+      "notes": "Deduplicates repeated Commercial St (79 segments) and arterial segments via symbol-spacing and collision avoidance.",
+      "source-layer": "roads"
+    },
+    {
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "cls"
+          ],
+          "local"
+        ],
+        [
+          "has",
+          "name"
+        ]
+      ],
+      "id": "local-roads-label-local",
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 260,
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-max-angle": 30,
+        "text-padding": 4
+      },
+      "maxzoom": 17,
+      "minzoom": 15,
+      "source-layer": "roads"
+    },
+    {
+      "filter": [
+        "has",
+        "name"
+      ],
+      "id": "local-trails-label",
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 360,
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-padding": 5
+      },
+      "maxzoom": 17,
+      "minzoom": 14,
+      "source-layer": "trails"
+    },
+    {
+      "filter": [
+        "has",
+        "name"
+      ],
+      "id": "local-coastal-structures-label",
+      "layout": {
+        "symbol-placement": "point",
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-padding": 4
+      },
+      "maxzoom": 17,
+      "minzoom": 14,
+      "source-layer": "coastal_structures"
+    },
+    {
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "category"
+          ],
+          [
+            "literal",
+            [
+              "pier_deck",
+              "finger_pier",
+              "building",
+              "ferry_barge",
+              "wave_attenuator",
+              "marina_float"
+            ]
+          ]
+        ]
+      ],
+      "id": "local-pier-label",
+      "layout": {
+        "symbol-placement": "point",
+        "text-allow-overlap": false,
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-ignore-placement": false,
+        "text-padding": 6
+      },
+      "maxzoom": 17,
+      "minzoom": 15,
+      "source-layer": "pier"
+    }
+  ],
+  "layer_asset_id": "local.roads-pier",
+  "zoom_handoff_policy": {
+    "handoff_transitions": [
+      {
+        "active_source": "protomaps_ne + local.roads-pier (Route 6 highway shield only)",
+        "suppression_rule": "Suppress local residential and Commercial St street labels below z13 to avoid visual clutter and overlap with regional Protomaps NE labels.",
+        "zoom": "z11-z12"
+      },
+      {
+        "active_source": "local.roads-pier (Route 6, Commercial St, arterials, pier/breakwaters)",
+        "suppression_rule": "Suppress Protomaps NE street labels inside Provincetown bounds at z13+ (matching regional_road_labels_maxzoom=13 / local_road_labels_minzoom=13) so Commercial St (79 MassDOT segments) and Route 6 (38 segments) render from one authoritative source with collision deduplication.",
+        "zoom": "z13-z14"
+      },
+      {
+        "active_source": "local.roads-pier (all road classes, bike trails, pier structures, coastal structures)",
+        "suppression_rule": "Enable local residential street and trail labels with strict text-allow-overlap: false and symbol-spacing >= 260 px; unnamed segments have null name and emit no label.",
+        "zoom": "z15-z17"
+      }
+    ],
+    "local_road_labels_maxzoom": 17,
+    "local_road_labels_minzoom": 13,
+    "regional_basemap_source": "protomaps_ne",
+    "regional_road_labels_maxzoom": 13
+  }
+}

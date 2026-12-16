@@ -1,0 +1,208 @@
+{
+  "bce_pier_control_network": {
+    "count": 9,
+    "max_error_ft": 0.0172,
+    "points": [
+      {
+        "dx_pier_ft": -0.0056,
+        "dz_station_ft": -0.0032,
+        "id": "ctrl_A",
+        "residual_ft": 0.0065
+      },
+      {
+        "dx_pier_ft": 0.0069,
+        "dz_station_ft": -0.0099,
+        "id": "ctrl_B",
+        "residual_ft": 0.0121
+      },
+      {
+        "dx_pier_ft": -0.0132,
+        "dz_station_ft": -0.0019,
+        "id": "ctrl_C",
+        "residual_ft": 0.0134
+      },
+      {
+        "dx_pier_ft": 0.0169,
+        "dz_station_ft": 0.003,
+        "id": "ctrl_D",
+        "residual_ft": 0.0172
+      },
+      {
+        "dx_pier_ft": 0.0003,
+        "dz_station_ft": -0.0165,
+        "id": "ctrl_E",
+        "residual_ft": 0.0165
+      },
+      {
+        "dx_pier_ft": -0.0063,
+        "dz_station_ft": -0.0026,
+        "id": "ctrl_F",
+        "residual_ft": 0.0068
+      },
+      {
+        "dx_pier_ft": 0.0124,
+        "dz_station_ft": -0.0099,
+        "id": "ctrl_G",
+        "residual_ft": 0.0159
+      },
+      {
+        "dx_pier_ft": 0.0,
+        "dz_station_ft": -0.0117,
+        "id": "ctrl_H",
+        "residual_ft": 0.0117
+      },
+      {
+        "dx_pier_ft": 0.0097,
+        "dz_station_ft": -0.0024,
+        "id": "ctrl_I",
+        "residual_ft": 0.01
+      }
+    ],
+    "rmse_ft": 0.0128,
+    "tolerance_ft": 0.05,
+    "within_tolerance": true
+  },
+  "coastal_structures": [
+    {
+      "category": "breakwater",
+      "centroid_lonlat": [
+        -70.1951918,
+        42.0322997
+      ],
+      "id": "west_end_breakwater",
+      "is_valid": true,
+      "length_ft": 3696.3
+    },
+    {
+      "category": "dike",
+      "centroid_lonlat": [
+        -70.1929842,
+        42.029073
+      ],
+      "id": "long_point_dike",
+      "is_valid": true,
+      "length_ft": 5967.6
+    },
+    {
+      "category": "wharf",
+      "centroid_lonlat": [
+        -70.1837828,
+        42.0491374
+      ],
+      "id": "fishermans_wharf",
+      "is_valid": true,
+      "length_ft": 968.3
+    },
+    {
+      "category": "boatyard",
+      "centroid_lonlat": [
+        -70.1912007,
+        42.045584
+      ],
+      "id": "flyers_boatyard",
+      "is_valid": true,
+      "length_ft": 220.7
+    },
+    {
+      "category": "breakwater",
+      "centroid_lonlat": [
+        -70.1778948,
+        42.0488937
+      ],
+      "id": "harbor_breakwater",
+      "is_valid": true,
+      "length_ft": 2508.8
+    },
+    {
+      "category": "pier",
+      "centroid_lonlat": [
+        -70.188597,
+        42.043509
+      ],
+      "id": "coast_guard_pier",
+      "is_valid": true,
+      "length_ft": 1684.3
+    }
+  ],
+  "crs": "EPSG:2249 <-> EPSG:4326",
+  "crs_round_trip": {
+    "count": 6,
+    "max_error_deg": 5.312e-10,
+    "max_error_ftus": 0.000183,
+    "points": [
+      {
+        "epsg2249_residual_ftus": 0.000103,
+        "epsg4326_residual_deg": 3.772e-10,
+        "id": "macmillan_pier_origin",
+        "name": "MacMillan Pier Origin (Town World Origin)"
+      },
+      {
+        "epsg2249_residual_ftus": 4.8e-05,
+        "epsg4326_residual_deg": 1.716e-10,
+        "id": "macmillan_pier_t_head",
+        "name": "MacMillan Pier T-Head"
+      },
+      {
+        "epsg2249_residual_ftus": 4.2e-05,
+        "epsg4326_residual_deg": 1.234e-10,
+        "id": "town_hall",
+        "name": "Provincetown Town Hall (260 Commercial St)"
+      },
+      {
+        "epsg2249_residual_ftus": 6.9e-05,
+        "epsg4326_residual_deg": 2.17e-10,
+        "id": "long_point_light",
+        "name": "Long Point Light"
+      },
+      {
+        "epsg2249_residual_ftus": 0.000183,
+        "epsg4326_residual_deg": 5.312e-10,
+        "id": "kpvc_airport",
+        "name": "Provincetown Municipal Airport (KPVC)"
+      },
+      {
+        "epsg2249_residual_ftus": 0.00015,
+        "epsg4326_residual_deg": 5.272e-10,
+        "id": "pilgrim_monument",
+        "name": "Pilgrim Monument (1 High Pole Hill Rd)"
+      }
+    ],
+    "rmse_ftus": 0.000112,
+    "tolerance_deg": 1e-07,
+    "tolerance_ftus": 0.001,
+    "within_tolerance": true
+  },
+  "horizontal_unit": "ftUS",
+  "pier_alignment": {
+    "macmillan_pier_origin": {
+      "centroid_tolerance_ft": 250.0,
+      "nearest_centroid_feature_id": "bent_13",
+      "nearest_centroid_ft": 20.0,
+      "nearest_vertex_feature_id": "deck_approach_pier",
+      "nearest_vertex_ft": 9.43,
+      "vertex_tolerance_ft": 15.0,
+      "within_tolerance": true
+    },
+    "macmillan_pier_t_head": {
+      "centroid_tolerance_ft": 250.0,
+      "nearest_centroid_feature_id": "bent_61",
+      "nearest_centroid_ft": 12.16,
+      "nearest_vertex_feature_id": "bent_61",
+      "nearest_vertex_ft": 24.52,
+      "vertex_tolerance_ft": 50.0,
+      "within_tolerance": true
+    }
+  },
+  "proj_grid": "us_noaa_nehpgn.tif",
+  "proj_grid_active": true,
+  "summary": {
+    "expected_precision": "<= 0.001 ftUS CRS round-trip with us_noaa_nehpgn.tif; <= 0.05 ft on BCE 2018 pier control points A-I; <= 15 ft pier origin vertex alignment; <= 50 ft T-head vertex alignment; +/- 10 ft typical MassDOT/OSM street centerline positional accuracy",
+    "max_error": 0.0172,
+    "rmse": 0.0128
+  },
+  "waterfront_streets": {
+    "commercial_st_to_town_hall_ft": 142.23,
+    "expected_precision_ft": "15-150 ft centerline-to-building-centroid",
+    "nearest_feature_id": "md_320244"
+  }
+}

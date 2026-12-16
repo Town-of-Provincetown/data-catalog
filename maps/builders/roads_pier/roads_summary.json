@@ -1,0 +1,69 @@
+{
+  "coastal_structure_ids": [
+    "west_end_breakwater",
+    "long_point_dike",
+    "fishermans_wharf",
+    "flyers_boatyard",
+    "harbor_breakwater",
+    "coast_guard_pier"
+  ],
+  "coastal_structures": 6,
+  "count_parity_exact": true,
+  "edition": "2026-12-16.1",
+  "macmillan_baseline": {
+    "coastal_structures": 6,
+    "pier_bents": 70,
+    "pier_control_points": 9,
+    "pier_decks_and_structures": 14,
+    "pier_features_total": 93,
+    "road_class_counts": {
+      "arterial": 159,
+      "commercial": 79,
+      "local": 453,
+      "route6": 38,
+      "runway": 7,
+      "trail": 49
+    },
+    "road_segments_total": 785
+  },
+  "mode": "live",
+  "oneway_segments": 177,
+  "pier_bents": 70,
+  "pier_category_counts": {
+    "bent_centerline": 70,
+    "building": 2,
+    "control_point": 9,
+    "ferry_barge": 2,
+    "finger_pier": 2,
+    "marina_float": 3,
+    "pier_deck": 4,
+    "wave_attenuator": 1
+  },
+  "pier_control_points": 9,
+  "pier_decks_and_structures": 14,
+  "pier_features_total": 93,
+  "pmtiles": {
+    "layers": [
+      "roads",
+      "trails",
+      "pier",
+      "coastal_structures"
+    ],
+    "maxzoom": 17,
+    "minzoom": 11,
+    "sha256": "76e7e04fc34422ce1af5dbcac77d036afa914dd18059abcb11972d79282317d3",
+    "size_bytes": 443968
+  },
+  "road_class_counts": {
+    "arterial": 159,
+    "commercial": 79,
+    "local": 453,
+    "route6": 38,
+    "runway": 7,
+    "trail": 49
+  },
+  "road_segments_total": 785,
+  "total_road_length_ft": 324108.5,
+  "total_road_miles": 61.384,
+  "unnamed_segments_with_null_name": 175
+}

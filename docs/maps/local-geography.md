@@ -272,3 +272,102 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.elevation \
   --out-dir /tmp/ptown-elevation-out
 ```
 
+---
+
+## `#198` — Roads, Paths, Pier Geometry & Coastal Structures (`maps/builders/roads_pier/`)
+
+### Approved Catalog Parents & Public Upstreams
+
+- **V1 Catalog Parents** (all `status: "approved"`, `rights.access: "public"`,
+  `rights.redistribution: "permitted"`):
+  - `infrastructure.roads@2026-12-14.1` (MassDOT `MassDOTRoads_gdb/FeatureServer/0`,
+    `CITY=242`, plus OpenStreetMap Province Lands trails and KPVC Runway 07/25)
+  - `infrastructure.pier@2026-12-14.1` (`products/pier/data/pier_reference.geojson`,
+    `93` cleared public engineering features: `14` decks/floats/buildings, `70`
+    bent centerlines, and `9` BCE 2018 control points `ctrl_A` through `ctrl_I`)
+  - `coast.structures@2026-12-14.1` (`products/terrain/data/coastal_structures.geojson`,
+    `6` coastal structures: `west_end_breakwater`, `long_point_dike`,
+    `fishermans_wharf`, `flyers_boatyard`, `harbor_breakwater`, `coast_guard_pier`)
+- **Live & Offline Modes**:
+  - `--mode live` fetches live MassDOT Roads (`CITY=242`), MassGIS
+    `Massachusetts_Municipalities_Hosted` (`TOWN_ID=242`), and OpenStreetMap
+    trails/runways via `overpass.openstreetmap.fr` (with fallback to
+    `overpass-api.de` and MassGIS `Bike_Trails`), combined with the approved local
+    pier and coastal structure GeoJSON files.
+  - `--mode offline` reproduces the byte-identical MVT v2.1 PMTiles v3 archive
+    with zero network calls from approved local catalog files and checked-in
+    `maps/builders/roads_pier/roads_pier.geojson`.
+- **Combined Attribution**: `MassDOT · MassGIS · OpenStreetMap contributors (ODbL) · Town of Provincetown Marine Department`.
+
+### Strict Exclusion of Private Infrastructure & Operational Telemetry
+
+- Restricted catalog records `infrastructure.asset-registry@2026-12-14.1` (`22`
+  pier utility assets across electrical, water, sewer, ice, and mechanical
+  systems) and `operations.asset-status@2026-12-14.1` (live pier telemetry relay)
+  are strictly excluded from all `#198` builders, GeoJSON outputs, PMTiles
+  layers, and manifests.
+- Private marina floats (`west_float_1w` through `west_float_10w`), private
+  parcel structures (`deck_mac16_wharf`), private licensee names, and any SCADA
+  or sensor identifiers are filtered at ingestion.
+- Unnamed road and trail segments serialize strictly as JSON `null` for `name`
+  and never emit literal `"undefined"`, `"null"`, `"nan"`, or `"none"` labels.
+
+### Count Parity, Control-Point Residuals & Label Deduplication
+
+- **Exact Count Reconciliation (`maps/builders/roads_pier/roads_summary.json`)**:
+  - **`785`** road, trail, and runway segments (`324,108.5 ft` / `61.384 mi`,
+    `177` one-way segments): `453` `local`, `159` `arterial`, `79` `commercial`,
+    `38` `route6`, `49` `trail`, and `7` `runway` (exact match with MacMillan).
+  - **`70`** as-built MacMillan Pier bent centerlines (`93` public pier features
+    total).
+  - **`6`** coastal structures (`2` breakwaters, `1` dike, `1` wharf, `1`
+    boatyard, `1` USCG pier).
+- **Control-Point Residuals (`maps/builders/roads_pier/residual_report.json`)**:
+  - `EPSG:2249 <-> EPSG:4326` round-trip with dynamically verified
+    `us_noaa_nehpgn.tif` (`proj_grid_active: true`, inspected via active PROJ
+    pipeline / `pyproj.transformer.TransformerGroup`; `--mode live` and
+    `--update-checked-in` fail loudly if the grid is inactive or tolerances
+    fail): `RMSE = 0.000112 ftUS`, max error `0.000183 ftUS` (`<= 0.001 ftUS`
+    tolerance) and `5.312e-10 deg` (`<= 1e-7 deg`).
+  - BCE 2018 Pier Control Network (`ctrl_A`–`ctrl_I`): `RMSE = 0.0128 ft`, max
+    error `0.0172 ft` (`<= 0.05 ft` tolerance).
+  - MacMillan Pier vertex alignment: `9.43 ft` to `macmillan_pier_origin` (`<= 15 ft`
+    tolerance) and `24.52 ft` to `macmillan_pier_t_head` (`<= 50 ft` tolerance).
+  - Commercial St nearest centerline vertex lies `142.23 ft` from Town Hall.
+- **Zoom-Gated Label Deduplication (`maps/builders/roads_pier/label_dedup_config.json`)**:
+  - Multi-layer MVT PMTiles (`z11`–`z17`, layers `roads`, `trails`, `pier`,
+    `coastal_structures`) pairs with regional Protomaps New England tiles:
+    regional street labels suppress at `z13+` (`regional_road_labels_maxzoom:
+    13` / `local_road_labels_minzoom: 13`, MapLibre exclusive `maxzoom`), while
+    `local.roads-pier` activates Route 6 at `z11`, Commercial St and arterials
+    at `z13`, trails and coastal structures (`local-coastal-structures-label`)
+    at `z14`, and local streets plus public pier structures (`local-pier-label`)
+    at `z15`, enforcing `"text-allow-overlap": false`,
+    `"text-ignore-placement": false`, and `symbol-spacing >= 260 px` across line
+    layers so segmented streets (`79` Commercial St segments, `38` Route 6
+    segments) do not duplicate labels.
+- **Hosted Delivery Artifact**:
+  - `editions/local.roads-pier/<edition>/roads-pier.pmtiles` (MVT v2.1,
+    `z11`–`z17`, `443,968 B`, `4` layers).
+- **Known Limitations**:
+  - MassDOT and OSM road centerlines carry typical `+/- 10 ft` positional
+    accuracy and are not survey-grade right-of-way monuments.
+  - Roads, trails, and pier reference geometry are planimetric in `#198`, while
+    the `6` `coastal_structures` features carry USGS 3DEP crest/toe elevation
+    attributes (`elev_min_navd88_ft`, `elev_median_navd88_ft`,
+    `elev_max_navd88_ft`), declared via `contains_elevation_or_depth: true`,
+    `vertical_datum: NAVD88` (`1988`, `ft`, positive up), and all `21` emitted
+    fields in `manifest.json` `rights.fields`. Legacy unverified `4.95 ft` MLW
+    pier drawing offsets remain quarantined (official tidal conversion uses NOAA
+    NWPS `PVHM3` `5.462 ft` NAVD88 above MLLW).
+
+### CLI Usage
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.roads_pier \
+  --mode live \
+  --out-dir /tmp/ptown-roads-pier-out \
+  --cache-dir /tmp/ptown-roads-pier-cache
+```
+
+

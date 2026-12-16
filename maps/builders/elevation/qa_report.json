@@ -1,0 +1,183 @@
+{
+  "artifacts": {
+    "harbor_bathy_bin_bytes": 131072,
+    "harbor_bathy_bin_sha256": "65707b5d288166cb7697388a8c216081af9f78044eab6f1b064ddae3b2209238",
+    "hillshade_pmtiles_bytes": 2504751,
+    "hillshade_pmtiles_sha256": "68c0658a653a61698908c0e6da8bcef64588e4073cc857c7c22291a0aae7398f",
+    "raster_tile_count": 53,
+    "relief_preview_png_bytes": 28339,
+    "relief_preview_png_sha256": "b90168364435d5bdd8afaac6efa7215b99cdf64b67aa52bc955057510c2ed974",
+    "terrarium_pmtiles_bytes": 5040898,
+    "terrarium_pmtiles_sha256": "6a800ddd695d8aaf7c4cb5f348a7fb86ba610ea85633caa4ead58d5c731e0893"
+  },
+  "build_mode": "live",
+  "control_points": [
+    {
+      "coarse_grid_ft": 8.46,
+      "delta_ft": 0.06,
+      "expected_ft": 8.6,
+      "id": "town_hall",
+      "live_3dep_1m_ft": 8.66,
+      "lonlat": [
+        -70.187603005,
+        42.051275625
+      ],
+      "name": "Provincetown Town Hall (260 Commercial St)",
+      "sample_source": "usgs_3dep_1m_live_identify",
+      "sampled_ft": 8.66,
+      "within_1_5ft_tolerance": true
+    },
+    {
+      "coarse_grid_ft": 9.58,
+      "delta_ft": 0.11,
+      "expected_ft": 4.96,
+      "id": "long_point_light",
+      "live_3dep_1m_ft": 5.07,
+      "lonlat": [
+        -70.168635798,
+        42.033131536
+      ],
+      "name": "Long Point Light",
+      "sample_source": "usgs_3dep_1m_live_identify",
+      "sampled_ft": 5.07,
+      "within_1_5ft_tolerance": true
+    },
+    {
+      "coarse_grid_ft": 7.32,
+      "delta_ft": 0.07,
+      "expected_ft": 6.46,
+      "id": "kpvc_airport",
+      "live_3dep_1m_ft": 6.53,
+      "lonlat": [
+        -70.216798372,
+        42.076112796
+      ],
+      "name": "Provincetown Municipal Airport (KPVC)",
+      "sample_source": "usgs_3dep_1m_live_identify",
+      "sampled_ft": 6.53,
+      "within_1_5ft_tolerance": true
+    },
+    {
+      "coarse_grid_ft": 89.94,
+      "delta_ft": 0.11,
+      "expected_ft": 89.95,
+      "id": "pilgrim_monument",
+      "live_3dep_1m_ft": 90.06,
+      "lonlat": [
+        -70.188667588,
+        42.052213062
+      ],
+      "name": "Pilgrim Monument (1 High Pole Hill Rd)",
+      "sample_source": "usgs_3dep_1m_live_identify",
+      "sampled_ft": 90.06,
+      "within_1_5ft_tolerance": true
+    }
+  ],
+  "edition": "2026-12-16.1",
+  "grid_source_mode": "cleared_macmillan_derivatives",
+  "harbor_seabed": {
+    "approved_envelope_navd88_ft": [
+      -155.22,
+      96.4
+    ],
+    "cell_size_ftus": 70.3125,
+    "grid_id": "marine.harbor-depth",
+    "height": 256,
+    "max_navd88_ft": 96.4,
+    "min_navd88_ft": -155.22,
+    "nodata": -32768,
+    "nodata_count": 0,
+    "offset_ft": 0.0,
+    "scale_ft": 0.02,
+    "seabed_samples": [
+      {
+        "delta_vs_live_noaa_ft": 0.03,
+        "elev_navd88_ft": -59.7,
+        "expected_navd88_ft": -59.74,
+        "id": "buoy_g3",
+        "live_noaa_cudem_ft": -59.73,
+        "lonlat": [
+          -70.1741386,
+          42.0408419
+        ],
+        "name": "Provincetown Harbor Lighted Buoy G 3 (Deep Channel)"
+      },
+      {
+        "delta_vs_live_noaa_ft": 0.14,
+        "elev_navd88_ft": -25.26,
+        "expected_navd88_ft": -25.28,
+        "id": "buoy_r4",
+        "live_noaa_cudem_ft": -25.4,
+        "lonlat": [
+          -70.1800916,
+          42.0449452
+        ],
+        "name": "Provincetown Harbor Lighted Buoy R 4 (Inner Fairway)"
+      },
+      {
+        "delta_vs_live_noaa_ft": 0.02,
+        "elev_navd88_ft": -19.08,
+        "expected_navd88_ft": -18.93,
+        "id": "buoy_g1",
+        "live_noaa_cudem_ft": -19.09,
+        "lonlat": [
+          -70.1662518,
+          42.0306778
+        ],
+        "name": "Provincetown Harbor Lighted Buoy G 1 (Outer Approach)"
+      },
+      {
+        "delta_vs_live_noaa_ft": -1.77,
+        "elev_navd88_ft": -20.45,
+        "expected_navd88_ft": -20.45,
+        "id": "macmillan_pier_t_head",
+        "live_noaa_cudem_ft": -18.68,
+        "lonlat": [
+          -70.181316187,
+          42.049564029
+        ],
+        "name": "MacMillan Pier T-Head (Cleared CCS Pier Crop Seabed)"
+      }
+    ],
+    "width": 256
+  },
+  "issue": 199,
+  "max_control_point_delta_ft": 0.11,
+  "max_seam_step_ft": 1.77,
+  "schema_version": 1,
+  "seam_continuity": {
+    "cross_source_max_diff_ft": 1.77,
+    "details": {
+      "harbor_vs_dem_town": {
+        "p95_abs_diff_ft": 6.46,
+        "rmse_ft": 2.813,
+        "samples_compared": 1024
+      },
+      "lod1": {
+        "ew_edges_checked": 9,
+        "ew_max_diff_ft": 0.0,
+        "ns_edges_checked": 8,
+        "ns_max_diff_ft": 0.0,
+        "tile_count": 12
+      },
+      "lod2": {
+        "ew_edges_checked": 12,
+        "ew_max_diff_ft": 0.0,
+        "ns_edges_checked": 10,
+        "ns_max_diff_ft": 0.0,
+        "tile_count": 15
+      },
+      "tile_boundary_max_diff_ft": 0.0
+    },
+    "fusion_note": "USGS 3DEP 1m bare-earth land and NOAA NCEI CUDEM 2021v1 topobathy blend smoothly across [-3.5, +1.5] ft NAVD88; cleared CCS 6-ft MacMillan Pier crop feathers over 24 ft inward into CUDEM.",
+    "tile_boundary_max_diff_ft": 0.0,
+    "tolerance_ft": 5.0,
+    "within_tolerance": true
+  },
+  "vertical_datum": {
+    "datum": "NAVD88",
+    "epoch": "1988",
+    "positive": "up",
+    "units": "ft"
+  }
+}

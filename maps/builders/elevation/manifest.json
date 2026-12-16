@@ -1,0 +1,261 @@
+{
+  "assets": [
+    {
+      "bounds": [
+        -70.258694,
+        42.012046,
+        -70.139311,
+        42.090214
+      ],
+      "contains_elevation_or_depth": true,
+      "crs": "EPSG:3857",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "Numeric Terrarium RGB PNG elevation tiles in NAVD88 meters (elev_m = R*256 + G + B/256 - 32768; nodata = (0,0,0) = -32768 m).",
+      "edition": "2026-12-16.1",
+      "encoding": "terrarium",
+      "format": "terrarium",
+      "id": "terrain.topobathy-terrarium",
+      "kind": "raster",
+      "limitations": [
+        "Not for navigation; use official NOAA ENC charts and USCG Local Notice to Mariners.",
+        "Stored natively in NAVD88 meters; official tidal conversions must apply NOAA NWPS PVHM3 5.462 ft (NAVD88 above MLLW) and never extrapolate the quarantined legacy unverified 4.95 ft MLW pier offset.",
+        "Out-of-coverage pixels encode explicit nodata (-32768 m / RGB 0,0,0) and never substitute 0.0 m."
+      ],
+      "maxzoom": 14,
+      "minzoom": 10,
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      ],
+      "quantity": "elevation",
+      "resolution": {
+        "description": "Derived from cleared 25 ft LOD2 / 62.5 ft LOD1 / 250 ft LOD0 topobathymetry (USGS 3DEP 1m + NOAA CUDEM 2021v1 + cleared CCS pier crop)"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 USGS 3DEP \u00b7 NOAA NCEI CUDEM 2021v1 \u00b7 Center for Coastal Studies",
+        "display_warning": "Fused USGS 3DEP 1m, NOAA CUDEM 2021v1, and cleared pier crop derivative (restricted survey originals excluded). Not for navigation.",
+        "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
+        "redistribution": "permitted"
+      },
+      "sha256": "6a800ddd695d8aaf7c4cb5f348a7fb86ba610ea85633caa4ead58d5c731e0893",
+      "size_bytes": 5040898,
+      "source_editions": [
+        {
+          "provider": "USGS National Geospatial Program",
+          "source": "3DEP 1m MA_CentralEastern_2021_B21 (7 tiles)",
+          "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/MA_CentralEastern_2021_B21/TIFF/",
+          "vintage": "2021"
+        },
+        {
+          "provider": "NOAA NCEI",
+          "source": "CUDEM 2021v1 (1/9 and 1/3 arc-sec, 5 tiles)",
+          "url": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/NCEI_ninth_Topobathy_2014_8483/MA_NH_ME/",
+          "vintage": "2021v1"
+        },
+        {
+          "provider": "Town of Provincetown / Center for Coastal Studies",
+          "source": "Cleared MacMillan Pier 6 ft bathymetry crop derivative",
+          "vintage": "2025-10"
+        }
+      ],
+      "synthetic": false,
+      "tile_size": 256,
+      "title": "Provincetown Fused Topobathymetry Terrarium Elevation (z10-z14)",
+      "units": "m",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/terrain.topobathy-terrarium/2026-12-16.1/topobathy-terrarium.pmtiles",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "Land control points <= 1.5 ft vs 3DEP 1m; seams <= 5.0 ft; legacy unverified 4.95 ft MLW pier offset quarantined",
+        "units": "m"
+      },
+      "working_crs": "EPSG:2249"
+    },
+    {
+      "bounds": [
+        -70.258694,
+        42.012046,
+        -70.139311,
+        42.090214
+      ],
+      "crs": "EPSG:3857",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "256x256 RGBA PNG shaded relief tiles rendered via Horn slope/aspect illumination (azimuth 315 deg, altitude 45 deg) with coastal hypsometric/bathymetric tinting.",
+      "edition": "2026-12-16.1",
+      "encoding": "png",
+      "format": "pmtiles",
+      "id": "terrain.topobathy-hillshade",
+      "kind": "raster",
+      "limitations": [
+        "Visual shaded relief only; not for navigation or elevation measurement.",
+        "Transparent alpha=0 indicates out-of-coverage nodata."
+      ],
+      "maxzoom": 14,
+      "minzoom": 10,
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.elevation"
+        }
+      ],
+      "quantity": "shaded_relief",
+      "resolution": {
+        "description": "256x256 px Web Mercator RGBA PNG shaded relief tiles derived from fused topobathymetry"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 USGS 3DEP \u00b7 NOAA NCEI CUDEM 2021v1 \u00b7 Center for Coastal Studies",
+        "display_warning": "Visual shaded relief derived from fused topobathymetry. Not for navigation.",
+        "license": "CC0-1.0 / Public Open Data Derivatives (Town of Provincetown, USGS, NOAA NCEI)",
+        "redistribution": "permitted"
+      },
+      "sha256": "68c0658a653a61698908c0e6da8bcef64588e4073cc857c7c22291a0aae7398f",
+      "size_bytes": 2504751,
+      "source_editions": [
+        {
+          "provider": "USGS National Geospatial Program",
+          "source": "3DEP 1m MA_CentralEastern_2021_B21",
+          "vintage": "2021"
+        },
+        {
+          "provider": "NOAA NCEI",
+          "source": "CUDEM 2021v1",
+          "vintage": "2021v1"
+        }
+      ],
+      "synthetic": false,
+      "tile_size": 256,
+      "title": "Provincetown Topobathymetry Shaded Relief (z10-z14)",
+      "units": "unitless",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/terrain.topobathy-hillshade/2026-12-16.1/topobathy-hillshade.pmtiles",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "Visual relief derived from fused NAVD88 topobathymetry; not for vertical measurement",
+        "units": "ft"
+      },
+      "working_crs": "EPSG:2249"
+    },
+    {
+      "bounds": [
+        -70.2219,
+        42.01222,
+        -70.154627,
+        42.06237
+      ],
+      "contains_elevation_or_depth": true,
+      "crs": "EPSG:2249",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "256x256 cell-centered Int16 little-endian seabed and shoreline elevation grid (70.3125 ftUS spacing, scale=0.02 ft, nodata=-32768) in NAVD88 feet positive up.",
+      "edition": "2026-12-16.1",
+      "encoding": "raw-binary",
+      "format": "int16-grid",
+      "grid": {
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "byte_order": "little",
+        "cell_size": 70.3125,
+        "dtype": "int16",
+        "height": 256,
+        "offset": 0.0,
+        "origin_convention": "top_left",
+        "origin_x": 1003485.78,
+        "origin_y": 2850356.57,
+        "pixel_registration": "cell_center",
+        "row_major": true,
+        "row_order": "north_to_south",
+        "scale": 0.02,
+        "units": "ftUS",
+        "width": 256
+      },
+      "id": "marine.harbor-depth",
+      "kind": "numeric_grid",
+      "limitations": [
+        "Not for navigation; seabed elevations are stored in NAVD88 feet positive up (submerged seabed values are negative).",
+        "Raw Int16 -32768 represents nodata and must be masked to NaN before applying scale 0.02 ft.",
+        "Legacy unverified 4.95 ft MLW pier sonar offset is quarantined; official tidal datum conversion uses NOAA PVHM3 5.462 ft (NAVD88 above MLLW)."
+      ],
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "marine.harbor-depth"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      ],
+      "quantity": "bathymetry",
+      "resolution": {
+        "units": "ftUS",
+        "value": 70.3125
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 NOAA NCEI CUDEM \u00b7 USGS 3DEP \u00b7 Center for Coastal Studies",
+        "display_warning": "Derived harbor seabed elevation grid in NAVD88 feet (restricted survey originals excluded). Not for navigation.",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "redistribution": "permitted"
+      },
+      "sha256": "65707b5d288166cb7697388a8c216081af9f78044eab6f1b064ddae3b2209238",
+      "size_bytes": 131072,
+      "source_editions": [
+        {
+          "provider": "NOAA NCEI",
+          "source": "CUDEM 2021v1 topobathymetric DEM",
+          "vintage": "2021v1"
+        },
+        {
+          "provider": "USGS National Geospatial Program",
+          "source": "3DEP 1m bare-earth LiDAR",
+          "vintage": "2021"
+        },
+        {
+          "provider": "Town of Provincetown / Center for Coastal Studies",
+          "source": "Cleared MacMillan Pier 6 ft bathymetry crop derivative",
+          "vintage": "2025-10"
+        }
+      ],
+      "synthetic": false,
+      "title": "Provincetown Harbor Seabed Elevation Grid (256x256 Int16 LE, EPSG:2249)",
+      "units": "ft",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/marine.harbor-depth/2026-12-16.1/harbor_bathy.bin",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "Bounded by 70.3125 ftUS grid spacing and CUDEM 2021v1 / cleared pier crop accuracy",
+        "units": "ft"
+      }
+    }
+  ],
+  "catalog_revision": "v1.0.0",
+  "description": "Public fused USGS 3DEP 1m, NOAA NCEI CUDEM 2021v1, and cleared MacMillan Pier crop topobathymetry derivatives published as Terrarium elevation PMTiles, Horn shaded relief PMTiles, and an EPSG:2249 Int16 harbor seabed grid in NAVD88.",
+  "edition": "2026-12-16.1",
+  "manifest_id": "local-elevation",
+  "published_at": "2026-12-16T12:00:00Z",
+  "schema_version": 1,
+  "status": "published",
+  "title": "Provincetown Elevation, Topobathymetry, and Harbor Depth Derivatives"
+}

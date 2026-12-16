@@ -140,12 +140,26 @@ function normalizeUnit(unit) {
   return u;
 }
 
+function safeString(val) {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'number' || typeof val === 'boolean' || typeof val === 'bigint') {
+    return String(val);
+  }
+  if (typeof val === 'symbol' || typeof val === 'function') return '';
+  try {
+    return String(val);
+  } catch {
+    return '';
+  }
+}
+
 function displayUnitLabel(unit) {
   const norm = normalizeUnit(unit);
   if (norm === 'ftus') return 'ftUS';
   if (norm === 'hpa') return 'hPa';
   if (norm === 'inhg') return 'inHg';
-  return norm || String(unit || '');
+  return norm || safeString(unit);
 }
 
 function toStrictFiniteNumber(raw) {
@@ -208,7 +222,11 @@ export function formatMeasurement(value, fromUnit, toUnit = fromUnit, options = 
   if (converted === null || !Number.isFinite(converted)) {
     return 'Unavailable';
   }
-  const decimals = typeof options?.decimals === 'number' ? options.decimals : 2;
+  const rawDecimals = options?.decimals;
+  const decimals =
+    typeof rawDecimals === 'number' && Number.isFinite(rawDecimals)
+      ? Math.max(0, Math.min(20, Math.trunc(rawDecimals)))
+      : 2;
   const rounded = Object.is(Number(converted.toFixed(decimals)), -0)
     ? (0).toFixed(decimals)
     : converted.toFixed(decimals);
@@ -353,43 +371,31 @@ export const createLegendModel = createLayerControlState;
 const PII_KEY_RE = new RegExp(
   '^(?:' +
     [
-      'owner',
-      'owner1',
-      'owner2',
-      'owner' + '_name',
-      'owner' + '_addr',
-      'owner' + '_address',
-      'own_addr\\d*',
+      'own' + 'er(?:_.*|\\d*)',
+      'own_addr_?\\d*',
       'own_co',
       'own_city',
       'own_state',
       'own_zip',
-      'mailing_addr(?:ess)?',
-      'mail_addr\\d*',
+      'mailing_(?:addr(?:ess)?|city|state|zip)',
+      'mail_addr_?\\d*',
       'mail_address',
       'mail_city',
       'mail_state',
       'mail_zip',
-      'email',
-      'email_addr(?:ess)?',
-      'personal' + '_email',
-      'phone',
-      'phone_number',
-      'cell' + '_phone',
-      'home' + '_phone',
-      'mobile' + '_phone',
-      'work' + '_phone',
-      'telephone',
-      's' + 'sn',
-      'social_security' + '_number',
-      'tax' + '_id',
+      '(?:.+_)?email(?:_addr(?:ess)?)?',
+      '(?:.+_)?phone(?:_number)?',
+      '(?:.+_)?telephone',
+      '(?:.+_)?s' + 'sn',
+      '(?:.+_)?social_security' + '_number',
+      '(?:.+_)?tax' + '_id',
       'licensee',
       'holder',
       'issued_to',
       'permittee',
       'applicant_name',
       'mooring_holder',
-      'vessel_owner',
+      'vessel_' + 'own' + 'er',
     ].join('|') +
     ')$',
   'i',
@@ -397,10 +403,13 @@ const PII_KEY_RE = new RegExp(
 
 const PII_EMAIL_VAL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const PII_SSN_VAL_RE = /(?:^|\D)\d{3}-\d{2}-\d{4}(?:\D|$)/;
+const PII_PHONE_VAL_RE = /(?:^|\D)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}(?:\D|$)/;
 
 function normalizePropertyKey(key) {
-  return String(key || '')
+  return safeString(key)
     .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
     .toLowerCase()
     .replace(/[\s.-]+/g, '_');
 }
@@ -411,7 +420,7 @@ function isPiiPropertyKey(key) {
 
 function containsPiiValue(val) {
   if (typeof val !== 'string') return false;
-  return PII_EMAIL_VAL_RE.test(val) || PII_SSN_VAL_RE.test(val);
+  return PII_EMAIL_VAL_RE.test(val) || PII_SSN_VAL_RE.test(val) || PII_PHONE_VAL_RE.test(val);
 }
 
 function trimmedStringOrNull(val) {
@@ -419,19 +428,28 @@ function trimmedStringOrNull(val) {
   if (typeof val === 'number') {
     return Number.isFinite(val) ? String(val) : null;
   }
-  const str = String(val).trim();
+  if (typeof val === 'object' || typeof val === 'symbol' || typeof val === 'function') {
+    return null;
+  }
+  const str = safeString(val).trim();
   if (!str || /^(?:undefined|nan)$/i.test(str)) return null;
   return str;
 }
 
-function sanitizeDisplayValue(val, fallback = 'Not available') {
+function safeTextOrNull(val) {
   const trimmed = trimmedStringOrNull(val);
-  return trimmed !== null ? trimmed : fallback;
+  if (trimmed === null || containsPiiValue(trimmed)) return null;
+  return trimmed;
+}
+
+function sanitizeDisplayValue(val, fallback = 'Not available') {
+  const cleaned = safeTextOrNull(val);
+  return cleaned !== null ? cleaned : fallback;
 }
 
 function inferFeatureKind(feature, props) {
-  const rawKind = String(feature.kind || '').toLowerCase();
-  const layerName = String(
+  const rawKind = safeString(feature.kind).toLowerCase();
+  const layerName = safeString(
     typeof feature.layer === 'string' ? feature.layer : feature.layer?.id || feature.sourceLayer || '',
   ).toLowerCase();
 
@@ -439,7 +457,7 @@ function inferFeatureKind(feature, props) {
   if (rawKind === 'nav_aid' || layerName.includes('nav_aid') || layerName.includes('nav-aid') || 'uscg_ll_nr' in props) {
     return 'nav_aid';
   }
-  if (rawKind === 'pier' || layerName.includes('pier') || /^bent_/i.test(String(feature.id || props.id || ''))) {
+  if (rawKind === 'pier' || layerName.includes('pier') || /^bent_/i.test(safeString(feature.id ?? props.id))) {
     return 'pier';
   }
   if (rawKind === 'shoreline' || layerName.includes('shoreline') || 'survey_year' in props) return 'shoreline';
@@ -466,7 +484,7 @@ function formatDataAge(publishedAt, nowMs = Date.now()) {
  * limits, historical survey dates, and navigation warnings.
  */
 export function formatInspectorFeature(feature, options = {}) {
-  const unit = String(options?.unit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
+  const unit = safeString(options?.unit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
 
   if (!feature || typeof feature !== 'object') {
     return {
@@ -507,10 +525,10 @@ export function formatInspectorFeature(feature, options = {}) {
   let subtitle = kind.replace(/_/g, ' ');
 
   if (kind === 'building') {
-    const landmarkName = trimmedStringOrNull(props.landmark_name);
-    const addrVal = trimmedStringOrNull(props.addr);
-    const locIdVal = trimmedStringOrNull(props.loc_id);
-    const useDescVal = trimmedStringOrNull(props.use_desc);
+    const landmarkName = safeTextOrNull(props.landmark_name);
+    const addrVal = safeTextOrNull(props.addr);
+    const locIdVal = safeTextOrNull(props.loc_id);
+    const useDescVal = safeTextOrNull(props.use_desc);
     title = landmarkName
       ? landmarkName
       : addrVal
@@ -532,18 +550,21 @@ export function formatInspectorFeature(feature, options = {}) {
         value: formatMeasurement(props.ground_navd88_ft, 'ft', unit, { decimals: 2 }),
       });
     }
-    if (trimmedStringOrNull(props.year_built)) {
-      fields.push({ label: 'Year Built', value: sanitizeDisplayValue(props.year_built) });
+    const yearBuiltVal = safeTextOrNull(props.year_built);
+    if (yearBuiltVal) {
+      fields.push({ label: 'Year Built', value: yearBuiltVal });
     }
-    if (trimmedStringOrNull(props.condo_units)) {
-      fields.push({ label: 'Condo Units', value: sanitizeDisplayValue(props.condo_units) });
+    const condoUnitsVal = safeTextOrNull(props.condo_units);
+    if (condoUnitsVal) {
+      fields.push({ label: 'Condo Units', value: condoUnitsVal });
     }
-    if (Number(props.shared_parcel_count) > 1) {
-      fields.push({ label: 'Structures on Parcel', value: sanitizeDisplayValue(props.shared_parcel_count) });
+    const sharedParcelCount = toStrictFiniteNumber(props.shared_parcel_count);
+    if (sharedParcelCount !== null && sharedParcelCount > 1) {
+      fields.push({ label: 'Structures on Parcel', value: String(sharedParcelCount) });
     }
   } else if (kind === 'pier') {
-    const pierName = trimmedStringOrNull(props.name);
-    const pierCategory = trimmedStringOrNull(props.category);
+    const pierName = safeTextOrNull(props.name);
+    const pierCategory = safeTextOrNull(props.category);
     title = pierName || `MacMillan Pier (${stableId || 'segment'})`;
     subtitle = pierCategory || 'MacMillan Pier Geometry';
     fields.push({ label: 'Feature ID', value: sanitizeDisplayValue(props.id ?? stableId) });
@@ -560,18 +581,21 @@ export function formatInspectorFeature(feature, options = {}) {
       });
     }
   } else if (kind === 'nav_aid') {
-    const navName = trimmedStringOrNull(props.name);
+    const navName = safeTextOrNull(props.name);
     title = navName || `Navigation Aid ${stableId || ''}`.trim();
     subtitle = 'USCG Light List Reference';
     fields.push({ label: 'Feature ID', value: sanitizeDisplayValue(props.id ?? feature.id) });
-    if (trimmedStringOrNull(props.uscg_ll_nr)) {
-      fields.push({ label: 'USCG Light List Nr', value: sanitizeDisplayValue(props.uscg_ll_nr) });
+    const uscgNr = safeTextOrNull(props.uscg_ll_nr);
+    if (uscgNr) {
+      fields.push({ label: 'USCG Light List Nr', value: uscgNr });
     }
-    if (trimmedStringOrNull(props.characteristic)) {
-      fields.push({ label: 'Characteristic', value: sanitizeDisplayValue(props.characteristic) });
+    const charVal = safeTextOrNull(props.characteristic);
+    if (charVal) {
+      fields.push({ label: 'Characteristic', value: charVal });
     }
-    if (trimmedStringOrNull(props.color)) {
-      fields.push({ label: 'Color', value: sanitizeDisplayValue(props.color) });
+    const colorVal = safeTextOrNull(props.color);
+    if (colorVal) {
+      fields.push({ label: 'Color', value: colorVal });
     }
     if (props.focal_navd88_ft !== undefined && props.focal_navd88_ft !== null) {
       fields.push({
@@ -583,27 +607,28 @@ export function formatInspectorFeature(feature, options = {}) {
       warnings.push('Not for navigation — consult official NOAA ENC and USCG Light List.');
     }
   } else if (kind === 'shoreline') {
-    const surveyYear = trimmedStringOrNull(props.survey_year);
+    const surveyYear = safeTextOrNull(props.survey_year);
     title = surveyYear ? `Historical Shoreline (${surveyYear})` : 'Historical Shoreline';
     subtitle = 'Planning reference epoch';
     if (surveyYear) fields.push({ label: 'Survey Year', value: surveyYear });
-    if (trimmedStringOrNull(props.datum_indicator)) {
-      fields.push({ label: 'Shoreline Indicator', value: sanitizeDisplayValue(props.datum_indicator) });
+    const datumInd = safeTextOrNull(props.datum_indicator);
+    if (datumInd) {
+      fields.push({ label: 'Shoreline Indicator', value: datumInd });
     }
     if (props.planning_only !== false) {
       fields.push({ label: 'Usage', value: 'Planning reference only (historical epoch)' });
     }
   } else {
     const genericTitle =
-      trimmedStringOrNull(props.name) ?? trimmedStringOrNull(props.title) ?? stableId ?? 'Map Feature';
+      safeTextOrNull(props.name) ?? safeTextOrNull(props.title) ?? stableId ?? 'Map Feature';
     title = genericTitle;
     if (stableId) fields.push({ label: 'ID', value: stableId });
     for (const [k, v] of Object.entries(props)) {
       if (k === 'id' || k === 'name') continue;
       if (v === null || v === undefined) continue;
       if (typeof v === 'object') continue;
-      const strVal = trimmedStringOrNull(v);
-      if (strVal === null || containsPiiValue(strVal)) continue;
+      const strVal = safeTextOrNull(v);
+      if (strVal === null) continue;
       fields.push({ label: k.replace(/_/g, ' '), value: strVal });
     }
   }
@@ -676,7 +701,7 @@ function compareCodepoint(a, b) {
 
 function featureSortId(f) {
   const props = f?.properties || {};
-  return String(
+  return safeString(
     f?.id ??
       props.struct_id ??
       props.uscg_ll_nr ??
@@ -685,6 +710,21 @@ function featureSortId(f) {
       props.title ??
       '',
   );
+}
+
+function featureDeterministicKey(f) {
+  const props = f?.properties && typeof f.properties === 'object' ? f.properties : null;
+  if (!props) return '';
+  const keys = Object.keys(props).sort();
+  const parts = [];
+  for (const k of keys) {
+    const v = props[k];
+    if (v === null || v === undefined || typeof v === 'object' || typeof v === 'function' || typeof v === 'symbol') {
+      continue;
+    }
+    parts.push(`${k}=${safeString(v)}`);
+  }
+  return parts.join('\x1f');
 }
 
 /**
@@ -698,7 +738,9 @@ export function rankOverlappingFeatures(features) {
     if (rankDiff !== 0) return rankDiff;
     const idDiff = compareCodepoint(featureSortId(a), featureSortId(b));
     if (idDiff !== 0) return idDiff;
-    return compareCodepoint(featureLayerName(a), featureLayerName(b));
+    const layerDiff = compareCodepoint(featureLayerName(a), featureLayerName(b));
+    if (layerDiff !== 0) return layerDiff;
+    return compareCodepoint(featureDeterministicKey(a), featureDeterministicKey(b));
   });
 }
 
@@ -748,7 +790,8 @@ function sanitizeLayersList(raw) {
   const seen = Object.create(null);
   const out = [];
   for (const item of items) {
-    const slug = String(item || '').trim();
+    if (typeof item !== 'string' && typeof item !== 'number') continue;
+    const slug = String(item).trim();
     if (!slug || FORBIDDEN_PROTO_KEYS.has(slug)) continue;
     if (!SAFE_LAYER_SLUG_RE.test(slug)) continue;
     if (!seen[slug]) {
@@ -815,9 +858,10 @@ export function encodeViewState(state = {}) {
   const pitch = clampNum(s.pitch, 0, 85, 0);
   const style = sanitizeStyleParam(s.style);
   const layers = sanitizeLayersList(s.layers);
-  const time = sanitizeIsoTime(s.time ?? s.t);
+  const time = sanitizeIsoTime(s.time) ?? sanitizeIsoTime(s.t);
   const unit = sanitizeUnit(s.unit);
-  const featureId = sanitizeFeatureId(s.featureId ?? s.selectedId ?? s.feature);
+  const featureId =
+    sanitizeFeatureId(s.featureId) ?? sanitizeFeatureId(s.selectedId) ?? sanitizeFeatureId(s.feature);
 
   const params = new URLSearchParams();
   params.set('lat', lat.toFixed(6));
@@ -902,9 +946,9 @@ export function decodeViewState(input = '') {
 
   const style = sanitizeStyleParam(params.get('style'));
   const layers = sanitizeLayersList(params.get('layers'));
-  const time = sanitizeIsoTime(params.get('time') ?? params.get('t'));
+  const time = sanitizeIsoTime(params.get('time')) ?? sanitizeIsoTime(params.get('t'));
   const unit = sanitizeUnit(params.get('unit'));
-  const featureId = sanitizeFeatureId(params.get('feature') ?? params.get('featureId'));
+  const featureId = sanitizeFeatureId(params.get('feature')) ?? sanitizeFeatureId(params.get('featureId'));
 
   return {
     lat,

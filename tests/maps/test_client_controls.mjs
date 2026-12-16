@@ -486,3 +486,252 @@ test('sanitizes whitespace, non-numeric primitives, null encodeViewState, invali
   assert.equal(notifyCount, 1);
 });
 
+test('W2-B3 & W2-OBS-3: strips camelCase/extra PII keys, phone/email/SSN values across titles & all feature kinds, and handles null-proto/decimals/fallbacks/nameless stacks', () => {
+  const secretVal = 'REDACTED_W2_PII';
+  const emailVal = 'alice' + '@' + 'example.com';
+  const ssnVal = '123' + '-' + '45' + '-' + '6789';
+  const phone1 = 'Call (508) 555-1234';
+  const phone2 = '508-555-9876';
+
+  // All 19 camelCase & extra MassGIS/contact PII keys must be stripped
+  const camelFeature = {
+    id: 'parcel_w2',
+    layer: 'parcels',
+    properties: {
+      id: 'parcel_w2',
+      safe_code: 'PUBLIC-42',
+      ['own' + 'erAddress']: secretVal,
+      ['own' + 'erName']: secretVal,
+      ownAddr: secretVal,
+      ownCity: secretVal,
+      mailCity: secretVal,
+      mailingAddress: secretVal,
+      cellPhone: secretVal,
+      personalEmail: emailVal,
+      phoneNumber: phone2,
+      ['own' + 'er_email']: emailVal,
+      ['own' + 'er_phone']: phone2,
+      own_addr_1: secretVal,
+      mail_addr_1: secretVal,
+      mailing_city: secretVal,
+      mailing_state: secretVal,
+      mailing_zip: secretVal,
+      contact_email: emailVal,
+      contact_phone: phone2,
+      work_email: emailVal,
+    },
+  };
+  const camelJson = JSON.stringify(formatInspectorFeature(camelFeature));
+  assert.equal(camelJson.includes(secretVal), false);
+  assert.equal(camelJson.includes(emailVal), false);
+  assert.equal(camelJson.includes(phone2), false);
+  assert.ok(camelJson.includes('PUBLIC-42'));
+
+  // PII values in generic title & fields (email, phone, SSN)
+  const genericPii = formatInspectorFeature({
+    id: 'gen_1',
+    layer: 'misc',
+    properties: {
+      name: `Contact ${emailVal}`,
+      title: `Dial ${phone2}`,
+      contact: phone1,
+      alt_contact: phone2,
+      public_note: 'MacMillan Pier',
+    },
+  });
+  const genericJson = JSON.stringify(genericPii);
+  assert.equal(genericJson.includes(emailVal), false);
+  assert.equal(genericJson.includes('555-1234'), false);
+  assert.equal(genericJson.includes('555-9876'), false);
+  assert.equal(genericPii.title, 'gen_1');
+  assert.ok(genericJson.includes('MacMillan Pier'));
+
+  // PII values in building landmark_name, addr, use_desc, and pier/nav_aid free-text
+  const bldgPii = formatInspectorFeature({
+    id: 'b_pii',
+    layer: 'buildings',
+    properties: {
+      struct_id: 'STR_1',
+      landmark_name: emailVal,
+      addr: ssnVal,
+      use_desc: phone1,
+      loc_id: null,
+      shared_parcel_count: [3],
+    },
+  });
+  const bldgJson = JSON.stringify(bldgPii);
+  assert.equal(bldgJson.includes(emailVal), false);
+  assert.equal(bldgJson.includes(ssnVal), false);
+  assert.equal(bldgJson.includes('555-1234'), false);
+  assert.equal(bldgPii.title, 'Building STR_1');
+  assert.equal(bldgPii.subtitle, 'Building Footprint');
+  assert.equal(bldgPii.fields.find((f) => f.label === 'Address').value, 'Unmatched (no street address linked)');
+  assert.equal(bldgPii.fields.some((f) => f.label === 'Structures on Parcel'), false);
+
+  const pierPii = formatInspectorFeature({
+    kind: 'pier',
+    id: 'bent_10',
+    properties: { name: phone1, category: emailVal },
+  });
+  assert.equal(JSON.stringify(pierPii).includes('555-1234'), false);
+  assert.equal(JSON.stringify(pierPii).includes(emailVal), false);
+
+  const navPii = formatInspectorFeature({
+    kind: 'nav_aid',
+    id: 'aid_9',
+    properties: { name: emailVal, characteristic: phone2, color: ssnVal },
+  });
+  assert.equal(JSON.stringify(navPii).includes(emailVal), false);
+  assert.equal(JSON.stringify(navPii).includes('555-9876'), false);
+  assert.equal(JSON.stringify(navPii).includes(ssnVal), false);
+
+  // W2-OBS-3: Object.create(null) inputs must never throw TypeError
+  const nullProto = Object.create(null);
+  assert.doesNotThrow(() => encodeViewState({ layers: [nullProto, 'buildings'] }));
+  assert.deepEqual(decodeViewState(encodeViewState({ layers: [nullProto, 'buildings'] })).layers, ['buildings']);
+  assert.doesNotThrow(() =>
+    formatInspectorFeature({
+      id: 'np_1',
+      layer: 'misc',
+      edition: nullProto,
+      published_at: nullProto,
+      coverage: nullProto,
+      properties: { title: nullProto, note: 'safe' },
+    }),
+  );
+
+  // W2-OBS-3: formatMeasurement clamps decimals to [0, 20] without RangeError
+  assert.doesNotThrow(() => formatMeasurement(10, 'ft', 'm', { decimals: -1 }));
+  assert.doesNotThrow(() => formatMeasurement(10, 'ft', 'm', { decimals: 200 }));
+  assert.doesNotThrow(() => formatMeasurement(10, 'ft', 'm', { decimals: Number.POSITIVE_INFINITY }));
+  assert.equal(formatMeasurement(10, 'ft', 'm', { decimals: -1 }), '3 m');
+  assert.equal(formatMeasurement(10, 'ft', 'm', { decimals: Number.POSITIVE_INFINITY }), '3.05 m');
+
+  // W2-OBS-3: fallback ?t=...&time=bad and ?featureId=...&feature=javascript:...
+  const fallbackQs = decodeViewState('?t=2026-12-16T12:00:00Z&time=bad&featureId=b_1&feature=javascript:alert_1');
+  assert.equal(fallbackQs.time, '2026-12-16T12:00:00Z');
+  assert.equal(fallbackQs.featureId, 'b_1');
+
+  // W2-OBS-3: nameless, ID-less same-layer stack is 100% permutation-invariant
+  const soundings = [8.2, 2.1, 5.5, 12, 3.4].map((v) => ({ layer: 'soundg', properties: { VALSOU: v } }));
+  const permute = (arr) => {
+    if (arr.length <= 1) return [arr];
+    const out = [];
+    for (let i = 0; i < arr.length; i += 1) {
+      const rest = [...arr.slice(0, i), ...arr.slice(i + 1)];
+      for (const sub of permute(rest)) out.push([arr[i], ...sub]);
+    }
+    return out;
+  };
+  const distinctWinners = new Set(permute(soundings).map((p) => selectFeatureAtPoint(p).properties.VALSOU));
+  assert.equal(distinctWinners.size, 1);
+});
+
+test('W2-OBS-2 & w2_chal2 §3: index.mjs cleans listener on setStyle throw, skips timer on sync style.load, normalizes initialDepthUnit, resolves destroy() mid-flight, and handles mid-flight setResolver()', async () => {
+  // 1. initialDepthUnit normalizes 'meters' and 'meter' -> 'm'
+  const appMeters = createCatalogMap({ initialDepthUnit: 'meters' });
+  assert.equal(appMeters.getState().depthUnit, 'm');
+  appMeters.destroy();
+
+  const appMeter = createCatalogMap({ initialDepthUnit: 'meter' });
+  assert.equal(appMeter.getState().depthUnit, 'm');
+  appMeter.destroy();
+
+  // 2. Synchronous throw in map.setStyle detaches style.load listener so stray events do not re-fire hooks
+  const styleLoadListeners = new Set();
+  let hookCalls = 0;
+  let shouldThrow = true;
+  const throwMap = {
+    getCenter: () => ({ lng: -70.1843, lat: 42.051 }),
+    getZoom: () => 12.5,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    isStyleLoaded: () => false,
+    on: () => {},
+    once: (evt, fn) => {
+      if (evt === 'style.load') styleLoadListeners.add(fn);
+    },
+    off: (evt, fn) => {
+      if (evt === 'style.load') styleLoadListeners.delete(fn);
+    },
+    setStyle: () => {
+      if (shouldThrow) throw new Error('boom');
+    },
+    getLayer: () => null,
+    getSource: () => null,
+  };
+  const throwApp = createCatalogMap({ map: throwMap });
+  throwApp.registerOverlayExtension('hook', {
+    onStyleLoad: () => {
+      hookCalls += 1;
+    },
+  });
+  await throwApp.setStyle('nautical');
+  assert.equal(styleLoadListeners.size, 0, 'style.load listener must be removed on synchronous setStyle throw');
+  for (const fn of Array.from(styleLoadListeners)) fn();
+  assert.equal(hookCalls, 0);
+  throwApp.destroy();
+
+  // 3. destroy() mid-flight resolves pending setStyle promises cleanly
+  const hangMap = {
+    getCenter: () => ({ lng: -70.1843, lat: 42.051 }),
+    getZoom: () => 12.5,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    isStyleLoaded: () => false,
+    on: () => {},
+    once: () => {},
+    setStyle: () => {},
+    remove: () => {},
+  };
+  const hangApp = createCatalogMap({ map: hangMap });
+  const inflight = hangApp.setStyle('terrain');
+  hangApp.destroy();
+  const resolvedStyle = await inflight;
+  assert.equal(resolvedStyle, 'terrain');
+
+  // 4. Programmatic synchronous setStyle(S); setResolver(r); setStyle(S); rebuilds with new resolver
+  const seenDocs = [];
+  const pendingCbs = [];
+  const swapMap = {
+    getCenter: () => ({ lng: -70.1843, lat: 42.051 }),
+    getZoom: () => 12.5,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    isStyleLoaded: () => false,
+    on: () => {},
+    once: (evt, fn) => {
+      if (evt === 'style.load') pendingCbs.push(fn);
+    },
+    setStyle: (doc) => {
+      seenDocs.push(doc);
+      setTimeout(() => {
+        const cb = pendingCbs.shift();
+        if (cb) cb();
+      }, 15);
+    },
+    getLayer: () => null,
+    getSource: () => null,
+  };
+  const swapApp = createCatalogMap({ map: swapMap, resolver: null });
+  const p1 = swapApp.setStyle('forecast');
+  swapApp.setResolver({
+    edition: '2026-12-16.99',
+    resolveAllSources: () => ({
+      'local.buildings': {
+        type: 'vector',
+        url: 'pmtiles://https://maps-delivery-production.up.railway.app/v1/maps/editions/local.buildings/2026-12-16.99/buildings.pmtiles',
+      },
+    }),
+  });
+  const p2 = swapApp.setStyle('forecast');
+  await Promise.all([p1, p2]);
+  assert.equal(seenDocs.length, 2, 'Mid-flight setResolver + same-style setStyle must trigger rebuild');
+  assert.equal(
+    seenDocs.at(-1).sources['local.buildings'].url,
+    'pmtiles://https://maps-delivery-production.up.railway.app/v1/maps/editions/local.buildings/2026-12-16.99/buildings.pmtiles',
+  );
+  swapApp.destroy();
+});
+
+

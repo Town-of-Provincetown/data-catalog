@@ -369,7 +369,7 @@ function sanitizeManifestParam(raw) {
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return './manifest.json';
     const isSameOrigin = window.location.origin !== 'null' && u.origin === window.location.origin;
     const isAllowlistedTownHost =
-      u.protocol === 'https:' && ALLOWED_MANIFEST_HOSTS.has(u.hostname.toLowerCase());
+      u.protocol === 'https:' && u.port === '' && ALLOWED_MANIFEST_HOSTS.has(u.hostname.toLowerCase());
     if (isSameOrigin || isAllowlistedTownHost) {
       return u.href;
     }
@@ -516,7 +516,7 @@ async function boot() {
         showDegraded('WebGL rendering context interrupted — awaiting automatic recovery.');
       },
       onContextRestored() {
-        showDegraded('');
+        updateStyleUi(catalogApp ? catalogApp.getState().style : initialView.style);
       },
       onSelect(feature) {
         renderInspector(feature);
@@ -547,7 +547,7 @@ async function boot() {
         showDegraded('WebGL rendering context interrupted — awaiting automatic recovery.');
       },
       onContextRestored() {
-        showDegraded('');
+        updateStyleUi(catalogApp ? catalogApp.getState().style : initialView.style);
       },
       onSelect(feature) {
         renderInspector(feature);

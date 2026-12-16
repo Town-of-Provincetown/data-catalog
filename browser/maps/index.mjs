@@ -115,7 +115,9 @@ export function createCatalogMap(options = {}) {
   let activeResolver = resolver;
   let currentStyleId = getStyleMetadata(initialStyle).id;
   let appliedStyleId = currentStyleId;
-  let depthUnit = String(initialDepthUnit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
+  const normalizedInitUnit = typeof initialDepthUnit === 'string' ? initialDepthUnit.trim().toLowerCase() : '';
+  let depthUnit =
+    normalizedInitUnit === 'm' || normalizedInitUnit === 'meter' || normalizedInitUnit === 'meters' ? 'm' : 'ft';
   let currentTime = initialTime || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   let imageryUnavailable = currentStyleId === 'satellite' && isOfflineNow();
   let reliefUnavailable = false;
@@ -238,6 +240,7 @@ export function createCatalogMap(options = {}) {
   let styleApplying = false;
   let pendingStyleId = null;
   let pendingResolvers = [];
+  let resolverDirty = false;
   let transitionToken = 0;
   let fallbackTimer = null;
 
@@ -304,6 +307,7 @@ export function createCatalogMap(options = {}) {
     const savedCamera = readCamera(map, trackedCamera);
     trackedCamera = savedCamera;
     appliedStyleId = normalized;
+    resolverDirty = false;
     currentStyleId = pendingStyleId || normalized;
     controls.setStyle(currentStyleId);
 
@@ -341,7 +345,7 @@ export function createCatalogMap(options = {}) {
       settled = true;
       clearFallbackTimer();
 
-      if (pendingStyleId && pendingStyleId !== appliedStyleId) {
+      if (pendingStyleId && (pendingStyleId !== appliedStyleId || resolverDirty)) {
         const nextId = pendingStyleId;
         pendingStyleId = null;
         executeStyleTransition(nextId);
@@ -362,26 +366,39 @@ export function createCatalogMap(options = {}) {
       map.setStyle(makeStyleDoc(normalized), { diff: false });
       // Only allow fallback settlement if map lacks `once` or explicitly reports
       // isStyleLoaded() === true (test mocks that do not emit style.load).
-      // NEVER fire finishTransition while map.isStyleLoaded() is false.
-      if (typeof map.once !== 'function') {
-        finishTransition();
-      } else {
-        fallbackTimer = setTimeout(() => {
-          fallbackTimer = null;
-          if (
-            !settled &&
-            token === transitionToken &&
-            typeof map.isStyleLoaded === 'function' &&
-            map.isStyleLoaded()
-          ) {
-            finishTransition();
-          }
-        }, 450);
+      // NEVER fire finishTransition while map.isStyleLoaded() is false, and skip
+      // scheduling a timer if style.load settled synchronously inside setStyle().
+      if (!settled) {
+        if (typeof map.once !== 'function') {
+          finishTransition();
+        } else {
+          fallbackTimer = setTimeout(() => {
+            fallbackTimer = null;
+            if (
+              !settled &&
+              token === transitionToken &&
+              typeof map.isStyleLoaded === 'function' &&
+              map.isStyleLoaded()
+            ) {
+              finishTransition();
+            }
+          }, 450);
+        }
       }
     } catch {
+      settled = true;
+      transitionToken += 1;
       clearFallbackTimer();
+      if (typeof map.off === 'function') {
+        try {
+          map.off('style.load', finishTransition);
+        } catch {
+          // Ignore listener removal errors on partial map mocks.
+        }
+      }
       styleApplying = false;
-      const nextId = pendingStyleId && pendingStyleId !== appliedStyleId ? pendingStyleId : null;
+      const nextId =
+        pendingStyleId && (pendingStyleId !== appliedStyleId || resolverDirty) ? pendingStyleId : null;
       pendingStyleId = null;
       if (nextId) {
         executeStyleTransition(nextId);
@@ -518,6 +535,7 @@ export function createCatalogMap(options = {}) {
 
   function setResolver(nextResolver) {
     activeResolver = nextResolver || null;
+    resolverDirty = true;
     emitState();
     return activeResolver;
   }
@@ -655,6 +673,9 @@ export function createCatalogMap(options = {}) {
     destroy() {
       transitionToken += 1;
       clearFallbackTimer();
+      styleApplying = false;
+      pendingStyleId = null;
+      resolvePending(currentStyleId);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('offline', handleOffline);
         window.removeEventListener('online', handleOnline);

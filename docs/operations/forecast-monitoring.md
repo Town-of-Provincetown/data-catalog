@@ -4,7 +4,7 @@ This runbook documents monitoring schedules, freshness limits, alert ownership, 
 
 ## Monitoring Cadence and Limits
 
-The policy file [`forecast/monitoring_policy.json`](../../forecast/monitoring_policy.json) governs all 15 feeds on a 15-minute schedule (`scheduler_interval_seconds = 900`). The overdue threshold is 30 minutes (`2 * 900s`).
+Railway runs the [three catalog jobs](../../deploy/railway/catalog/README.md) and saves private candidates for review. The policy file [`forecast/monitoring_policy.json`](../../forecast/monitoring_policy.json) governs all 15 feeds on a 15-minute schedule (`scheduler_interval_seconds = 900`). The overdue threshold is 30 minutes (`2 * 900s`).
 
 | Feed ID | Data Kind | Publication Delay | Max Age Limit | Rate Limit / Retries | Affected Consumers |
 | --- | --- | ---: | ---: | --- | --- |
@@ -57,10 +57,9 @@ Target a single feed or trigger an outage drill (`simulated_outage: true`):
 python -B -m forecast.cli monitor --feed forecast.wind.gfs --simulate-outage forecast.wind.gfs --output /tmp/drill-health.json
 ```
 
-Or run the scheduled GitHub Actions workflow manually:
+Use the [Railway runbook](../../deploy/railway/catalog/README.md) to rerun a scheduled check or refresh. The manual GitHub workflows use their own checkout and can redeploy Pages. The outage drill below skips deployment.
 
 ```bash
-gh workflow run forecast-monitor.yml
 gh workflow run forecast-monitor.yml -f simulate_outage=forecast.wind.gfs
 ```
 
@@ -68,8 +67,6 @@ gh workflow run forecast-monitor.yml -f simulate_outage=forecast.wind.gfs
 
 ```bash
 python -B -m forecast.cli refresh --model gfs
-# Or via GitHub Actions:
-gh workflow run forecast-refresh.yml -f model=gfs
 ```
 
 ### Roll back a bad published run

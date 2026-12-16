@@ -1,8 +1,6 @@
 name: Forecast Subset Refresh and Rollback
 
 on:
-  schedule:
-    - cron: '35 * * * *'
   workflow_dispatch:
     inputs:
       model:
@@ -56,6 +54,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libeccodes-dev libeccodes-tools
           python -m pip install -r scripts/catalog/requirements.txt eccodes scipy
+      - name: Check the pinned forecast samples before changing cycles
+        run: python -B -m unittest discover -s tests/forecast -v
       - name: Refresh forecast subsets or perform rollback
         env:
           MODEL_ARG: ${{ inputs.model }}
@@ -75,7 +75,6 @@ jobs:
         run: |
           python -B -m forecast.cli monitor --output browser/data/operational-health.json
           python -B -m scripts.catalog
-          python -B -m unittest discover -s tests/forecast -v
       - name: Build catalog browser bundle
         run: python -m browser.build
       - name: Upload refresh artifacts

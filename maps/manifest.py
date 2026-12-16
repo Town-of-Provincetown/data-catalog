@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import errno
 import functools
 import json
 import math
+import os
 import re
+import stat
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -33,6 +36,7 @@ PRIVATE = re.compile(
 SAFE_DUP_KEY_RE = re.compile(r"\A[A-Za-z0-9_.-]{1,64}\Z")
 SAFE_CATALOG_ID_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]*\Z")
 SAFE_CATALOG_EDITION_RE = re.compile(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+\Z")
+_UNSAFE_LABEL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 
 HEIGHT_QUANTITIES: frozenset[str] = frozenset(
     {
@@ -169,6 +173,63 @@ def _has_nul_in_path(path: Path | str) -> bool:
     return "\0" in str(path)
 
 
+def _safe_path_label(name: str, fallback: str = "<file>") -> str:
+    if (
+        not name
+        or len(name) > 128
+        or _UNSAFE_LABEL_CHAR_RE.search(name) is not None
+        or PRIVATE.search(name) is not None
+    ):
+        return fallback
+    return name
+
+
+def _resolve_strict_no_leak(path: Path | str) -> str:
+    try:
+        return os.path.realpath(path, strict=True)
+    except RuntimeError as exc:
+        raise ManifestLoadError("Unable to read file (Symlink loop)") from exc
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+    except ValueError as exc:
+        raise ManifestLoadError("Invalid file path") from exc
+
+
+def _lstat_no_symlink(
+    path: Path | str,
+    label: str,
+    *,
+    allow_missing: bool = False,
+) -> os.stat_result | None:
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError as exc:
+        if allow_missing:
+            return None
+        raise ManifestLoadError(f"{label}: file not found") from exc
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+    except ValueError as exc:
+        raise ManifestLoadError("Invalid file path") from exc
+    if stat.S_ISLNK(st.st_mode):
+        raise ManifestLoadError(f"{label}: symlinks are not allowed")
+    return st
+
+
+def _scandir_sorted(directory: Path | str) -> list[os.DirEntry[str]]:
+    try:
+        with os.scandir(directory) as it:
+            return sorted(it, key=lambda entry: entry.name)
+    except OSError as exc:
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+
+
 def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> str:
     """Read a regular, non-symlink UTF-8 file up to max_bytes without NUL bytes."""
     if _has_nul_in_path(path):
@@ -176,30 +237,64 @@ def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES)
     if isinstance(path, str) and not path.strip():
         raise ManifestLoadError("<file>: file path cannot be empty")
     file_path = Path(path)
-    label = file_path.name or "<file>"
+    label = _safe_path_label(file_path.name, "<file>")
+    st = _lstat_no_symlink(file_path, label)
+    assert st is not None
+    if not stat.S_ISREG(st.st_mode):
+        raise ManifestLoadError(f"{label}: path is not a regular file")
+    if st.st_size > max_bytes:
+        raise ManifestLoadError(
+            f"{label}: file size {st.st_size} exceeds limit of {max_bytes} bytes"
+        )
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        if file_path.is_symlink():
-            raise ManifestLoadError(f"{label}: symlinks are not allowed")
-        if not file_path.exists():
-            raise ManifestLoadError(f"{label}: file not found")
-        if not file_path.is_file():
+        fd = os.open(file_path, flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ManifestLoadError(f"{label}: symlinks are not allowed") from exc
+        raise ManifestLoadError(
+            f"Unable to read file ({exc.strerror or type(exc).__name__})"
+        ) from exc
+    except ValueError as exc:
+        raise ManifestLoadError("Invalid file path") from exc
+
+    try:
+        fd_st = os.fstat(fd)
+        if not stat.S_ISREG(fd_st.st_mode):
             raise ManifestLoadError(f"{label}: path is not a regular file")
-        size = file_path.stat().st_size
-        if size > max_bytes:
+        if fd_st.st_size > max_bytes:
             raise ManifestLoadError(
-                f"{label}: file size {size} exceeds limit of {max_bytes} bytes"
+                f"{label}: file size {fd_st.st_size} exceeds limit of {max_bytes} bytes"
             )
-        raw = file_path.read_bytes()
+        chunks: list[bytes] = []
+        remaining = max_bytes + 1
+        with os.fdopen(fd, "rb") as fh:
+            fd = -1
+            while remaining > 0:
+                chunk = fh.read(min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+        raw = b"".join(chunks)
     except ManifestLoadError:
         raise
     except OSError as exc:
         raise ManifestLoadError(
             f"Unable to read file ({exc.strerror or type(exc).__name__})"
         ) from exc
-    except ValueError as exc:
-        raise ManifestLoadError("Invalid file path") from exc
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
     if len(raw) > max_bytes:
-        raise ManifestLoadError(f"{label}: file size {len(raw)} exceeds limit of {max_bytes} bytes")
+        raise ManifestLoadError(
+            f"{label}: file size {len(raw)} exceeds limit of {max_bytes} bytes"
+        )
     if b"\x00" in raw:
         raise ManifestLoadError(f"{label}: NUL byte is not allowed")
     try:
@@ -211,7 +306,7 @@ def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES)
 def load_json_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> Any:
     """Strictly load a JSON file from disk."""
     file_path = Path(path)
-    label = file_path.name or "<file>"
+    label = _safe_path_label(file_path.name, "<file>")
     text = read_utf8_file_strict(file_path, max_bytes=max_bytes)
     return parse_json_strict(text, source=label)
 
@@ -219,7 +314,7 @@ def load_json_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> A
 def load_manifest_file(path: Path | str) -> dict[str, Any]:
     """Strictly load a map manifest JSON file and verify its root is a JSON object."""
     file_path = Path(path)
-    label = file_path.name or "<file>"
+    label = _safe_path_label(file_path.name, "<file>")
     data = load_json_strict(file_path, max_bytes=MAX_MANIFEST_BYTES)
     if not isinstance(data, dict):
         raise ManifestLoadError(f"{label}: manifest root must be a JSON object")
@@ -235,7 +330,8 @@ def serialize_manifest(manifest: dict[str, Any]) -> str:
 def _load_schema_cached(resolved_path: Path) -> dict[str, Any]:
     data = load_json_strict(resolved_path, max_bytes=MAX_MANIFEST_BYTES)
     if not isinstance(data, dict):
-        raise ManifestLoadError(f"{resolved_path.name}: schema root must be a JSON object")
+        label = _safe_path_label(resolved_path.name, "<file>")
+        raise ManifestLoadError(f"{label}: schema root must be a JSON object")
     return data
 
 
@@ -243,14 +339,15 @@ def load_schema(schema_path: Path | str = MANIFEST_SCHEMA_PATH) -> dict[str, Any
     """Load the map manifest JSON Schema (cached by resolved path)."""
     if _has_nul_in_path(schema_path):
         raise ManifestLoadError("Invalid path: NUL byte is not allowed")
-    try:
-        resolved = Path(schema_path).resolve()
-    except OSError as exc:
-        raise ManifestLoadError(
-            f"Unable to read file ({exc.strerror or type(exc).__name__})"
-        ) from exc
-    except ValueError as exc:
-        raise ManifestLoadError("Invalid path: NUL byte is not allowed") from exc
+    if isinstance(schema_path, str) and not schema_path.strip():
+        raise ManifestLoadError("<file>: file path cannot be empty")
+    file_path = Path(schema_path)
+    label = _safe_path_label(file_path.name, "<file>")
+    st = _lstat_no_symlink(file_path, label)
+    assert st is not None
+    if not stat.S_ISREG(st.st_mode):
+        raise ManifestLoadError(f"{label}: path is not a regular file")
+    resolved = Path(_resolve_strict_no_leak(file_path))
     return _load_schema_cached(resolved)
 
 
@@ -261,7 +358,7 @@ def _is_full_catalog_root(directory: Path) -> bool:
         return (directory / "products").is_dir() and (
             directory / "schemas" / "v1" / "record.schema.json"
         ).is_file()
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         return False
 
 
@@ -272,7 +369,7 @@ def _is_catalog_root(directory: Path) -> bool:
         return (directory / "products").is_dir() or (
             directory / "releases" / "v1" / "index.json"
         ).is_file()
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         return False
 
 
@@ -283,15 +380,15 @@ def find_catalog_root(start: Path | str | None = None) -> Path | None:
         try:
             resolved = Path(start).resolve()
             seeds.append(resolved if resolved.is_dir() else resolved.parent)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             pass
     try:
         seeds.append(Path.cwd().resolve())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         pass
     try:
         seeds.append(DEFAULT_CATALOG_ROOT.resolve())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         pass
 
     for seed in seeds:
@@ -327,88 +424,124 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
     if isinstance(catalog_root, str) and not catalog_root.strip():
         raise ManifestLoadError("Catalog root path cannot be empty or whitespace")
     root = Path(catalog_root)
-    root_label = root.name or "<catalog_root>"
+    root_label = _safe_path_label(root.name, "<catalog_root>")
     try:
-        root_is_dir = root.is_dir()
+        root_st = os.lstat(root)
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise ManifestLoadError(f"Catalog root is not a directory: {root_label}") from exc
     except OSError as exc:
         raise ManifestLoadError(
             f"Unable to read file ({exc.strerror or type(exc).__name__})"
         ) from exc
     except ValueError as exc:
         raise ManifestLoadError("Invalid path: NUL byte is not allowed") from exc
-    if not root_is_dir:
+    if stat.S_ISLNK(root_st.st_mode):
+        raise ManifestLoadError(f"{root_label}: symlinks are not allowed")
+    if not stat.S_ISDIR(root_st.st_mode):
         raise ManifestLoadError(f"Catalog root is not a directory: {root_label}")
 
-    products_dir = root / "products"
-    try:
-        has_products = products_dir.is_dir()
-    except OSError as exc:
-        raise ManifestLoadError(
-            f"Unable to read file ({exc.strerror or type(exc).__name__})"
-        ) from exc
-    if has_products:
+    root_resolved = _resolve_strict_no_leak(root)
+    root_prefix = root_resolved if root_resolved.endswith(os.sep) else root_resolved + os.sep
+
+    products_dir = os.path.join(root, "products")
+    products_st = _lstat_no_symlink(products_dir, "products", allow_missing=True)
+    if products_st is not None and stat.S_ISDIR(products_st.st_mode):
         records: dict[tuple[str, str], dict[str, Any]] = {}
-        try:
-            candidate_paths = sorted(products_dir.rglob("records/*/*.json"))
-        except OSError as exc:
-            raise ManifestLoadError(
-                f"Unable to read file ({exc.strerror or type(exc).__name__})"
-            ) from exc
-        for path in candidate_paths:
-            try:
-                if not path.is_file():
-                    continue
-            except OSError as exc:
-                raise ManifestLoadError(
-                    f"Unable to read file ({exc.strerror or type(exc).__name__})"
-                ) from exc
-            rel = path.relative_to(products_dir)
-            rel_parts = rel.parts
-            if len(rel_parts) != 4 or rel_parts[1] != "records":
+        for tool_entry in _scandir_sorted(products_dir):
+            tool_label = _safe_path_label(tool_entry.name, "<product>")
+            tool_path = tool_entry.path
+            tool_st = _lstat_no_symlink(tool_path, f"products/{tool_label}")
+            assert tool_st is not None
+            if not stat.S_ISDIR(tool_st.st_mode):
                 continue
-            record = load_json_strict(path)
-            if not isinstance(record, dict):
-                raise ManifestLoadError(f"{rel}: catalog record must be a JSON object")
-            rec_id = record.get("id")
-            rec_edition = record.get("edition")
-            if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
-                raise ManifestLoadError(f"{rel}: catalog record missing string id/edition")
-            key = (rec_id, rec_edition)
-            if key in records:
-                raise ManifestLoadError(
-                    _format_duplicate_catalog_record_error(str(rel), rec_id, rec_edition)
+            _scandir_sorted(tool_path)
+            records_dir = os.path.join(tool_path, "records")
+            records_st = _lstat_no_symlink(
+                records_dir, f"products/{tool_label}/records", allow_missing=True
+            )
+            if records_st is None or not stat.S_ISDIR(records_st.st_mode):
+                continue
+            for rec_dir_entry in _scandir_sorted(records_dir):
+                rec_label = _safe_path_label(rec_dir_entry.name, "<record>")
+                rec_dir_path = rec_dir_entry.path
+                rec_dir_st = _lstat_no_symlink(
+                    rec_dir_path, f"products/{tool_label}/records/{rec_label}"
                 )
-            records[key] = record
+                assert rec_dir_st is not None
+                if not stat.S_ISDIR(rec_dir_st.st_mode):
+                    continue
+                for leaf_entry in _scandir_sorted(rec_dir_path):
+                    if not leaf_entry.name.endswith(".json"):
+                        continue
+                    leaf_label = _safe_path_label(leaf_entry.name, "<file>")
+                    rel_label = f"{tool_label}/records/{rec_label}/{leaf_label}"
+                    leaf_path = leaf_entry.path
+                    leaf_st = _lstat_no_symlink(leaf_path, rel_label)
+                    assert leaf_st is not None
+                    if not stat.S_ISREG(leaf_st.st_mode):
+                        continue
+                    leaf_resolved = _resolve_strict_no_leak(leaf_path)
+                    if not leaf_resolved.startswith(root_prefix):
+                        raise ManifestLoadError(f"{rel_label}: path escapes catalog root")
+                    record = load_json_strict(leaf_path)
+                    if not isinstance(record, dict):
+                        raise ManifestLoadError(f"{rel_label}: catalog record must be a JSON object")
+                    rec_id = record.get("id")
+                    rec_edition = record.get("edition")
+                    if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
+                        raise ManifestLoadError(
+                            f"{rel_label}: catalog record missing string id/edition"
+                        )
+                    key = (rec_id, rec_edition)
+                    if key in records:
+                        raise ManifestLoadError(
+                            _format_duplicate_catalog_record_error(rel_label, rec_id, rec_edition)
+                        )
+                    records[key] = record
         return records
 
-    release_index = root / "releases" / "v1" / "index.json"
-    try:
-        has_release_index = release_index.is_file()
-    except OSError as exc:
-        raise ManifestLoadError(
-            f"Unable to read file ({exc.strerror or type(exc).__name__})"
-        ) from exc
-    if has_release_index:
-        payload = load_json_strict(release_index)
-        if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
-            raise ManifestLoadError("releases/v1/index.json: invalid release index format")
-        records = {}
-        for idx, record in enumerate(payload["records"]):
-            if not isinstance(record, dict):
-                raise ManifestLoadError(f"releases/v1/index.json: records[{idx}] is not an object")
-            rec_id = record.get("id")
-            rec_edition = record.get("edition")
-            if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
-                raise ManifestLoadError(f"releases/v1/index.json: records[{idx}] missing id/edition")
-            key = (rec_id, rec_edition)
-            if key in records:
-                raise ManifestLoadError(
-                    _format_duplicate_catalog_record_error(
-                        "releases/v1/index.json", rec_id, rec_edition
+    releases_dir = os.path.join(root, "releases")
+    releases_st = _lstat_no_symlink(releases_dir, "releases", allow_missing=True)
+    if releases_st is not None and stat.S_ISDIR(releases_st.st_mode):
+        _scandir_sorted(releases_dir)
+        releases_v1 = os.path.join(releases_dir, "v1")
+        releases_v1_st = _lstat_no_symlink(releases_v1, "releases/v1", allow_missing=True)
+        if releases_v1_st is not None and stat.S_ISDIR(releases_v1_st.st_mode):
+            _scandir_sorted(releases_v1)
+            release_index = os.path.join(releases_v1, "index.json")
+            index_st = _lstat_no_symlink(
+                release_index, "releases/v1/index.json", allow_missing=True
+            )
+            if index_st is not None and stat.S_ISREG(index_st.st_mode):
+                index_resolved = _resolve_strict_no_leak(release_index)
+                if not index_resolved.startswith(root_prefix):
+                    raise ManifestLoadError("releases/v1/index.json: path escapes catalog root")
+                payload = load_json_strict(release_index)
+                if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
+                    raise ManifestLoadError(
+                        "releases/v1/index.json: invalid release index format"
                     )
-                )
-            records[key] = record
-        return records
+                records = {}
+                for idx, record in enumerate(payload["records"]):
+                    if not isinstance(record, dict):
+                        raise ManifestLoadError(
+                            f"releases/v1/index.json: records[{idx}] is not an object"
+                        )
+                    rec_id = record.get("id")
+                    rec_edition = record.get("edition")
+                    if not isinstance(rec_id, str) or not isinstance(rec_edition, str):
+                        raise ManifestLoadError(
+                            f"releases/v1/index.json: records[{idx}] missing id/edition"
+                        )
+                    key = (rec_id, rec_edition)
+                    if key in records:
+                        raise ManifestLoadError(
+                            _format_duplicate_catalog_record_error(
+                                "releases/v1/index.json", rec_id, rec_edition
+                            )
+                        )
+                    records[key] = record
+                return records
 
     raise ManifestLoadError(
         f"Catalog root contains neither products/ nor releases/v1/index.json: {root_label}"

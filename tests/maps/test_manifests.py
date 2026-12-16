@@ -2915,5 +2915,546 @@ class Iteration5RemediationTests(unittest.TestCase):
                 self.assertTrue(any("prohibited personal/owner field" in e for e in errs), errs)
 
 
+class Iteration6RemediationTests(unittest.TestCase):
+    """Comprehensive regression tests for Iteration 5 challenger defects (D1-D6) and hardening (O1-O3)."""
+
+    def _run_cli(self, *args: str, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-B", "-W", "error::RuntimeWarning", "-m", "maps.validate", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_d1_symlink_loops_and_load_schema_symlink_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            loop_a = tmp_path / "loop_a"
+            loop_b = tmp_path / "loop_b"
+            loop_a.symlink_to(loop_b)
+            loop_b.symlink_to(loop_a)
+            loop_child = loop_a / "x.json"
+
+            for target in (loop_a, loop_child):
+                with self.subTest(loop_target=target.name):
+                    with self.assertRaises(ManifestLoadError) as ctx_schema:
+                        load_schema(target)
+                    self.assertNotIn(str(tmp_path), str(ctx_schema.exception))
+
+                    with self.assertRaises(ManifestLoadError) as ctx_cat:
+                        load_catalog_records(target)
+                    self.assertNotIn(str(tmp_path), str(ctx_cat.exception))
+
+                    found = find_catalog_root(target)
+                    if found is not None:
+                        self.assertNotIn("loop_a", str(found))
+
+                    errs = validate_manifest_file(target, catalog_root=REPO_ROOT)
+                    self.assertTrue(errs)
+                    for err in errs:
+                        self.assertNotIn(str(tmp_path), err)
+
+                    proc = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", str(target))
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertEqual(proc.stderr, "")
+                    payload = json.loads(proc.stdout)
+                    self.assertFalse(payload["valid"])
+                    self.assertTrue(payload["results"][0]["errors"])
+                    for err in payload["results"][0]["errors"]:
+                        self.assertNotIn(str(tmp_path), err)
+
+            # Valid symlink and broken symlink to schema are BOTH rejected before resolve
+            schema_link = tmp_path / "schema_link.json"
+            schema_link.symlink_to(MANIFEST_SCHEMA_PATH)
+            with self.assertRaises(ManifestLoadError) as ctx_valid_sl:
+                load_schema(schema_link)
+            self.assertIn("symlinks", str(ctx_valid_sl.exception))
+            self.assertNotIn(str(tmp_path), str(ctx_valid_sl.exception))
+
+            broken_link = tmp_path / "broken_schema.json"
+            broken_link.symlink_to(tmp_path / "nonexistent_schema.json")
+            with self.assertRaises(ManifestLoadError) as ctx_broken_sl:
+                load_schema(broken_link)
+            self.assertIn("symlinks", str(ctx_broken_sl.exception))
+            self.assertNotIn(str(tmp_path), str(ctx_broken_sl.exception))
+
+    def test_d2_catalog_root_and_intermediate_directory_symlink_confinement(self) -> None:
+        # Confirm real repo still deterministically loads all 102 V1 records
+        self.assertEqual(len(load_catalog_records(REPO_ROOT)), 102)
+
+        spoof_record = {
+            "id": "terrain.bathymetry-survey",
+            "edition": "2026-12-14.1",
+            "status": "approved",
+            "rights": {
+                "access": "public",
+                "review": "approved",
+                "redistribution": "permitted",
+            },
+            "distribution": {"kind": "data"},
+        }
+        restricted_fixture = INVALID_DIR / "restricted-parent.manifest.json"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            outside = base / "outside"
+            outside_leaf = outside / "leaf"
+            outside_leaf.mkdir(parents=True)
+            (outside_leaf / "2026-12-14.1.json").write_text(
+                json.dumps(spoof_record), encoding="utf-8"
+            )
+
+            outside_records = outside / "records" / "bar"
+            outside_records.mkdir(parents=True)
+            (outside_records / "2026-12-14.1.json").write_text(
+                json.dumps(spoof_record), encoding="utf-8"
+            )
+
+            outside_tool = outside / "tool" / "records" / "bar"
+            outside_tool.mkdir(parents=True)
+            (outside_tool / "2026-12-14.1.json").write_text(
+                json.dumps(spoof_record), encoding="utf-8"
+            )
+
+            outside_products = outside / "products" / "foo" / "records" / "bar"
+            outside_products.mkdir(parents=True)
+            (outside_products / "2026-12-14.1.json").write_text(
+                json.dumps(spoof_record), encoding="utf-8"
+            )
+
+            outside_v1 = outside / "v1"
+            outside_v1.mkdir(parents=True)
+            (outside_v1 / "index.json").write_text(
+                json.dumps({"records": [spoof_record]}), encoding="utf-8"
+            )
+
+            outside_releases = outside / "releases" / "v1"
+            outside_releases.mkdir(parents=True)
+            (outside_releases / "index.json").write_text(
+                json.dumps({"records": [spoof_record]}), encoding="utf-8"
+            )
+
+            cats: list[tuple[str, Path]] = []
+
+            c1 = base / "cat_rec_id_link"
+            (c1 / "products" / "foo" / "records").mkdir(parents=True)
+            (c1 / "products" / "foo" / "records" / "bar").symlink_to(outside_leaf)
+            cats.append(("products_record_id_symlink", c1))
+
+            c2 = base / "cat_records_link"
+            (c2 / "products" / "foo").mkdir(parents=True)
+            (c2 / "products" / "foo" / "records").symlink_to(outside / "records")
+            cats.append(("products_records_symlink", c2))
+
+            c3 = base / "cat_tool_link"
+            (c3 / "products").mkdir(parents=True)
+            (c3 / "products" / "foo").symlink_to(outside / "tool")
+            cats.append(("products_tool_symlink", c3))
+
+            c4 = base / "cat_products_link"
+            c4.mkdir(parents=True)
+            (c4 / "products").symlink_to(outside / "products")
+            cats.append(("products_dir_symlink", c4))
+
+            c5 = base / "cat_leaf_link"
+            (c5 / "products" / "foo" / "records" / "bar").mkdir(parents=True)
+            (c5 / "products" / "foo" / "records" / "bar" / "2026-12-14.1.json").symlink_to(
+                outside_leaf / "2026-12-14.1.json"
+            )
+            cats.append(("products_leaf_symlink", c5))
+
+            c6 = base / "cat_releases_v1_link"
+            (c6 / "releases").mkdir(parents=True)
+            (c6 / "releases" / "v1").symlink_to(outside_v1)
+            cats.append(("releases_v1_symlink", c6))
+
+            c7 = base / "cat_releases_link"
+            c7.mkdir(parents=True)
+            (c7 / "releases").symlink_to(outside / "releases")
+            cats.append(("releases_dir_symlink", c7))
+
+            c8 = base / "cat_index_link"
+            (c8 / "releases" / "v1").mkdir(parents=True)
+            (c8 / "releases" / "v1" / "index.json").symlink_to(outside_v1 / "index.json")
+            cats.append(("releases_index_symlink", c8))
+
+            c9_real = base / "cat_real"
+            (c9_real / "products" / "foo" / "records" / "bar").mkdir(parents=True)
+            (c9_real / "products" / "foo" / "records" / "bar" / "2026-12-14.1.json").write_text(
+                json.dumps(spoof_record), encoding="utf-8"
+            )
+            c9_link = base / "cat_root_link"
+            c9_link.symlink_to(c9_real)
+            cats.append(("catalog_root_symlink", c9_link))
+
+            for label, cat_dir in cats:
+                with self.subTest(case=label):
+                    with self.assertRaises(ManifestLoadError) as ctx:
+                        load_catalog_records(cat_dir)
+                    self.assertIn("symlinks", str(ctx.exception))
+                    self.assertNotIn(str(base), str(ctx.exception))
+
+                    errs = validate_manifest_file(restricted_fixture, catalog_root=cat_dir)
+                    self.assertTrue(errs, f"Restricted parent passed via {label}!")
+                    for err in errs:
+                        self.assertNotIn(str(base), err)
+
+            proc = self._run_cli(
+                "--catalog-root", str(c1), "--json", str(restricted_fixture)
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            payload = json.loads(proc.stdout)
+            self.assertFalse(payload["valid"])
+            self.assertTrue(any("symlinks" in e for e in payload["results"][0]["errors"]))
+
+    def test_d3_unreadable_catalog_directories_fail_closed(self) -> None:
+        if os.geteuid() == 0:
+            self.skipTest("chmod 000 permission checks do not restrict uid 0")
+
+        sample_rec_text = (
+            REPO_ROOT / "products" / "chart" / "records" / "basemap.nautical" / "2026-12-14.1.json"
+        ).read_text(encoding="utf-8")
+        sample_index_text = (REPO_ROOT / "releases" / "v1" / "index.json").read_text(
+            encoding="utf-8"
+        )
+        ok_manifest = _minimal_hosted_vector_manifest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            # Readable tool dir without records/ is still cleanly skipped
+            cat_mixed = tmp_path / "cat_mixed"
+            (cat_mixed / "products" / "notes_only").mkdir(parents=True)
+            (cat_mixed / "products" / "notes_only" / "README.md").write_text("hi\n", encoding="utf-8")
+            rec_ok_dir = cat_mixed / "products" / "chart" / "records" / "basemap.nautical"
+            rec_ok_dir.mkdir(parents=True)
+            (rec_ok_dir / "2026-12-14.1.json").write_text(sample_rec_text, encoding="utf-8")
+            self.assertEqual(len(load_catalog_records(cat_mixed)), 1)
+
+            # Build chmod 000 scenarios across products/ hierarchy and releases/ hierarchy
+            scenarios: list[tuple[str, Path, Path]] = []
+
+            for label, lock_rel in (
+                ("products_dir", Path("products")),
+                ("tool_dir", Path("products/chart")),
+                ("records_dir", Path("products/chart/records")),
+                ("record_id_dir", Path("products/chart/records/basemap.nautical")),
+                ("catalog_root_dir", Path(".")),
+            ):
+                cdir = tmp_path / f"cat_{label}"
+                rdir = cdir / "products" / "chart" / "records" / "basemap.nautical"
+                rdir.mkdir(parents=True)
+                (rdir / "2026-12-14.1.json").write_text(sample_rec_text, encoding="utf-8")
+                scenarios.append((label, cdir, cdir / lock_rel))
+
+            for label, lock_rel in (
+                ("releases_dir", Path("releases")),
+                ("releases_v1_dir", Path("releases/v1")),
+            ):
+                cdir = tmp_path / f"cat_{label}"
+                v1dir = cdir / "releases" / "v1"
+                v1dir.mkdir(parents=True)
+                (v1dir / "index.json").write_text(sample_index_text, encoding="utf-8")
+                scenarios.append((label, cdir, cdir / lock_rel))
+
+            manifest_file = tmp_path / "ok.manifest.json"
+            manifest_file.write_text(serialize_manifest(ok_manifest), encoding="utf-8")
+
+            for label, cat_dir, lock_dir in scenarios:
+                with self.subTest(chmod000_target=label):
+                    os.chmod(lock_dir, 0o000)
+                    try:
+                        with self.assertRaises(ManifestLoadError) as ctx:
+                            load_catalog_records(cat_dir)
+                        self.assertIn("Permission denied", str(ctx.exception))
+                        self.assertNotIn(str(tmp_path), str(ctx.exception))
+
+                        errs = validate_manifest(ok_manifest, catalog_root=cat_dir)
+                        self.assertTrue(any("Permission denied" in e for e in errs), errs)
+                        for err in errs:
+                            self.assertNotIn(str(tmp_path), err)
+
+                        if label in ("products_dir", "tool_dir", "releases_v1_dir"):
+                            proc = self._run_cli(
+                                "--catalog-root", str(cat_dir), "--json", str(manifest_file)
+                            )
+                            self.assertEqual(proc.returncode, 1)
+                            self.assertEqual(proc.stderr, "")
+                            payload = json.loads(proc.stdout)
+                            self.assertFalse(payload["valid"])
+                            self.assertTrue(
+                                any("Permission denied" in e for e in payload["results"][0]["errors"])
+                            )
+                    finally:
+                        os.chmod(lock_dir, 0o755)
+
+    def test_d4_reject_compound_vertical_and_3d_crs_codes(self) -> None:
+        rejected_codes = (
+            "EPSG:5498",  # NAD83 + NAVD88 compound
+            "EPSG:6349",  # NAD83(2011) + NAVD88 compound
+            "EPSG:7415",  # Amersfoort / RD New + NAP compound
+            "EPSG:8750",  # NAD83 / Minnesota North (ftUS) + NAVD88 compound
+            "EPSG:4979",  # WGS 84 3D geographic
+            "EPSG:4978",  # WGS 84 3D geocentric
+            "EPSG:5703",  # NAVD88 vertical-only
+            "EPSG:5866",  # MLLW vertical-only
+        )
+        for field in ("crs", "working_crs"):
+            for code in rejected_codes:
+                with self.subTest(field=field, rejected_crs=code):
+                    m = _minimal_hosted_vector_manifest()
+                    m["assets"][0][field] = code
+                    errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                    self.assertTrue(any("2D horizontal" in e for e in errs), errs)
+
+        for ok_code in ("EPSG:4326", "EPSG:4269", "EPSG:3857", "EPSG:26986", "EPSG:2249"):
+            with self.subTest(valid_crs=ok_code):
+                m_ok = _minimal_hosted_vector_manifest()
+                m_ok["assets"][0]["crs"] = ok_code
+                self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "compound_crs.manifest.json"
+            m_cli = _minimal_hosted_vector_manifest()
+            m_cli["assets"][0]["crs"] = "EPSG:5498"
+            p.write_text(serialize_manifest(m_cli), encoding="utf-8")
+            proc = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", str(p))
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            payload = json.loads(proc.stdout)
+            self.assertFalse(payload["valid"])
+            self.assertTrue(any("2D horizontal" in e for e in payload["results"][0]["errors"]))
+
+    def test_d5_and_o3_float32_nodata_overflow_and_integer_string_nodata(self) -> None:
+        # 1. float32 numeric nodata overflow rejected
+        for bad_f32 in (1e300, -1e300, 1e39, -1e39, 3.5e38):
+            with self.subTest(float32_overflow=bad_f32):
+                m = _minimal_numeric_grid_manifest()
+                m["assets"][0]["format"] = "float32-grid"
+                m["assets"][0]["grid"]["dtype"] = "float32"
+                m["assets"][0]["nodata"] = bad_f32
+                errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                self.assertTrue(any("IEEE-754 float32" in e for e in errs), errs)
+
+        # Valid finite float32 numeric nodata, string "NaN", and null remain accepted
+        for ok_f32 in (-9999.0, 3.4e38, -3.4e38, 0.0, "NaN", None):
+            with self.subTest(float32_ok=ok_f32):
+                m_ok = _minimal_numeric_grid_manifest()
+                m_ok["assets"][0]["format"] = "float32-grid"
+                m_ok["assets"][0]["grid"]["dtype"] = "float32"
+                m_ok["assets"][0]["nodata"] = ok_f32
+                self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+        # float64 json grid accepts 1e300 and "NaN"
+        for ok_f64 in (1e300, "NaN"):
+            with self.subTest(float64_ok=ok_f64):
+                m_f64 = _minimal_numeric_grid_manifest()
+                m_f64["assets"][0]["format"] = "json"
+                m_f64["assets"][0]["grid"]["dtype"] = "float64"
+                m_f64["assets"][0]["grid"]["byte_order"] = "none"
+                m_f64["assets"][0]["nodata"] = ok_f64
+                self.assertEqual(validate_manifest(m_f64, catalog_root=REPO_ROOT), [])
+
+        # 2. O3: Integer grid dtypes forbid string nodata (e.g. "NaN")
+        for int_dtype in ("int8", "uint8", "int16", "uint16", "int32", "uint32"):
+            for bad_str in ("NaN", "-32768"):
+                with self.subTest(int_dtype=int_dtype, string_nodata=bad_str):
+                    m_int = _minimal_numeric_grid_manifest()
+                    m_int["assets"][0]["format"] = "json"
+                    m_int["assets"][0]["grid"]["dtype"] = int_dtype
+                    m_int["assets"][0]["grid"]["byte_order"] = "none"
+                    m_int["assets"][0]["nodata"] = bad_str
+                    errs = validate_manifest(m_int, catalog_root=REPO_ROOT)
+                    self.assertTrue(any("does not allow string nodata" in e for e in errs), errs)
+
+        # CLI --json rejects both float32 overflow and integer string nodata
+        with tempfile.TemporaryDirectory() as tmp:
+            p1 = Path(tmp) / "f32_overflow.manifest.json"
+            m1 = _minimal_numeric_grid_manifest()
+            m1["assets"][0]["format"] = "float32-grid"
+            m1["assets"][0]["grid"]["dtype"] = "float32"
+            m1["assets"][0]["nodata"] = 1e300
+            p1.write_text(serialize_manifest(m1), encoding="utf-8")
+
+            p2 = Path(tmp) / "int16_str_nodata.manifest.json"
+            m2 = _minimal_numeric_grid_manifest()
+            m2["assets"][0]["nodata"] = "NaN"
+            p2.write_text(serialize_manifest(m2), encoding="utf-8")
+
+            proc = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", str(p1), str(p2))
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            payload = json.loads(proc.stdout)
+            self.assertFalse(payload["valid"])
+            self.assertTrue(any("float32" in e for e in payload["results"][0]["errors"]))
+            self.assertTrue(any("string nodata" in e for e in payload["results"][1]["errors"]))
+
+    def test_d6_reject_unpaired_utf16_surrogates_in_keys_values_and_urls(self) -> None:
+        surrogates = ("\ud800", "\udfff", "\udc00\ud800")
+
+        def assert_no_raw_surrogate(text: str) -> None:
+            self.assertFalse(
+                any(0xD800 <= ord(ch) <= 0xDFFF for ch in text),
+                f"Raw surrogate leaked in output: {text!r}",
+            )
+
+        for sur in surrogates:
+            cases: list[tuple[str, dict[str, Any]]] = []
+
+            m_url = _minimal_hosted_vector_manifest()
+            m_url["assets"][0]["url"] = (
+                f"https://maps.example.org/v1/maps/editions/a/2026-12-14.1/file{sur}.pmtiles"
+            )
+            cases.append(("hosted_url", m_url))
+
+            m_direct = _minimal_direct_imagery_manifest()
+            m_direct["assets"][0]["url"] = (
+                f"https://tiles.example.org/tiles/{{z}}/{{x}}/{{y}}{sur}.png"
+            )
+            cases.append(("direct_url", m_direct))
+
+            m_notes = _minimal_hosted_vector_manifest()
+            m_notes["notes"] = f"bad surrogate {sur} value"
+            cases.append(("notes_value", m_notes))
+
+            m_key = _minimal_hosted_vector_manifest()
+            m_key[f"bad_key_{sur}"] = "value"
+            cases.append(("root_key", m_key))
+
+            m_nested_key = _minimal_hosted_vector_manifest()
+            m_nested_key["assets"][0][f"nested_{sur}"] = 123
+            cases.append(("asset_key", m_nested_key))
+
+            for label, manifest in cases:
+                with self.subTest(surrogate=repr(sur), case=label):
+                    errs = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                    self.assertTrue(errs, f"Expected surrogate rejection for {label}")
+                    for err in errs:
+                        assert_no_raw_surrogate(err)
+
+        # On-disk JSON with \uD800 escape rejected via API & CLI (both human and --json)
+        with tempfile.TemporaryDirectory() as tmp:
+            p_url = Path(tmp) / "surrogate_url.manifest.json"
+            m_disk = _minimal_hosted_vector_manifest()
+            m_disk["assets"][0]["url"] = (
+                "https://maps.example.org/v1/maps/editions/a/2026-12-14.1/file\ud800.pmtiles"
+            )
+            # json.dumps with ensure_ascii=True emits literal ASCII \uD800 escape
+            p_url.write_text(json.dumps(m_disk, ensure_ascii=True), encoding="utf-8")
+
+            file_errs = validate_manifest_file(p_url, catalog_root=REPO_ROOT)
+            self.assertTrue(any("surrogate" in e for e in file_errs), file_errs)
+            for err in file_errs:
+                assert_no_raw_surrogate(err)
+
+            proc_json = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", str(p_url))
+            self.assertEqual(proc_json.returncode, 1)
+            self.assertEqual(proc_json.stderr, "")
+            assert_no_raw_surrogate(proc_json.stdout)
+            payload = json.loads(proc_json.stdout)
+            self.assertFalse(payload["valid"])
+            self.assertTrue(any("surrogate" in e for e in payload["results"][0]["errors"]))
+
+            proc_human = self._run_cli("--catalog-root", str(REPO_ROOT), str(p_url))
+            self.assertEqual(proc_human.returncode, 1)
+            assert_no_raw_surrogate(proc_human.stderr)
+            assert_no_raw_surrogate(proc_human.stdout)
+
+            # Valid surrogate pair in JSON (\uD83D\uDE00 -> U+1F600) remains accepted
+            p_ok = Path(tmp) / "valid_astral.manifest.json"
+            m_astral = _minimal_hosted_vector_manifest()
+            m_astral["notes"] = "Valid astral symbol \U0001f600"
+            p_ok.write_text(json.dumps(m_astral, ensure_ascii=True), encoding="utf-8")
+            self.assertEqual(validate_manifest_file(p_ok, catalog_root=REPO_ROOT), [])
+
+    def test_o1_projected_crs_horizontal_unit_cross_check(self) -> None:
+        # EPSG:2249 (US survey foot): rejects international foot 'ft', 'm', 'degrees'; accepts 'ftUS' aliases
+        for bad_unit in ("ft", "feet", "m", "meters", "degrees"):
+            with self.subTest(crs="EPSG:2249", rejected_grid_units=bad_unit):
+                m = _minimal_numeric_grid_manifest()
+                m["assets"][0]["crs"] = "EPSG:2249"
+                m["assets"][0]["grid"]["units"] = bad_unit
+                errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                self.assertTrue(any("grid.units" in e and "EPSG:2249" in e for e in errs), errs)
+
+        for ok_unit in ("ftUS", "ft_us", "US survey foot"):
+            with self.subTest(crs="EPSG:2249", valid_grid_units=ok_unit):
+                m = _minimal_numeric_grid_manifest()
+                m["assets"][0]["crs"] = "EPSG:2249"
+                m["assets"][0]["grid"]["units"] = ok_unit
+                self.assertEqual(validate_manifest(m, catalog_root=REPO_ROOT), [])
+
+        # EPSG:26986 and EPSG:3857 (metre): reject 'ft' and 'ftUS'; accept 'm'/'meters'
+        for proj_m in ("EPSG:26986", "EPSG:3857"):
+            for bad_unit in ("ft", "ftUS"):
+                with self.subTest(crs=proj_m, rejected_grid_units=bad_unit):
+                    m = _minimal_numeric_grid_manifest()
+                    m["assets"][0]["crs"] = proj_m
+                    m["assets"][0]["grid"]["units"] = bad_unit
+                    errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                    self.assertTrue(any("grid.units" in e and proj_m in e for e in errs), errs)
+
+            m_ok = _minimal_numeric_grid_manifest()
+            m_ok["assets"][0]["crs"] = proj_m
+            m_ok["assets"][0]["grid"]["units"] = "m"
+            self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+        # EPSG:2913 (international foot): accepts 'ft', rejects 'ftUS'
+        m_ft = _minimal_numeric_grid_manifest()
+        m_ft["assets"][0]["crs"] = "EPSG:2913"
+        m_ft["assets"][0]["grid"]["units"] = "ft"
+        self.assertEqual(validate_manifest(m_ft, catalog_root=REPO_ROOT), [])
+
+        m_ft_bad = _minimal_numeric_grid_manifest()
+        m_ft_bad["assets"][0]["crs"] = "EPSG:2913"
+        m_ft_bad["assets"][0]["grid"]["units"] = "ftUS"
+        errs_ft = validate_manifest(m_ft_bad, catalog_root=REPO_ROOT)
+        self.assertTrue(any("grid.units" in e and "EPSG:2913" in e for e in errs_ft), errs_ft)
+
+        # Geographic EPSG:4326 with 'degrees' remains accepted
+        m_geo = _minimal_numeric_grid_manifest()
+        m_geo["assets"][0]["crs"] = "EPSG:4326"
+        m_geo["assets"][0]["grid"]["units"] = "degrees"
+        self.assertEqual(validate_manifest(m_geo, catalog_root=REPO_ROOT), [])
+
+    def test_o2_programmatic_main_sanitizes_nul_control_and_surrogate_paths(self) -> None:
+        import contextlib
+        import io
+        from maps import validate as maps_validate
+
+        hostile_paths = (
+            "bad\x00path.manifest.json",
+            "bad\n\x1b[31mpath.manifest.json",
+            "bad\udcffpath.manifest.json",
+        )
+        for bad_path in hostile_paths:
+            with self.subTest(human_path=repr(bad_path)):
+                out_buf = io.StringIO()
+                err_buf = io.StringIO()
+                with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                    rc = maps_validate.main([bad_path])
+                self.assertEqual(rc, 1)
+                self.assertEqual(out_buf.getvalue(), "")
+                err_text = err_buf.getvalue()
+                self.assertIn("INVALID:", err_text)
+                self.assertNotIn("\x00", err_text)
+                self.assertNotIn("\x1b", err_text)
+                self.assertFalse(any(0xD800 <= ord(ch) <= 0xDFFF for ch in err_text))
+
+        out_json = io.StringIO()
+        err_json = io.StringIO()
+        with contextlib.redirect_stdout(out_json), contextlib.redirect_stderr(err_json):
+            rc_json = maps_validate.main(["--json", "bad\x00path.manifest.json"])
+        self.assertEqual(rc_json, 1)
+        self.assertEqual(err_json.getvalue(), "")
+        json_text = out_json.getvalue()
+        self.assertNotIn("\x00", json_text)
+        payload = json.loads(json_text)
+        self.assertFalse(payload["valid"])
+        self.assertTrue(payload["results"][0]["errors"])
+
+
 if __name__ == "__main__":
     unittest.main()

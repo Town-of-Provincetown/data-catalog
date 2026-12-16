@@ -10,6 +10,7 @@ import json
 import math
 import re
 import string
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from .manifest import (
     SCHEMA_VERSION,
     UNKNOWN_TOKENS,
     ManifestLoadError,
+    _safe_path_label,
     find_catalog_root,
     load_catalog_records,
     load_schema,
@@ -53,6 +55,7 @@ DNS_LABEL_RE = re.compile(r"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 DNS_TLD_RE = re.compile(r"\A(?:[a-z]{2,}|xn--[a-z0-9-]{2,})\Z")
 SAFE_TOKEN_RE = re.compile(r"\A[A-Za-z0-9_.-]{1,32}\Z")
 TEMPLATE_TOKEN_RE = re.compile(r"\{([^{}]*)\}")
+_SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 
 MAX_PERCENT_DECODE_ROUNDS = 16
 ALLOWED_TEMPLATE_TOKENS: frozenset[str] = frozenset({"z", "x", "y", "-y", "r", "ratio", "s"})
@@ -252,6 +255,8 @@ def _has_private_content(text: str) -> bool:
 def _scrub(message: str) -> str:
     if "\0" in message or _has_private_content(message):
         return "privacy: possible private path, credential, or PII detected (redacted)"
+    if _has_surrogate(message):
+        return message.encode("unicode_escape", errors="backslashreplace").decode("ascii")
     return message
 
 
@@ -318,6 +323,16 @@ def _is_non_empty_value(value: Any) -> bool:
 
 def _has_control_char(text: str) -> bool:
     return any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in text)
+
+
+def _has_surrogate(text: str) -> bool:
+    return _SURROGATE_RE.search(text) is not None
+
+
+def _sanitize_display_path(raw_path: str) -> str:
+    if "\0" in raw_path or _has_control_char(raw_path) or _has_surrogate(raw_path):
+        return raw_path.encode("unicode_escape", errors="backslashreplace").decode("ascii")
+    return raw_path
 
 
 def _is_global_unicast_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -564,9 +579,15 @@ def _validate_public_url(
     if not isinstance(url, str) or not url:
         errors.append(f"{path_prefix}: url: must be a non-empty https:// string")
         return None
-    if any(ch.isspace() for ch in url) or _has_control_char(url) or "\\" in url or "\0" in url:
+    if (
+        any(ch.isspace() for ch in url)
+        or _has_control_char(url)
+        or _has_surrogate(url)
+        or "\\" in url
+        or "\0" in url
+    ):
         errors.append(
-            f"{path_prefix}: url: contains forbidden whitespace, control character, backslash, or NUL"
+            f"{path_prefix}: url: contains forbidden whitespace, control character, surrogate, backslash, or NUL"
         )
         return None
     try:
@@ -650,9 +671,14 @@ def _validate_public_url(
             f"{path_prefix}: url: excessive nested percent-encoding is forbidden"
         )
 
-    if _has_control_char(decoded_url) or _has_control_char(decoded_path):
+    if (
+        _has_control_char(decoded_url)
+        or _has_control_char(decoded_path)
+        or _has_surrogate(decoded_url)
+        or _has_surrogate(decoded_path)
+    ):
         errors.append(
-            f"{path_prefix}: url: percent-decoded control characters or NUL bytes are forbidden"
+            f"{path_prefix}: url: percent-decoded control characters, surrogates, or NUL bytes are forbidden"
         )
 
     raw_segments = [seg.split(";", 1)[0].lower() for seg in parsed.path.split("/") if seg]
@@ -711,32 +737,39 @@ def _validate_wgs84_bounds(bounds: Any, path_prefix: str, errors: list[str]) -> 
         )
 
 
-def _validate_crs_code(code: Any, path_prefix: str, errors: list[str]) -> None:
+def _validate_crs_code(code: Any, path_prefix: str, errors: list[str]) -> CRS | None:
     if not isinstance(code, str):
         errors.append(f"{path_prefix}: crs: must be an EPSG code string")
-        return
+        return None
     match = CRS_RE.fullmatch(code)
     if not match:
         errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>'")
-        return
+        return None
     digits = match.group(1)
     if len(digits) > 9:
         errors.append(f"{path_prefix}: crs: unknown EPSG code")
-        return
+        return None
     try:
         epsg_int = int(digits)
         crs = CRS.from_epsg(epsg_int)
     except (CRSError, ValueError, OverflowError):
         errors.append(f"{path_prefix}: crs: unknown EPSG code {code!r}")
-        return
-    if not (crs.is_geographic or crs.is_projected):
+        return None
+    if (
+        crs.is_compound
+        or crs.is_vertical
+        or not (crs.is_geographic or crs.is_projected)
+        or len(crs.axis_info) != 2
+    ):
         errors.append(
-            f"{path_prefix}: crs: {code!r} must be a horizontal geographic or projected CRS"
+            f"{path_prefix}: crs: {code!r} must be a 2D horizontal geographic or projected CRS"
         )
+        return None
+    return crs
 
 
 def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
-    """Iterative walk checking privacy, NUL bytes, non-str keys, and finite numeric range.
+    """Iterative walk checking privacy, NUL bytes, surrogates, non-str keys, and finite numeric range.
 
     Returns any detected privacy errors separately so validate_manifest() can fail closed
     without running jsonschema or repr()-interpolating checks on privacy-tainted input.
@@ -773,6 +806,11 @@ def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
                         f"{path_str}: privacy: possible credential object key detected (redacted)"
                     )
                     children.append((value, [*path, "<redacted>"]))
+                elif _has_surrogate(key):
+                    errors.append(
+                        f"{path_str}: unicode: unpaired UTF-16 surrogate code point is forbidden in object key"
+                    )
+                    children.append((value, [*path, "<redacted>"]))
                 else:
                     children.append((value, [*path, key]))
             for child in reversed(children):
@@ -804,6 +842,10 @@ def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
             elif "%" in node and not _decode_path_fully(node)[1]:
                 privacy_errors.append(
                     f"{path_str}: privacy: excessive nested percent-encoding detected (redacted)"
+                )
+            elif _has_surrogate(node):
+                errors.append(
+                    f"{path_str}: unicode: unpaired UTF-16 surrogate code point is forbidden"
                 )
     return privacy_errors
 
@@ -859,7 +901,13 @@ def _validate_resolution(res: Any, path_prefix: str, errors: list[str]) -> None:
         errors.append(f"{path_prefix}.resolution: must be a positive finite number or object")
 
 
-def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -> None:
+def _validate_grid(
+    asset: dict[str, Any],
+    path_prefix: str,
+    errors: list[str],
+    *,
+    parsed_crs: CRS | None = None,
+) -> None:
     grid = asset.get("grid")
     if not isinstance(grid, dict):
         errors.append(f"{path_prefix}.grid: must be an object")
@@ -932,6 +980,21 @@ def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -
             errors.append(
                 f"{path_prefix}.grid.units: leading or trailing whitespace is not allowed"
             )
+        elif (
+            parsed_crs is not None
+            and parsed_crs.is_projected
+            and len(parsed_crs.axis_info) == 2
+        ):
+            axis_unit_0 = _canonical_length_unit(parsed_crs.axis_info[0].unit_name)
+            axis_unit_1 = _canonical_length_unit(parsed_crs.axis_info[1].unit_name)
+            if axis_unit_0 is not None and axis_unit_0 == axis_unit_1:
+                grid_unit_canon = _canonical_length_unit(grid_units)
+                if grid_unit_canon != axis_unit_0:
+                    crs_code = asset.get("crs")
+                    errors.append(
+                        f"{path_prefix}.grid.units: projected CRS {crs_code!r} horizontal axis unit "
+                        f"is {axis_unit_0!r}, which does not match grid.units"
+                    )
 
     if "nodata" in asset:
         nodata = asset["nodata"]
@@ -946,6 +1009,21 @@ def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -
                     errors.append(
                         f"{path_prefix}.nodata: integer dtype {dtype!r} requires integer nodata in [{lo}, {hi}]"
                     )
+            elif dtype == "float32":
+                try:
+                    packed = struct.pack("<f", float(nodata))
+                    unpacked = struct.unpack("<f", packed)[0]
+                except OverflowError:
+                    unpacked = float("inf")
+                if not math.isfinite(unpacked):
+                    errors.append(
+                        f"{path_prefix}.nodata: float32 dtype requires nodata representable as a finite IEEE-754 float32"
+                    )
+        elif isinstance(nodata, str):
+            if isinstance(dtype, str) and dtype in INTEGER_DTYPE_RANGES:
+                errors.append(
+                    f"{path_prefix}.nodata: integer dtype {dtype!r} does not allow string nodata"
+                )
 
 
 def _validate_temporal(temporal: Any, path_prefix: str, errors: list[str]) -> None:
@@ -1177,8 +1255,9 @@ def _validate_asset(
                 errors.append(f"{prefix}.size_bytes: must be a non-negative integer or null")
 
     # CRS checks
+    parsed_crs: CRS | None = None
     if "crs" in asset:
-        _validate_crs_code(asset["crs"], prefix, errors)
+        parsed_crs = _validate_crs_code(asset["crs"], prefix, errors)
     if "working_crs" in asset:
         _validate_crs_code(asset["working_crs"], f"{prefix}.working_crs", errors)
 
@@ -1187,7 +1266,7 @@ def _validate_asset(
         if kind == "numeric_grid" and "grid" not in asset:
             errors.append(f"{prefix}.grid: required for numeric_grid assets")
         elif "grid" in asset:
-            _validate_grid(asset, prefix, errors)
+            _validate_grid(asset, prefix, errors, parsed_crs=parsed_crs)
 
     if "nodata" in asset:
         nodata_val = asset["nodata"]
@@ -1624,7 +1703,7 @@ def _validate_manifest_file_with_count(
         return ["$: privacy: possible private path, credential, or PII detected in manifest file"], None
 
     try:
-        data = parse_json_strict(raw_text, source=file_path.name or "<file>")
+        data = parse_json_strict(raw_text, source=_safe_path_label(file_path.name, "<file>"))
     except ManifestLoadError as exc:
         return [f"$: load: {_scrub(str(exc))}"], None
 
@@ -1632,7 +1711,7 @@ def _validate_manifest_file_with_count(
     if resolved_root is None:
         try:
             start_dir: Path | None = file_path.resolve().parent
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             start_dir = None
         resolved_root = find_catalog_root(start=start_dir)
 
@@ -1719,12 +1798,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         for item in results:
+            display_path = _sanitize_display_path(item["path"])
             if item["valid"]:
                 count = item["asset_count"]
                 suffix = f" ({count} assets)" if count is not None else ""
-                print(f"OK: {item['path']}{suffix}")
+                print(f"OK: {display_path}{suffix}")
             else:
-                print(f"INVALID: {item['path']}", file=sys.stderr)
+                print(f"INVALID: {display_path}", file=sys.stderr)
                 for err in item["errors"]:
                     print(f"  - {err}", file=sys.stderr)
 

@@ -236,6 +236,7 @@ _STREET_SUFFIX_MAP: dict[str, str] = {
     "WHARF": "WHF",
     "WHF": "WHF",
     "WAY": "WAY",
+    "WY": "WAY",
     "HIGHWAY": "HWY",
     "HWY": "HWY",
     "CIRCLE": "CIR",
@@ -243,6 +244,27 @@ _STREET_SUFFIX_MAP: dict[str, str] = {
     "PATH": "PATH",
     "ALLEY": "ALY",
     "ALY": "ALY",
+    "BOULEVARD": "BLVD",
+    "BLVD": "BLVD",
+    "SQUARE": "SQ",
+    "SQ": "SQ",
+    "PARKWAY": "PKWY",
+    "PKWY": "PKWY",
+    "TRAIL": "TRL",
+    "TRL": "TRL",
+}
+
+_UNIT_DESIGNATOR_MAP: dict[str, str] = {
+    "UNIT": "UNIT",
+    "APT": "APT",
+    "APARTMENT": "APT",
+    "STE": "STE",
+    "SUITE": "STE",
+    "BLDG": "BLDG",
+    "BUILDING": "BLDG",
+    "FL": "FL",
+    "FLOOR": "FL",
+    "LOT": "LOT",
 }
 
 
@@ -292,6 +314,12 @@ def title_street(raw: str | None) -> str | None:
             out.append(up)
         elif re.match(r"^\d+[A-Z]+$", up) and not up.endswith(("ST", "ND", "RD", "TH")):
             out.append(up)
+        elif re.match(r"^\d+[A-Z0-9.]*(?:-[A-Z0-9./]+)+$", up):
+            out.append(up)
+        elif re.match(r"^U(?:[A-Z]?\d+[A-Z]?|[A-G])$", up):
+            out.append(up)
+        elif word.startswith("(") and len(word) > 1:
+            out.append("(" + word[1:].capitalize())
         else:
             out.append(word.capitalize())
     return " ".join(out)
@@ -300,6 +328,10 @@ def title_street(raw: str | None) -> str | None:
 def normalize_address_query(query: str | None) -> str:
     """Normalize a street address query for deterministic case-insensitive lookup.
 
+    Normalizes street suffixes at the end of the street name — including before
+    secondary unit designators (``UNIT``, ``APT``, ``APARTMENT``, ``STE``,
+    ``SUITE``, ``BLDG``, ``BUILDING``, ``FL``, ``FLOOR``, ``LOT``, ``#``) and
+    multi-word ``<SUFFIX> EXTENSION`` forms (e.g. ``STREET EXTENSION`` -> ``ST EXT``).
     Returns ``""`` for empty, malformed, or unsafe (e.g. HTML/script) inputs.
     """
     if not isinstance(query, str):
@@ -311,12 +343,33 @@ def normalize_address_query(query: str | None) -> str:
         return ""
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in stripped):
         return ""
-    cleaned = re.sub(r"[.,#()]+", " ", stripped.upper())
+    # Treat '#<unit>' (e.g. '15 Mechanic St #1') as ' UNIT <unit>' before stripping punctuation
+    upper = re.sub(r"#\s*(?=[A-Z0-9])", " UNIT ", stripped.upper())
+    cleaned = re.sub(r"[.,#()]+", " ", upper)
     tokens = [tok for tok in re.split(r"\s+", cleaned) if tok]
     if not tokens:
         return ""
-    if len(tokens) >= 2 and tokens[-1] in _STREET_SUFFIX_MAP:
-        tokens[-1] = _STREET_SUFFIX_MAP[tokens[-1]]
+
+    # Locate trailing secondary unit designator (cannot appear before token index 2)
+    street_end = len(tokens)
+    for idx in range(2, len(tokens)):
+        if tokens[idx] in _UNIT_DESIGNATOR_MAP:
+            tokens[idx] = _UNIT_DESIGNATOR_MAP[tokens[idx]]
+            street_end = idx
+            break
+
+    # Normalize street suffix at street_end (supporting '<SUFFIX> EXTENSION' -> '<ABBR> EXT')
+    if street_end >= 3 and tokens[street_end - 1] in ("EXT", "EXTENSION"):
+        tokens[street_end - 1] = "EXT"
+        if (
+            street_end >= 4
+            and tokens[street_end - 2] in _STREET_SUFFIX_MAP
+            and tokens[street_end - 2] not in ("EXT", "EXTENSION")
+        ):
+            tokens[street_end - 2] = _STREET_SUFFIX_MAP[tokens[street_end - 2]]
+    elif street_end >= 2 and tokens[street_end - 1] in _STREET_SUFFIX_MAP:
+        tokens[street_end - 1] = _STREET_SUFFIX_MAP[tokens[street_end - 1]]
+
     return " ".join(tokens)
 
 
@@ -340,7 +393,7 @@ def strip_pii_and_filter_public_properties(raw_props: Mapping[str, Any]) -> dict
             continue
         if k not in PUBLIC_BUILDING_FIELD_SET:
             continue
-        if isinstance(v, str) and v.strip().lower() in ("undefined", "nan"):
+        if isinstance(v, str) and v.strip().lower() in ("undefined", "nan", "null", "none"):
             cleaned[k] = None
         else:
             cleaned[k] = v
@@ -718,7 +771,10 @@ def aggregate_parcels(
             or primary.get("addr")
             or ""
         ).strip()
-        if len(attrs) > 1 and addr_num and full_str:
+        is_condo_use = str(
+            primary.get("USE_CODE") or primary.get("use_code") or ""
+        ).strip().startswith("102")
+        if (len(attrs) > 1 or is_condo_use) and addr_num and full_str:
             base_addr = title_street(f"{addr_num} {full_str}")
         else:
             raw_addr = site_addr or (f"{addr_num} {full_str}".strip() if (addr_num or full_str) else None)
@@ -1241,6 +1297,7 @@ def build_buildings(
     edition: str = DEFAULT_EDITION,
     published_at: str = DEFAULT_PUBLISHED_AT,
     base_url: str = DEFAULT_BASE_URL,
+    catalog_revision: str = DEFAULT_CATALOG_REVISION,
     cache_dir: Path | None = None,
     sync_builder_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -1479,8 +1536,10 @@ def build_buildings(
     for loc_id, addrs in mad_units_by_loc.items():
         combined_unit_addrs[loc_id].extend(addrs)
     for pmeta in parcel_metas:
-        if len(pmeta.get("unit_addrs") or []) > 1:
-            combined_unit_addrs[pmeta["loc_id"]].extend(pmeta["unit_addrs"])
+        uaddrs = pmeta.get("unit_addrs") or []
+        base_norm = normalize_address_query(pmeta.get("addr") or "")
+        if len(uaddrs) > 1 or any(normalize_address_query(u) != base_norm for u in uaddrs):
+            combined_unit_addrs[pmeta["loc_id"]].extend(uaddrs)
 
     address_index = build_address_lookup_index(
         features,
@@ -1586,7 +1645,11 @@ def build_buildings(
         "canonical_fixtures_verified": {
             "town_hall_lookup": town_hall_lookup,
             "shared_parcel_M_308026_866032_count": loc_building_counts.get("M_308026_866032", 0),
-            "condo_M_308090_866752_present": "308109_866729" in feat_by_sid,
+            "condo_M_308090_866752_present": (
+                "308109_866729" in feat_by_sid
+                and feat_by_sid["308109_866729"]["properties"].get("loc_id") == "M_308090_866752"
+                and feat_by_sid["308109_866729"]["properties"].get("use_code") == "1020"
+            ),
             "unmatched_308302_866766_present": (
                 "308302_866766" in feat_by_sid
                 and feat_by_sid["308302_866766"]["properties"].get("loc_id") is None
@@ -1610,7 +1673,7 @@ def build_buildings(
         "edition": edition,
         "status": "published",
         "published_at": published_at,
-        "catalog_revision": DEFAULT_CATALOG_REVISION,
+        "catalog_revision": catalog_revision,
         "title": "Provincetown Public Buildings, Addresses, and Parcel Links",
         "description": (
             "Public MassGIS building footprints joined via LOC_ID to non-personal "
@@ -1642,6 +1705,18 @@ def build_buildings(
                 },
                 "crs": "EPSG:3857",
                 "working_crs": "EPSG:2249",
+                "contains_elevation_or_depth": True,
+                "vertical_datum": {
+                    "datum": "NAVD88",
+                    "epoch": "1988",
+                    "units": "ft",
+                    "positive": "up",
+                    "uncertainty": (
+                        "Ground elevations (ground_navd88_ft, ground_min_ft) derived from "
+                        "USGS 3DEP 1m NAVD88 for landmarks; eave_ft and ridge_ft are relative "
+                        "building heights above ground."
+                    ),
+                },
                 "units": "unitless",
                 "nodata": None,
                 "data_kind": "static",
@@ -1652,6 +1727,7 @@ def build_buildings(
                     "Strict public field allowlist enforced; personal contact, mailing, and deed fields are stripped at ingestion.",
                     "Unmatched footprints without parcel overlap retain explicit null loc_id values.",
                     "Multi-building shared parcels carry identical deduplicated parcel valuation across sibling structures; deduplicate by loc_id before summing totals.",
+                    "Building footprint ground elevations (ground_navd88_ft, ground_min_ft) are referenced to NAVD88 (1988, ft, positive up); eave_ft and ridge_ft are above-ground building heights.",
                 ],
                 "rights": {
                     "access": "public",
@@ -1707,6 +1783,7 @@ def build_buildings(
                 "bounds": list(bounds_wgs84),
                 "crs": "EPSG:4326",
                 "working_crs": "EPSG:2249",
+                "contains_elevation_or_depth": False,
                 "units": "unitless",
                 "nodata": None,
                 "data_kind": "static",

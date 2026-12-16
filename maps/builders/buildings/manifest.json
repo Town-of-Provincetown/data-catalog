@@ -7,6 +7,7 @@
         -70.147373,
         42.081014
       ],
+      "contains_elevation_or_depth": true,
       "crs": "EPSG:3857",
       "data_kind": "static",
       "delivery_mode": "hosted",
@@ -20,7 +21,8 @@
       "limitations": [
         "Strict public field allowlist enforced; personal contact, mailing, and deed fields are stripped at ingestion.",
         "Unmatched footprints without parcel overlap retain explicit null loc_id values.",
-        "Multi-building shared parcels carry identical deduplicated parcel valuation across sibling structures; deduplicate by loc_id before summing totals."
+        "Multi-building shared parcels carry identical deduplicated parcel valuation across sibling structures; deduplicate by loc_id before summing totals.",
+        "Building footprint ground elevations (ground_navd88_ft, ground_min_ft) are referenced to NAVD88 (1988, ft, positive up); eave_ft and ridge_ft are above-ground building heights."
       ],
       "maxzoom": 16,
       "minzoom": 12,
@@ -80,8 +82,8 @@
         "license": "MassGIS Public Open Data (EOEA / Bureau of Geographic Information) \u00b7 Town of Provincetown Public GIS Record",
         "redistribution": "permitted"
       },
-      "sha256": "fc71f850603e399f442824c8fb24673f70cb13e199656c075c19bd29860c2430",
-      "size_bytes": 1355403,
+      "sha256": "a96e382f857c918fd5710e7f07a4f20a091c8085ca207202dab0c645dfcd7847",
+      "size_bytes": 1355377,
       "source_editions": [
         {
           "provider": "MassGIS (EOEA / Bureau of Geographic Information)",
@@ -109,6 +111,13 @@
       "title": "Provincetown Public Building Footprints (MVT PMTiles z12-z16)",
       "units": "unitless",
       "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/local.buildings/2026-12-16.1/buildings.pmtiles",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "Ground elevations (ground_navd88_ft, ground_min_ft) derived from USGS 3DEP 1m NAVD88 for landmarks; eave_ft and ridge_ft are relative building heights above ground.",
+        "units": "ft"
+      },
       "working_crs": "EPSG:2249"
     },
     {
@@ -118,6 +127,7 @@
         -70.147373,
         42.081014
       ],
+      "contains_elevation_or_depth": false,
       "crs": "EPSG:4326",
       "data_kind": "static",
       "delivery_mode": "hosted",
@@ -174,8 +184,8 @@
         "license": "Town of Provincetown Public GIS Record / MassGIS Public Open Data",
         "redistribution": "permitted"
       },
-      "sha256": "63ce758695dd669df32684a3b5fa3237615a5a9518b1bc5c3ea51c29883217fa",
-      "size_bytes": 1779158,
+      "sha256": "84247f56440aae4bbd9a052b34b4e25ce1ba60a1df9e756efece94adc8b59af2",
+      "size_bytes": 1778340,
       "source_editions": [
         {
           "provider": "MassGIS",

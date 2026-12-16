@@ -9,6 +9,7 @@ from pathlib import Path
 
 from maps.builders.buildings.builder import (
     DEFAULT_BASE_URL,
+    DEFAULT_CATALOG_REVISION,
     DEFAULT_EDITION,
     DEFAULT_PUBLISHED_AT,
     build_buildings,
@@ -54,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         help=f"Public delivery base URL (default: {DEFAULT_BASE_URL}).",
     )
     parser.add_argument(
+        "--catalog-revision",
+        default=DEFAULT_CATALOG_REVISION,
+        help=f"Catalog revision SHA recorded in manifest (default: {DEFAULT_CATALOG_REVISION}).",
+    )
+    parser.add_argument(
         "--cache-dir",
         type=Path,
         default=None,
@@ -74,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         edition=args.edition,
         published_at=args.published_at,
         base_url=args.base_url,
+        catalog_revision=args.catalog_revision,
         cache_dir=args.cache_dir,
         sync_builder_dir=args.sync_builder_dir,
     )

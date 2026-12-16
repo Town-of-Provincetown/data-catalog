@@ -1,14 +1,14 @@
 {
   "artifacts": {
-    "address_lookup_bytes": 1779158,
-    "address_lookup_sha256": "63ce758695dd669df32684a3b5fa3237615a5a9518b1bc5c3ea51c29883217fa",
-    "buildings_geojson_bytes": 2528448,
-    "buildings_pmtiles_bytes": 1355403,
-    "buildings_pmtiles_sha256": "fc71f850603e399f442824c8fb24673f70cb13e199656c075c19bd29860c2430"
+    "address_lookup_bytes": 1778340,
+    "address_lookup_sha256": "84247f56440aae4bbd9a052b34b4e25ce1ba60a1df9e756efece94adc8b59af2",
+    "buildings_geojson_bytes": 2528442,
+    "buildings_pmtiles_bytes": 1355377,
+    "buildings_pmtiles_sha256": "a96e382f857c918fd5710e7f07a4f20a091c8085ca207202dab0c645dfcd7847"
   },
   "build_mode": "live",
   "built_counts": {
-    "address_lookup_entries": 5297,
+    "address_lookup_entries": 5295,
     "condo_buildings": 1052,
     "hero_landmarks": 11,
     "matched_loc_id": 3294,

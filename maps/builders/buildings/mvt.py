@@ -56,6 +56,11 @@ WIRE_FIXED64 = 1
 WIRE_LEN = 2
 WIRE_FIXED32 = 5
 
+# Protobuf 64-bit integer limits for MVT v2.1 varint wire encoding
+UINT64_MAX = (1 << 64) - 1
+SINT64_MIN = -(1 << 63)
+SINT64_MAX = (1 << 63) - 1
+
 
 # ---------------------------------------------------------------------------
 # Web Mercator Tile Math
@@ -151,7 +156,15 @@ def _encode_mvt_value(value: Any) -> bytes:
         return _encode_tag(7, WIRE_VARINT) + encode_varint(1 if value else 0)
     if isinstance(value, int):
         if value >= 0:
+            if value > UINT64_MAX:
+                raise OverflowError(
+                    f"MVT uint64 property value exceeds 64-bit range [0, {UINT64_MAX}]: {value}"
+                )
             return _encode_tag(5, WIRE_VARINT) + encode_varint(value)
+        if value < SINT64_MIN:
+            raise OverflowError(
+                f"MVT sint64 property value exceeds 64-bit range [{SINT64_MIN}, {SINT64_MAX}]: {value}"
+            )
         return _encode_tag(6, WIRE_VARINT) + encode_varint(zigzag_encode(value))
     if isinstance(value, float):
         if not math.isfinite(value):
@@ -221,6 +234,39 @@ def _quantize_ring(
     elif not is_exterior and area2 > 0:
         pts.reverse()
     return pts
+
+
+def _expected_dim_family(geom: BaseGeometry) -> int | None:
+    """Return MVT GeomType family for typed geometries, or None for GeometryCollection."""
+    if isinstance(geom, (Polygon, MultiPolygon)):
+        return GEOM_POLYGON
+    if isinstance(geom, (LineString, MultiLineString)):
+        return GEOM_LINESTRING
+    if isinstance(geom, (Point, MultiPoint)):
+        return GEOM_POINT
+    return None
+
+
+def _repair_preserving_dim(geom: BaseGeometry) -> BaseGeometry:
+    """Repair an invalid geometry via make_valid while preserving its original dimension family."""
+    if geom.is_valid:
+        return geom
+    orig_dim = _expected_dim_family(geom)
+    repaired = make_valid(geom)
+    if orig_dim is None or repaired.is_empty:
+        return repaired
+    points, lines, polys = _extract_geoms_by_dim(repaired)
+    if orig_dim == GEOM_POLYGON:
+        if not polys:
+            return GeometryCollection()
+        return polys[0] if len(polys) == 1 else MultiPolygon(polys)
+    if orig_dim == GEOM_LINESTRING:
+        if not lines:
+            return GeometryCollection()
+        return lines[0] if len(lines) == 1 else MultiLineString(lines)
+    if not points:
+        return GeometryCollection()
+    return points[0] if len(points) == 1 else MultiPoint(points)
 
 
 def _extract_geoms_by_dim(geom: BaseGeometry) -> tuple[list[Point], list[LineString], list[Polygon]]:
@@ -362,9 +408,10 @@ def encode_mvt_layer(
     for feat_id, geom, props in features:
         if geom.is_empty:
             continue
-        g = geom
-        if not g.is_valid:
-            g = make_valid(g)
+        orig_dim = _expected_dim_family(geom)
+        g = _repair_preserving_dim(geom)
+        if g.is_empty:
+            continue
         if isinstance(g, (Point, MultiPoint)):
             pts_all = [g] if isinstance(g, Point) else list(g.geoms)
             pts_in = [p for p in pts_all if clip_w <= p.x <= clip_e and clip_s <= p.y <= clip_n]
@@ -377,7 +424,22 @@ def encode_mvt_layer(
                 continue
 
         points, lines, polys = _extract_geoms_by_dim(clipped)
-        if polys:
+        if orig_dim == GEOM_POLYGON:
+            if not polys:
+                continue
+            geom_type = GEOM_POLYGON
+            geom_cmds = _encode_polygons_cmd(polys, z, tx, ty, extent)
+        elif orig_dim == GEOM_LINESTRING:
+            if not lines:
+                continue
+            geom_type = GEOM_LINESTRING
+            geom_cmds = _encode_lines_cmd(lines, z, tx, ty, extent)
+        elif orig_dim == GEOM_POINT:
+            if not points:
+                continue
+            geom_type = GEOM_POINT
+            geom_cmds = _encode_points_cmd(points, z, tx, ty, extent)
+        elif polys:
             geom_type = GEOM_POLYGON
             geom_cmds = _encode_polygons_cmd(polys, z, tx, ty, extent)
         elif lines:
@@ -416,7 +478,15 @@ def encode_mvt_layer(
             tags.append(v_idx)
 
         feat_buf = bytearray()
-        if feat_id is not None and feat_id >= 0:
+        if feat_id is not None:
+            if isinstance(feat_id, bool) or not isinstance(feat_id, int):
+                raise TypeError(
+                    f"MVT feature id must be an int or None, got {type(feat_id).__name__}"
+                )
+            if feat_id < 0 or feat_id > UINT64_MAX:
+                raise OverflowError(
+                    f"MVT uint64 feature id out of range [0, {UINT64_MAX}]: {feat_id}"
+                )
             feat_buf.extend(_encode_tag(1, WIRE_VARINT))
             feat_buf.extend(encode_varint(feat_id))
         if tags:
@@ -735,15 +805,20 @@ def build_vector_pmtiles(
             geom = g_raw if isinstance(g_raw, BaseGeometry) else shape(g_raw)
             if geom.is_empty:
                 continue
-            if not geom.is_valid:
-                geom = make_valid(geom)
+            geom = _repair_preserving_dim(geom)
+            if geom.is_empty:
+                continue
             props = dict(feat.get("properties") or {})
             for pk, pv in props.items():
                 if pv is not None and pk not in fields_meta:
                     fields_meta[pk] = _infer_field_type(pv)
-            raw_id = feat.get("mvt_id")
-            if isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id >= 0:
-                feat_id: int | None = raw_id
+            raw_id = feat.get("mvt_id") if "mvt_id" in feat else feat.get("id")
+            if isinstance(raw_id, int) and not isinstance(raw_id, bool):
+                if raw_id > UINT64_MAX:
+                    raise OverflowError(
+                        f"MVT uint64 feature id out of range [0, {UINT64_MAX}]: {raw_id}"
+                    )
+                feat_id: int | None = raw_id if raw_id >= 0 else idx + 1
             else:
                 feat_id = idx + 1
             items.append((feat_id, geom, props))

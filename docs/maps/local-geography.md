@@ -72,7 +72,11 @@ artifacts for `Town-of-Provincetown/data-catalog` Milestone V5.2 (`#197`–`#201
   `use_code`, `use_desc`, `zoning`, `year_built`, `stories`, `style`, `bldg_val`,
   `total_val`, `ground_navd88_ft`, `ground_min_ft`, `eave_ft`, `ridge_ft`,
   `roof_type`, `area_sq_ft`, `is_landmark`, `landmark_id`, `landmark_name`,
-  `condo_units`, `shared_parcel_count`).
+  `condo_units`, `shared_parcel_count`). `local.buildings` declares
+  `contains_elevation_or_depth: true` with `vertical_datum: NAVD88` (`1988`,
+  `ft`, positive up) for landmark ground elevations (`ground_navd88_ft`,
+  `ground_min_ft`), while `eave_ft` and `ridge_ft` are relative building
+  heights above ground.
 - **Excluded Personal & Restricted Data**:
   - Personal taxpayer names, mailing addresses, care-of lines, sale dates/prices,
     deed book/page references, telephone numbers, personal email addresses, and
@@ -104,21 +108,31 @@ artifacts for `Town-of-Provincetown/data-catalog` Milestone V5.2 (`#197`–`#201
      (note: the V1 prose summary referenced `max` for `total_val`, whereas the
      implemented MacMillan rollup sums both fields across accounts).
 3. **Shared Parcels with Multiple Structures** (e.g., `M_308026_866032`,
-   `1 Commercial St`, `308006_866051` and `308036_866042`, up to `26` structures
-   on `M_311915_868911`):
+   `1 Commercial St`, `308006_866051` and `308036_866042`; MacMillan baseline
+   max `26` structures on `M_311915_868911`, while live FY2026 MassGIS L3 Tax
+   Parcels also resolves exempt super-parcel `M_306857_868493` with `41`
+   structures per `parity_report.json`):
    - Every building keeps its own globally unique MassGIS `STRUCT_ID`
      (`^\d{6}_\d{6}$`), while sibling structures on the same parcel receive
      identical parcel `total_val` and `shared_parcel_count` so downstream tools
      can deduplicate valuation cleanly by `loc_id`.
-4. **Unmatched Footprints** (e.g., `308302_866766`; `51` baseline structures):
+4. **Unmatched Footprints** (e.g., `308302_866766`; `51` MacMillan baseline
+   structures, reduced to `6` unmatched structures under live FY2026 MassGIS L3
+   parcel boundaries):
    - Structures outside parcel overlap thresholds are never dropped; they remain
      in all outputs with explicit JSON `null` for `loc_id`.
 5. **Address Lookup & Disambiguation**:
-   - `lookup_address(query, index)` normalizes case and street suffixes, resolves
-     `"260 Commercial St"` to Town Hall (`struct_id: "308638_867600"`,
-     `loc_id: "M_308646_867600"`), disambiguates duplicate street addresses across
-     distinct parcels via non-empty `loc_id`, and returns `[]` for empty,
-     nonexistent, or script/HTML-injected queries.
+   - `lookup_address(query, index)` and `normalize_address_query(query)`
+     normalize case, `#` unit markers, street suffixes immediately preceding
+     secondary unit designators (`Unit`, `Apt`, `Ste`, `Suite`, `Bldg`, `Fl`,
+     `Lot`), multi-word suffixes (`Street Extension` to `St Ext`), and `Wy` to
+     `Way` (for example, `"15 Mechanic St Unit 1"` matches `"15 Mechanic Street
+     Unit 1"` and `"160 Bradford St Ext Unit 1"` matches `"160 Bradford Street
+     Extension Unit 1"`, while preserving street names such as `"Court St"` and
+     `"Ships Way Rd"`). Lookups resolve `"260 Commercial St"` to Town Hall
+     (`struct_id: "308638_867600"`, `loc_id: "M_308646_867600"`), disambiguate
+     duplicate street addresses across distinct parcels via non-empty `loc_id`,
+     and return `[]` for empty, nonexistent, or script/HTML-injected queries.
 
 ### MacMillan Parity & Verification
 
@@ -132,7 +146,9 @@ artifacts for `Town-of-Provincetown/data-catalog` Milestone V5.2 (`#197`–`#201
 - **Hosted Delivery Artifacts**:
   - `editions/local.buildings/<edition>/buildings.pmtiles` (MVT v2.1, `z12`–`z16`,
     layer `buildings`)
-  - `editions/local.address-index/<edition>/address-lookup.json`
+  - `editions/local.address-index/<edition>/address-lookup.json` (manifest
+    `encoding: "json"`, a structured lookup index payload rather than an RFC
+    7946 GeoJSON `FeatureCollection` for browser resolver consumers)
 - **Known Limitations**:
   - Parcel and assessor attributes reflect the MassGIS FY2026 standardized
     release; minor differences between Town parcel boundaries and MassGIS L3

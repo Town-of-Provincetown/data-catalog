@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from shapely.geometry import LineString, MultiPoint, Point, Polygon, shape
+from shapely.geometry import GeometryCollection, LineString, MultiPoint, Point, Polygon, shape
 
 from maps.builders.buildings import (
     aggregate_parcels,
@@ -157,6 +157,147 @@ class MvtCodecRoundTripTests(unittest.TestCase):
         self.assertEqual(len(feats), 1)
         self.assertEqual(feats[0]["properties"]["struct_id"], "308638_867600")
 
+    def test_mvt_rejects_out_of_range_64bit_ints_and_feat_ids(self) -> None:
+        z = 14
+        lon, lat = -70.187603, 42.051276
+        fx, fy = lonlat_to_tile_xy(lon, lat, z)
+        tx, ty = int(fx), int(fy)
+        pt = Point(lon, lat)
+
+        # Exact 64-bit bounds must round-trip cleanly
+        raw_ok = encode_mvt_tile(
+            {
+                "bounds": [
+                    (
+                        (1 << 64) - 1,
+                        pt,
+                        {
+                            "u64_max": (1 << 64) - 1,
+                            "s64_min": -(1 << 63),
+                            "s64_max": (1 << 63) - 1,
+                            "zero": 0,
+                        },
+                    )
+                ]
+            },
+            z,
+            tx,
+            ty,
+        )
+        decoded = decode_mvt_tile(raw_ok)
+        feat = decoded["bounds"]["features"][0]
+        self.assertEqual(feat["id"], (1 << 64) - 1)
+        self.assertEqual(feat["properties"]["u64_max"], (1 << 64) - 1)
+        self.assertEqual(feat["properties"]["s64_min"], -(1 << 63))
+        self.assertEqual(feat["properties"]["s64_max"], (1 << 63) - 1)
+
+        # Out-of-range property values must raise OverflowError
+        for bad_val in (1 << 64, 1 << 70, -(1 << 63) - 1, -(1 << 70)):
+            with self.assertRaises(OverflowError):
+                encode_mvt_tile({"bad": [(1, pt, {"v": bad_val})]}, z, tx, ty)
+
+        # Out-of-range feat_id must raise OverflowError; bool/non-int must raise TypeError
+        for bad_id in (-1, 1 << 64, 1 << 70):
+            with self.assertRaises(OverflowError):
+                encode_mvt_tile({"bad": [(bad_id, pt, {"ok": 1})]}, z, tx, ty)
+        with self.assertRaises(TypeError):
+            encode_mvt_tile({"bad": [(True, pt, {"ok": 1})]}, z, tx, ty)  # type: ignore[arg-type]
+
+        # build_vector_pmtiles honors integer 'id' per docstring and rejects > UINT64_MAX
+        archive = build_vector_pmtiles(
+            {"pts": [{"id": 9876543210, "geometry": pt, "properties": {"label": "int_id"}}]},
+            minzoom=14,
+            maxzoom=14,
+            bounds=(-70.19, 42.05, -70.18, 42.055),
+            center=(lon, lat, 14),
+        )
+        hdr = PMTilesHeader.unpack(archive)
+        entries = decode_directory(
+            archive[hdr.root_dir_offset : hdr.root_dir_offset + hdr.root_dir_length],
+            compression=hdr.internal_compression,
+        )
+        entry = find_tile_entry(entries, zxy_to_tileid(14, tx, ty))
+        self.assertIsNotNone(entry)
+        assert entry is not None
+        tile_raw = archive[hdr.tile_data_offset + entry.offset : hdr.tile_data_offset + entry.offset + entry.length]
+        dec_pts = decode_mvt_tile(gzip.decompress(tile_raw))
+        self.assertEqual(dec_pts["pts"]["features"][0]["id"], 9876543210)
+
+        with self.assertRaises(OverflowError):
+            build_vector_pmtiles(
+                {"pts": [{"id": 1 << 64, "geometry": pt, "properties": {"label": "too_big"}}]},
+                minzoom=14,
+                maxzoom=14,
+                bounds=(-70.19, 42.05, -70.18, 42.055),
+                center=(lon, lat, 14),
+            )
+
+    def test_mvt_preserves_geometry_dimension_family_without_silent_downgrade(self) -> None:
+        z = 14
+        lon, lat = -70.187603, 42.051276
+        fx, fy = lonlat_to_tile_xy(lon, lat, z)
+        tx, ty = int(fx), int(fy)
+
+        # Degenerate collinear polygon collapses to MultiLineString under make_valid();
+        # MUST NOT be downgraded to LineString in encode_mvt_tile or build_vector_pmtiles.
+        collinear_poly = Polygon(
+            [
+                (lon, lat),
+                (lon + 0.002, lat),
+                (lon + 0.001, lat),
+                (lon, lat),
+            ]
+        )
+        raw_collinear = encode_mvt_tile({"polys": [(1, collinear_poly, {"kind": "degenerate"})]}, z, tx, ty)
+        self.assertEqual(raw_collinear, b"")
+
+        valid_poly = Polygon.from_bounds(lon - 0.0005, lat - 0.0004, lon + 0.0005, lat + 0.0004)
+        archive = build_vector_pmtiles(
+            {
+                "polys": [
+                    {"geometry": collinear_poly, "properties": {"kind": "degenerate"}},
+                    {"geometry": valid_poly, "properties": {"kind": "valid"}},
+                ]
+            },
+            minzoom=14,
+            maxzoom=14,
+            bounds=(-70.19, 42.05, -70.18, 42.055),
+            center=(lon, lat, 14),
+        )
+        hdr = PMTilesHeader.unpack(archive)
+        entries = decode_directory(
+            archive[hdr.root_dir_offset : hdr.root_dir_offset + hdr.root_dir_length],
+            compression=hdr.internal_compression,
+        )
+        entry = find_tile_entry(entries, zxy_to_tileid(14, tx, ty))
+        self.assertIsNotNone(entry)
+        assert entry is not None
+        tile_raw = archive[hdr.tile_data_offset + entry.offset : hdr.tile_data_offset + entry.offset + entry.length]
+        dec = decode_mvt_tile(gzip.decompress(tile_raw))
+        feats = dec["polys"]["features"]
+        self.assertEqual(len(feats), 1)
+        self.assertEqual(feats[0]["type"], "Polygon")
+        self.assertEqual(feats[0]["properties"]["kind"], "valid")
+
+        # LineString grazing only a single corner of the tile clip box collapses to a Point;
+        # MUST NOT be downgraded to Point.
+        from maps.builders.buildings.mvt import DEFAULT_BUFFER, DEFAULT_EXTENT, tile_bounds_wgs84
+
+        west, south, east, north = tile_bounds_wgs84(z, tx, ty)
+        buf_lon = (east - west) * (DEFAULT_BUFFER / float(DEFAULT_EXTENT))
+        buf_lat = (north - south) * (DEFAULT_BUFFER / float(DEFAULT_EXTENT))
+        clip_e = east + buf_lon
+        clip_n = north + buf_lat
+        corner_line = LineString([(clip_e - 0.001, clip_n + 0.001), (clip_e + 0.001, clip_n - 0.001)])
+        raw_corner = encode_mvt_tile({"lines": [(1, corner_line, {"kind": "grazing"})]}, z, tx, ty)
+        self.assertEqual(raw_corner, b"")
+
+        # GeometryCollection retains highest-dimension fallback (Polygon > LineString > Point)
+        gc = GeometryCollection([Point(lon, lat), valid_poly])
+        raw_gc = encode_mvt_tile({"mixed": [(7, gc, {"kind": "gc"})]}, z, tx, ty)
+        dec_gc = decode_mvt_tile(raw_gc)
+        self.assertEqual(dec_gc["mixed"]["features"][0]["type"], "Polygon")
+
 
 class BuildingsPiiAndJoinLogicTests(unittest.TestCase):
     """Test strict PII allowlist, condo aggregation, shared parcels, and address lookup."""
@@ -239,13 +380,64 @@ class BuildingsPiiAndJoinLogicTests(unittest.TestCase):
         self.assertEqual(meta["bldg_val"], 2900000)
         self.assertEqual(meta["total_val"], 2900000)
         self.assertEqual(meta["condo_units"], 2)
-        self.assertIn("25-ua1 Tremont St", meta["unit_addrs"] or [])
+        self.assertIn("25-UA1 Tremont St", meta["unit_addrs"] or [])
         for k in meta:
             self.assertFalse(is_forbidden_pii_key(k))
 
+        # Single-row condo parcel (USE_CODE=1020) keeps clean base addr and retains unit alias
+        single_condo = [
+            (
+                poly,
+                {
+                    "LOC_ID": "M_307982_866404",
+                    "ADDR_NUM": "24",
+                    "FULL_STR": "POINT ST",
+                    "SITE_ADDR": "24-U5 POINT ST",
+                    "USE_CODE": "1020",
+                    "BLDG_VAL": 500000,
+                    "TOTAL_VAL": 500000,
+                },
+            )
+        ]
+        _, single_metas = aggregate_parcels(single_condo)
+        self.assertEqual(single_metas[0]["addr"], "24 Point St")
+        self.assertEqual(single_metas[0]["unit_addrs"], ["24-U5 Point St"])
+
+        # Sentinel string scrubbing ('null', 'none', 'undefined', 'nan')
+        scrubbed = strip_pii_and_filter_public_properties(
+            {"id": "1", "addr": "null", "style": "None", "zoning": "undefined", "use_desc": "NaN"}
+        )
+        self.assertIsNone(scrubbed["addr"])
+        self.assertIsNone(scrubbed["style"])
+        self.assertIsNone(scrubbed["zoning"])
+        self.assertIsNone(scrubbed["use_desc"])
+
     def test_address_lookup_normalization_disambiguation_and_xss_rejection(self) -> None:
         self.assertEqual(title_street("260 COMMERCIAL ST"), "260 Commercial St")
+        self.assertEqual(title_street("25-UA1 TREMONT ST"), "25-UA1 Tremont St")
+        self.assertEqual(title_street("23-ua-1 winthrop st"), "23-UA-1 Winthrop St")
         self.assertEqual(normalize_address_query("260 Commercial Street"), "260 COMMERCIAL ST")
+        self.assertEqual(normalize_address_query("15 Mechanic St Unit 1"), "15 MECHANIC ST UNIT 1")
+        self.assertEqual(normalize_address_query("15 Mechanic Street Unit 1"), "15 MECHANIC ST UNIT 1")
+        self.assertEqual(normalize_address_query("15 Mechanic St #1"), "15 MECHANIC ST UNIT 1")
+        self.assertEqual(normalize_address_query("160 Bradford St Ext Unit 1"), "160 BRADFORD ST EXT UNIT 1")
+        self.assertEqual(
+            normalize_address_query("160 Bradford Street Extension Unit 1"),
+            "160 BRADFORD ST EXT UNIT 1",
+        )
+        self.assertEqual(normalize_address_query("19 Ryder St Ext"), "19 RYDER ST EXT")
+        self.assertEqual(normalize_address_query("19 Ryder Street Extension"), "19 RYDER ST EXT")
+        self.assertEqual(normalize_address_query("7 Lovetts Ct Unit 9"), "7 LOVETTS CT UNIT 9")
+        self.assertEqual(normalize_address_query("7 Lovetts Court Unit 9"), "7 LOVETTS CT UNIT 9")
+        self.assertEqual(normalize_address_query("53 Harry Kemp Wy Unit 1"), "53 HARRY KEMP WAY UNIT 1")
+        self.assertEqual(normalize_address_query("53 Harry Kemp Way Unit 1"), "53 HARRY KEMP WAY UNIT 1")
+        self.assertEqual(normalize_address_query("14 Court Street"), "14 COURT ST")
+        self.assertEqual(normalize_address_query("14 Ships Way Road"), "14 SHIPS WAY RD")
+        self.assertEqual(normalize_address_query("15 Mechanic Street Apartment 2"), "15 MECHANIC ST APT 2")
+        self.assertEqual(normalize_address_query("15 Mechanic Street Suite 3"), "15 MECHANIC ST STE 3")
+        self.assertEqual(normalize_address_query("15 Mechanic Street Building B"), "15 MECHANIC ST BLDG B")
+        self.assertEqual(normalize_address_query("15 Mechanic Street Floor 2"), "15 MECHANIC ST FL 2")
+        self.assertEqual(normalize_address_query("15 Mechanic Street Lot 4"), "15 MECHANIC ST LOT 4")
         self.assertEqual(normalize_address_query(""), "")
         self.assertEqual(normalize_address_query("<SCRIPT>ALERT(1)</SCRIPT>"), "")
 
@@ -389,8 +581,28 @@ class BuildingsOfflineDeterminismAndCheckedInArtifactsTests(unittest.TestCase):
         th_c = shape(th_feat["geometry"]).centroid
         self.assertLessEqual(_approx_dist_ft(th_c.x, th_c.y, th_lon, th_lat), 150.0)
 
-        # Verify address lookup
+        # Verify manifest vertical_datum metadata and rights.fields completeness
+        bldg_asset = manifest_doc["assets"][0]
+        self.assertIs(bldg_asset["contains_elevation_or_depth"], True)
+        self.assertEqual(bldg_asset["vertical_datum"]["datum"], "NAVD88")
+        self.assertEqual(bldg_asset["vertical_datum"]["epoch"], "1988")
+        self.assertEqual(bldg_asset["vertical_datum"]["units"], "ft")
+        self.assertEqual(bldg_asset["vertical_datum"]["positive"], "up")
+
+        emitted_bldg_keys = {k for f in feats for k in f["properties"]}
+        self.assertEqual(emitted_bldg_keys, set(bldg_asset["rights"]["fields"]))
+
+        # Negative test: stripping vertical_datum while contains_elevation_or_depth=True fails maps.validate
+        no_vd = copy.deepcopy(manifest_doc)
+        del no_vd["assets"][0]["vertical_datum"]
+        self.assertTrue(len(validate_manifest(no_vd, catalog_root=ROOT)) > 0)
+
+        # Verify address lookup & B1 unit-level suffix parity across all checked-in UNIT entries
         idx = json.loads(lookup_path.read_text(encoding="utf-8"))
+        addr_asset = manifest_doc["assets"][1]
+        emitted_addr_keys = {k for e in idx["entries"] for k in e}
+        self.assertEqual(emitted_addr_keys, set(addr_asset["rights"]["fields"]))
+
         th_hits = lookup_address("260 Commercial St", idx)
         self.assertEqual(len(th_hits), 1)
         self.assertEqual(th_hits[0]["struct_id"], "308638_867600")
@@ -398,12 +610,46 @@ class BuildingsOfflineDeterminismAndCheckedInArtifactsTests(unittest.TestCase):
         self.assertEqual(lookup_address("99999 NONEXISTENT WAY", idx), [])
         self.assertEqual(lookup_address("<SCRIPT>ALERT(1)</SCRIPT>", idx), [])
 
-        # Verify parity report
+        mech_abbr = lookup_address("15 Mechanic St Unit 1", idx)
+        mech_full = lookup_address("15 Mechanic Street Unit 1", idx)
+        mech_hash = lookup_address("15 Mechanic St #1", idx)
+        self.assertEqual(len(mech_abbr), 1)
+        self.assertEqual(mech_abbr, mech_full)
+        self.assertEqual(mech_abbr, mech_hash)
+
+        brad_abbr = lookup_address("160 Bradford St Ext Unit 1", idx)
+        brad_full = lookup_address("160 Bradford Street Extension Unit 1", idx)
+        self.assertEqual(len(brad_abbr), 1)
+        self.assertEqual(brad_abbr, brad_full)
+
+        unit_entries = [e for e in idx["entries"] if " UNIT " in e["normalized_addr"]]
+        self.assertGreaterEqual(len(unit_entries), 88)
+        for entry in unit_entries:
+            addr_val = entry["addr"]
+            norm_val = entry["normalized_addr"]
+            hash_q = re.sub(r"\bUnit\s+", "#", addr_val, flags=re.IGNORECASE)
+            self.assertTrue(
+                len(lookup_address(addr_val, idx)) >= 1,
+                f"Unit address failed self-lookup: {addr_val!r}",
+            )
+            self.assertTrue(
+                len(lookup_address(norm_val, idx)) >= 1,
+                f"Unit normalized key failed lookup: {norm_val!r}",
+            )
+            self.assertEqual(
+                lookup_address(hash_q, idx),
+                lookup_address(addr_val, idx),
+                f"Unit # query mismatch for {addr_val!r}",
+            )
+
+        # Verify parity report matches GeoJSON count
         parity = json.loads(parity_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(feats), parity["built_counts"]["total_structures"])
         self.assertEqual(parity["built_counts"]["total_structures"], 3300)
         self.assertEqual(parity["built_counts"]["hero_landmarks"], 11)
         self.assertEqual(parity["built_counts"]["pier_zone_structures"], 7)
         self.assertEqual(parity["built_counts"]["non_landmark_non_pier_structures"], 3282)
+        self.assertIs(parity["canonical_fixtures_verified"]["condo_M_308090_866752_present"], True)
 
 
 if __name__ == "__main__":

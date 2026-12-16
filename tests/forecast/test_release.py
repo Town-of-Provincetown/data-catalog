@@ -112,3 +112,79 @@ class ReleaseTests(unittest.TestCase):
             trunc_cs.write_text(manifest_line + '\n', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'Incomplete checksum coverage'):
                 check(site_trunc, prior, now=future_now, allow_expired=True)
+
+    def test_rejects_symlinked_pointers_non_forecast_kinds_and_subset_hash_mismatch(self):
+        import hashlib
+
+        with TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            # 1. R2-F5: symlinked latest/*.json pointer pointing outside forecasts_root is rejected
+            site_ptr = _copy_slim_browser(tmp_path / 'site-sym-ptr', keep=('forecast.wind.gfs',))
+            ptr = site_ptr / 'data/forecasts/latest/forecast.wind.gfs.json'
+            outside_ptr = tmp_path / 'outside_ptr.json'
+            outside_ptr.write_bytes(ptr.read_bytes())
+            ptr.unlink()
+            ptr.symlink_to(outside_ptr)
+            with self.assertRaisesRegex(ValueError, 'Unsafe path'):
+                check(site_ptr, allow_expired=True)
+
+            # 2. R2-F5: symlinked index.json pointing outside forecasts_root is rejected
+            site_idx = _copy_slim_browser(tmp_path / 'site-sym-idx', keep=('forecast.wind.gfs',))
+            idx_file = site_idx / 'data/forecasts/index.json'
+            outside_idx = tmp_path / 'outside_idx.json'
+            outside_idx.write_bytes(idx_file.read_bytes())
+            idx_file.unlink()
+            idx_file.symlink_to(outside_idx)
+            with self.assertRaisesRegex(ValueError, 'Unsafe path'):
+                check(site_idx, allow_expired=True)
+
+            # 3. R2-F4: synthetic=False + data_kind='observation'/'astronomical' rejected
+            for bad_kind in ('observation', 'astronomical'):
+                site_kind = _copy_slim_browser(tmp_path / f'site-{bad_kind}', keep=('forecast.wind.gfs',))
+                fc = site_kind / 'data/forecasts'
+                idx = json.loads((fc / 'index.json').read_text(encoding='utf-8'))
+                idx['datasets']['forecast.wind.gfs']['data_kind'] = bad_kind
+                idx['datasets']['forecast.wind.gfs']['synthetic'] = False
+                (fc / 'index.json').write_text(json.dumps(idx), encoding='utf-8')
+
+                r_dir = next((fc / 'runs/forecast.wind.gfs').iterdir())
+                m_path = r_dir / 'manifest.json'
+                man = json.loads(m_path.read_text(encoding='utf-8'))
+                man['data_kind'] = bad_kind
+                man['synthetic'] = False
+                lines = []
+                for info in man['subsets'].values():
+                    sub_p = r_dir / info['path']
+                    sub = json.loads(sub_p.read_text(encoding='utf-8'))
+                    sub['data_kind'] = bad_kind
+                    sub['synthetic'] = False
+                    raw_sub = (json.dumps(sub, separators=(',', ':')) + '\n').encode('utf-8')
+                    sub_p.write_bytes(raw_sub)
+                    sha = hashlib.sha256(raw_sub).hexdigest()
+                    info['sha256'] = sha
+                    info['bytes'] = len(raw_sub)
+                    lines.append(f'{sha}  {info["path"]}')
+                raw_man = (json.dumps(man, indent=2) + '\n').encode('utf-8')
+                m_path.write_bytes(raw_man)
+                lines.append(f'{hashlib.sha256(raw_man).hexdigest()}  manifest.json')
+                (r_dir / 'checksums.sha256').write_text('\n'.join(sorted(lines)) + '\n', encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'Non-forecast'):
+                    check(site_kind, allow_expired=True)
+
+            # 4. Subset metadata sha256 mismatch inside manifest.json is rejected
+            site_hash = _copy_slim_browser(tmp_path / 'site-hash', keep=('forecast.wind.gfs',))
+            h_dir = next((site_hash / 'data/forecasts/runs/forecast.wind.gfs').iterdir())
+            hm_path = h_dir / 'manifest.json'
+            hman = json.loads(hm_path.read_text(encoding='utf-8'))
+            hman['subsets']['harbor']['sha256'] = '0' * 64
+            raw_hman = (json.dumps(hman, indent=2) + '\n').encode('utf-8')
+            hm_path.write_bytes(raw_hman)
+            hlines = []
+            for ln in (h_dir / 'checksums.sha256').read_text(encoding='utf-8').splitlines():
+                if ln.endswith('  manifest.json'):
+                    hlines.append(f'{hashlib.sha256(raw_hman).hexdigest()}  manifest.json')
+                elif ln.strip():
+                    hlines.append(ln)
+            (h_dir / 'checksums.sha256').write_text('\n'.join(sorted(hlines)) + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'sha256 mismatch'):
+                check(site_hash, allow_expired=True)

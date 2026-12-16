@@ -42,12 +42,16 @@ def _base_url():
 
 
 def _validate_relpath(name, *, allow_staging=False):
+    parts = name.split('/') if isinstance(name, str) else []
     if (
-        not name
+        not isinstance(name, str)
+        or not name
         or name.startswith('/')
         or '\\' in name
-        or '..' in Path(name).parts
-        or (not allow_staging and (name == 'staging' or name.startswith('staging/')))
+        or '' in parts
+        or '.' in parts
+        or '..' in parts
+        or (not allow_staging and parts[0] == 'staging')
     ):
         raise ValueError(f'Unsafe artifact path: {name}')
 
@@ -61,6 +65,8 @@ def fetch(name, *, allow_staging=True):
 
 def files(root):
     root = Path(root)
+    if not root.is_dir():
+        raise FileNotFoundError(f'Missing snapshot directory: {root}')
     return sorted(p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file())
 
 
@@ -154,6 +160,8 @@ def snapshot(root):
 
 def digest(root):
     root = Path(root)
+    if not root.is_dir():
+        raise FileNotFoundError(f'Missing snapshot directory: {root}')
     return hashlib.sha256(
         json.dumps(
             {n: hashlib.sha256((root / n).read_bytes()).hexdigest() for n in files(root)},

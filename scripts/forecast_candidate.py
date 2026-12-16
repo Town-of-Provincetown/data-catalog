@@ -1,4 +1,5 @@
 """Pin an isolated refresh by immutable artifact digest, keeping V1 and test fixtures intact."""
+from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
 import io
@@ -10,6 +11,7 @@ import tempfile
 from zipfile import ZipFile
 
 from forecast.snapshot import restore, stage
+from forecast.timegrid import parse_utc
 from forecast.validator import validate_health_report
 from scripts.release_catalog import check
 
@@ -43,14 +45,20 @@ def unpack(raw, digest, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     out_resolved = out.resolve()
+    seen = set()
+    written = set()
     with ZipFile(io.BytesIO(raw)) as archive:
         for item in archive.infolist():
             name = item.filename
+            if name in seen:
+                raise ValueError(f"Duplicate archive entry: {name}")
+            seen.add(name)
             if (
                 not name
                 or name.startswith('/')
                 or '\\' in name
                 or '..' in Path(name).parts
+                or '.' in name.split('/')
             ):
                 raise ValueError("Unexpected archive path")
             if name.startswith('forecasts/') or name == 'operational-health.json':
@@ -61,6 +69,9 @@ def unpack(raw, digest, out):
                 dest = (out / name).resolve()
                 if not dest.is_relative_to(out_resolved):
                     raise ValueError("Unexpected archive path")
+                if dest in written:
+                    raise ValueError(f"Duplicate archive entry: {name}")
+                written.add(dest)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(archive.read(item))
 
@@ -75,10 +86,28 @@ def prepare(pin, browser):
         unpack(api(f"artifacts/{int(pin['id'])}/zip"), pin['digest'], incoming)
         health = json.loads((incoming / 'operational-health.json').read_bytes())
         validate_health_report(health)
-        if health['summary']['total_feeds'] <= 0 or health['summary']['fresh'] != health['summary']['total_feeds']:
+        total_feeds = health['summary']['total_feeds']
+        feeds = health.get('feeds')
+        if (
+            total_feeds <= 0
+            or health['summary']['fresh'] != total_feeds
+            or any(health['summary'].get(k, 0) != 0 for k in ('stale', 'provider_failure', 'missing_data', 'overdue'))
+            or not isinstance(feeds, dict)
+            or len(feeds) != total_feeds
+        ):
             raise ValueError('Stale or missing feeds in proposed snapshot')
-        if health.get('simulated_outage', False):
+        if health.get('simulated_outage') is not False:
             raise ValueError('Cannot publish outage fixtures')
+        now = datetime.now(timezone.utc)
+        for feed_id, feed in feeds.items():
+            expires_at = feed.get('expires_at') if isinstance(feed, dict) else None
+            if (
+                not isinstance(feed, dict)
+                or feed.get('status') != 'fresh'
+                or not isinstance(expires_at, str)
+                or parse_utc(expires_at) <= now
+            ):
+                raise ValueError(f'Stale or expired feed in proposed snapshot: {feed_id}')
         validated_browser = tmp / 'validated'
         verified = validated_browser / 'data'
         stage(incoming, verified)

@@ -321,6 +321,91 @@ class FormatAndPublisherTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum coverage"):
                 publish_run(root, dict(m2, retrieved_at="2026-12-15T01:00:00Z"), s2)
 
+    def test_rollback_blocks_cross_dataset_and_absolute_traversal_atomically(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "forecasts"
+            ensure_empty_catalog(root)
+            m_test, s_test = _make_run_bundle(dataset="forecast.wind.test", run_id="20261214T1800Z", speed_offset=1.0)
+            m_other, s_other = _make_run_bundle(dataset="forecast.wind.other", run_id="20261214T1800Z", speed_offset=5.0)
+            publish_run(root, m_test, s_test)
+            publish_run(root, m_other, s_other)
+
+            ptr_path = root / "latest" / "forecast.wind.test.json"
+            idx_path = root / "index.json"
+            ptr_before = ptr_path.read_bytes()
+            idx_before = idx_path.read_bytes()
+
+            # Relative cross-dataset traversal must raise ValueError and leave pointer + index byte-identical
+            with self.assertRaisesRegex(ValueError, "Unsafe run identifier"):
+                rollback_run(root, "forecast.wind.test", "../forecast.wind.other/20261214T1800Z")
+            self.assertEqual(ptr_path.read_bytes(), ptr_before)
+            self.assertEqual(idx_path.read_bytes(), idx_before)
+
+            # Absolute path traversal must raise ValueError and leave pointer + index byte-identical
+            abs_target = str(root / "runs" / "forecast.wind.other" / "20261214T1800Z")
+            with self.assertRaisesRegex(ValueError, "Unsafe run identifier"):
+                rollback_run(root, "forecast.wind.test", abs_target)
+            self.assertEqual(ptr_path.read_bytes(), ptr_before)
+            self.assertEqual(idx_path.read_bytes(), idx_before)
+
+            # Unsafe dataset identifiers must also fail closed
+            for bad_ds in ("..", "../forecast.wind.other", "forecast..wind"):
+                with self.assertRaisesRegex(ValueError, "Unsafe dataset identifier"):
+                    rollback_run(root, bad_ds, "20261214T1800Z")
+            self.assertEqual(ptr_path.read_bytes(), ptr_before)
+            self.assertEqual(idx_path.read_bytes(), idx_before)
+
+            # Symlinked target run dir must fail closed and leave pointer + index byte-identical
+            sym_run = root / "runs" / "forecast.wind.test" / "20261214T1200Z"
+            sym_run.symlink_to(root / "runs" / "forecast.wind.other" / "20261214T1800Z")
+            with self.assertRaisesRegex(ValueError, "Symlink refused"):
+                rollback_run(root, "forecast.wind.test", "20261214T1200Z")
+            self.assertEqual(ptr_path.read_bytes(), ptr_before)
+            self.assertEqual(idx_path.read_bytes(), idx_before)
+            sym_run.unlink()
+
+            # Copied foreign run directory under valid run_id must fail manifest identity parity check
+            foreign_copy = root / "runs" / "forecast.wind.test" / "20261214T1200Z"
+            import shutil
+
+            shutil.copytree(root / "runs" / "forecast.wind.other" / "20261214T1800Z", foreign_copy)
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                rollback_run(root, "forecast.wind.test", "20261214T1200Z")
+            self.assertEqual(ptr_path.read_bytes(), ptr_before)
+            self.assertEqual(idx_path.read_bytes(), idx_before)
+
+            # Subset metadata sha256 mismatch inside manifest.json must fail rollback even if checksums.sha256 matches
+            m1, s1 = _make_run_bundle(dataset="forecast.wind.test", run_id="20261214T1900Z", speed_offset=2.0)
+            publish_run(root, m1, s1)
+            ptr_before2 = ptr_path.read_bytes()
+            idx_before2 = idx_path.read_bytes()
+            old_run_dir = root / "runs" / "forecast.wind.test" / "20261214T1800Z"
+            man_p = old_run_dir / "manifest.json"
+            man = json.loads(man_p.read_text(encoding="utf-8"))
+            man["subsets"]["harbor"]["sha256"] = "0" * 64
+            raw_man = (json.dumps(man, indent=2) + "\n").encode("utf-8")
+            man_p.write_bytes(raw_man)
+            lines = []
+            for ln in (old_run_dir / "checksums.sha256").read_text(encoding="utf-8").splitlines():
+                if ln.endswith("  manifest.json"):
+                    lines.append(f"{hashlib.sha256(raw_man).hexdigest()}  manifest.json")
+                elif ln.strip():
+                    lines.append(ln)
+            (old_run_dir / "checksums.sha256").write_text("\n".join(sorted(lines)) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
+                rollback_run(root, "forecast.wind.test", "20261214T1800Z")
+            self.assertEqual(ptr_path.read_bytes(), ptr_before2)
+            self.assertEqual(idx_path.read_bytes(), idx_before2)
+
+    def test_publish_rejects_non_forecast_data_kinds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "forecasts"
+            ensure_empty_catalog(root)
+            for bad_kind in ("observation", "astronomical"):
+                bad_man, bad_subs = _make_run_bundle(synthetic=False, data_kind=bad_kind)
+                with self.assertRaisesRegex(ValueError, "non-forecast"):
+                    publish_run(root, bad_man, bad_subs)
+
 
 if __name__ == "__main__":
     unittest.main()

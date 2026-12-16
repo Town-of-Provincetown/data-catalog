@@ -204,6 +204,108 @@ class ForecastSnapshotTests(unittest.TestCase):
             self.assertNotEqual(zero_arg.returncode, 0)
             self.assertIn("Usage:", zero_arg.stderr)
 
+    def test_stage_and_verify_block_symlinks_non_forecast_kinds_and_hash_tampering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            secret = tmp_path / "SECRET_OUTSIDE_FILE.txt"
+            secret.write_text("TOP_SECRET_OUTSIDE_CONTENT\n", encoding="utf-8")
+
+            # 1. R2-F1: unlisted symlinks inside runs/<ds>/<run>/ and latest/ are NOT copied/exfiltrated by stage()
+            src_browser = _copy_slim_browser(tmp_path / "src_sym", keep=("forecast.wind.gfs",))
+            src_data = src_browser / "data"
+            run_dir = next((src_data / "forecasts/runs/forecast.wind.gfs").iterdir())
+            (run_dir / "leaked_secret.txt").symlink_to(secret)
+            (src_data / "forecasts/latest/leaked_latest.txt").symlink_to(secret)
+            (run_dir / "unchecksummed.json").write_text('{"smuggled": true}\n', encoding="utf-8")
+            (src_data / "forecasts/latest/subdir").mkdir()
+            (src_data / "forecasts/latest/subdir/injected.json").write_text('{"smuggled": true}\n', encoding="utf-8")
+
+            staged = tmp_path / "staged"
+            stage(src_data, staged)
+            self.assertFalse((staged / "forecasts/runs/forecast.wind.gfs" / run_dir.name / "leaked_secret.txt").exists())
+            self.assertFalse((staged / "forecasts/latest/leaked_latest.txt").exists())
+            self.assertFalse((staged / "forecasts/runs/forecast.wind.gfs" / run_dir.name / "unchecksummed.json").exists())
+            self.assertFalse((staged / "forecasts/latest/subdir").exists())
+            self.assertEqual(verify(staged / "forecasts"), {"forecast.wind.gfs"})
+
+            # 2. Symlinked index.json / pointer / operational-health.json are rejected
+            sym_idx_browser = _copy_slim_browser(tmp_path / "sym_idx", keep=("forecast.wind.gfs",))
+            outside_idx = tmp_path / "outside_index.json"
+            outside_idx.write_bytes((sym_idx_browser / "data/forecasts/index.json").read_bytes())
+            (sym_idx_browser / "data/forecasts/index.json").unlink()
+            (sym_idx_browser / "data/forecasts/index.json").symlink_to(outside_idx)
+            with self.assertRaises(ValueError):
+                verify(sym_idx_browser / "data/forecasts")
+
+            sym_health_browser = _copy_slim_browser(tmp_path / "sym_health", keep=("forecast.wind.gfs",))
+            outside_health = tmp_path / "outside_health.json"
+            outside_health.write_bytes((sym_health_browser / "data/operational-health.json").read_bytes())
+            (sym_health_browser / "data/operational-health.json").unlink()
+            (sym_health_browser / "data/operational-health.json").symlink_to(outside_health)
+            with self.assertRaises(ValueError):
+                stage(sym_health_browser / "data", tmp_path / "staged_bad_health")
+            with self.assertRaises(ValueError):
+                restore(sym_health_browser / "data", src_data)
+
+            # 3. R2-F4: synthetic=False with data_kind='observation' or 'astronomical' is rejected by verify()
+            for bad_kind in ("observation", "astronomical"):
+                kind_browser = _copy_slim_browser(tmp_path / f"kind_{bad_kind}", keep=("forecast.wind.gfs",))
+                fc_root = kind_browser / "data/forecasts"
+                idx_p = fc_root / "index.json"
+                idx = json.loads(idx_p.read_text(encoding="utf-8"))
+                idx["datasets"]["forecast.wind.gfs"]["data_kind"] = bad_kind
+                idx["datasets"]["forecast.wind.gfs"]["synthetic"] = False
+                idx_p.write_text(json.dumps(idx), encoding="utf-8")
+
+                r_dir = next((fc_root / "runs/forecast.wind.gfs").iterdir())
+                m_path = r_dir / "manifest.json"
+                man = json.loads(m_path.read_text(encoding="utf-8"))
+                man["data_kind"] = bad_kind
+                man["synthetic"] = False
+                lines = []
+                for info in man["subsets"].values():
+                    sub_p = r_dir / info["path"]
+                    sub = json.loads(sub_p.read_text(encoding="utf-8"))
+                    sub["data_kind"] = bad_kind
+                    sub["synthetic"] = False
+                    raw_sub = (json.dumps(sub, separators=(",", ":")) + "\n").encode("utf-8")
+                    sub_p.write_bytes(raw_sub)
+                    sha = hashlib.sha256(raw_sub).hexdigest()
+                    info["sha256"] = sha
+                    info["bytes"] = len(raw_sub)
+                    lines.append(f"{sha}  {info['path']}")
+                raw_man = (json.dumps(man, indent=2) + "\n").encode("utf-8")
+                m_path.write_bytes(raw_man)
+                lines.append(f"{hashlib.sha256(raw_man).hexdigest()}  manifest.json")
+                (r_dir / "checksums.sha256").write_text("\n".join(sorted(lines)) + "\n", encoding="utf-8")
+
+                with self.assertRaisesRegex(ValueError, "Non-forecast"):
+                    verify(fc_root)
+
+            # 4. Subset metadata sha256 mismatch inside manifest.json is rejected even when checksums.sha256 matches disk
+            tamper_browser = _copy_slim_browser(tmp_path / "tamper_meta", keep=("forecast.wind.gfs",))
+            t_dir = next((tamper_browser / "data/forecasts/runs/forecast.wind.gfs").iterdir())
+            tm_path = t_dir / "manifest.json"
+            tman = json.loads(tm_path.read_text(encoding="utf-8"))
+            tman["subsets"]["harbor"]["sha256"] = "0" * 64
+            raw_tman = (json.dumps(tman, indent=2) + "\n").encode("utf-8")
+            tm_path.write_bytes(raw_tman)
+            tlines = []
+            for ln in (t_dir / "checksums.sha256").read_text(encoding="utf-8").splitlines():
+                if ln.endswith("  manifest.json"):
+                    tlines.append(f"{hashlib.sha256(raw_tman).hexdigest()}  manifest.json")
+                elif ln.strip():
+                    tlines.append(ln)
+            (t_dir / "checksums.sha256").write_text("\n".join(sorted(tlines)) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
+                verify(tamper_browser / "data/forecasts")
+
+            # 5. pages_snapshot hardening: reject './staging/...' and missing root dir in digest()
+            with self.assertRaises(ValueError):
+                pages_snapshot._validate_relpath("./staging/index.html", allow_staging=False)
+            with self.assertRaises(FileNotFoundError):
+                pages_snapshot.digest(tmp_path / "does_not_exist")
+
     def test_only_the_verified_release_can_write_pages(self):
         checkout_pin = "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
         python_pin = "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1"
@@ -552,3 +654,50 @@ class ForecastSnapshotTests(unittest.TestCase):
             zero = subprocess.run(["bash", script, "wait-artifact", "selected-1"], env=env_zero, capture_output=True, text=True)
             self.assertNotEqual(zero.returncode, 0)
             self.assertIn("Timed out", zero.stderr)
+
+    def test_preserve_live_baseline_ignores_prior_health_missing_simulated_outage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remote = tmp_path / "remote.git"
+            workdir = tmp_path / "work"
+            live_initial = tmp_path / "live-initial"
+            workdir.mkdir()
+            _copy_slim_browser(workdir / "browser", keep=("forecast.wind.gfs",))
+            (workdir / "browser/data/observations.json").write_text(
+                '{"schema_version":1,"enabled":false,"stations":[]}\n', encoding="utf-8"
+            )
+            sha = _init_git_repo_with_remote(workdir, remote)
+
+            shutil.copytree(workdir / "browser", live_initial)
+            browser_health = json.loads((workdir / "browser/data/operational-health.json").read_text(encoding="utf-8"))
+            live_health_path = live_initial / "data/operational-health.json"
+            live_health = json.loads(live_health_path.read_text(encoding="utf-8"))
+            live_health["generated_at"] = "2026-12-15T22:14:01Z"
+            live_health.pop("simulated_outage", None)
+            live_health_path.write_text(json.dumps(live_health, indent=2) + "\n", encoding="utf-8")
+
+            handler = partial(_QuietHandler, directory=str(live_initial))
+            with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                env = os.environ.copy()
+                env.update({
+                    "PATH": str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", ""),
+                    "PYTHONPATH": str(ROOT),
+                    "PAGES_URL": f"http://127.0.0.1:{server.server_port}",
+                    "CATALOG_GIT_REMOTE": str(remote),
+                    "GITHUB_SHA": sha,
+                    "GITHUB_RUN_ID": "88",
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "PAGES_VERIFY_RETRIES": "1",
+                    "PAGES_VERIFY_DELAY": "0",
+                })
+                script = str(ROOT / "scripts" / "catalog-pages.sh")
+                try:
+                    subprocess.run(["bash", script, "preview"], cwd=workdir, env=env, check=True)
+                    cand_health = json.loads((workdir / "candidate/data/operational-health.json").read_text(encoding="utf-8"))
+                    self.assertEqual(cand_health["generated_at"], browser_health["generated_at"])
+                    self.assertIs(cand_health["simulated_outage"], False)
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=5)

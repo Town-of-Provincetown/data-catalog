@@ -98,7 +98,7 @@ prior_health = json.loads(prior_health_path.read_text(encoding="utf-8"))
 validate_health_report(prior_health)
 browser_health = json.loads(browser_health_path.read_text(encoding="utf-8"))
 use_prior_health = (
-    not prior_health.get("simulated_outage", False)
+    prior_health.get("simulated_outage") is False
     and parse_utc(prior_health["generated_at"]) > parse_utc(browser_health["generated_at"])
 )
 

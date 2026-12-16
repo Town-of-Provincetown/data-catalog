@@ -166,3 +166,109 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.buildings \
   --out-dir /tmp/ptown-buildings-out \
   --cache-dir /tmp/ptown-buildings-cache
 ```
+
+---
+
+## `#199` — Elevation, Topobathymetry & Harbor Depth Derivatives (`maps/builders/elevation/`)
+
+### Approved Catalog Parents & Cleared Sources
+
+- **V1 Catalog Parents** (all `status: "approved"`, `rights.access: "public"`,
+  `rights.redistribution: "permitted"`):
+  - `terrain.elevation@2026-12-14.1` (USGS 3DEP 1m bare-earth LiDAR,
+    `MA_CentralEastern_2021_B21`, 7 tiles, `EPSG:26919`, `NAVD88`)
+  - `terrain.topobathy@2026-12-14.1` (fused USGS 3DEP 1m + NOAA NCEI CUDEM
+    2021v1 + cleared MacMillan Pier 6-ft bathymetry crop derivative,
+    `products/terrain/data/lod_tiles.csv`)
+  - `marine.harbor-depth@2026-12-14.1` (`harbor_bathy.bin`, `256x256` Int16 LE,
+    `70.3125 ftUS`, `scale=0.02 ft`, `nodata=-32768`, `NAVD88`, approved range
+    `[-155.22, +96.40] ft NAVD88`)
+- **Strict Exclusion of Restricted CCS Originals**:
+  - Restricted original Center for Coastal Studies survey archives
+    (`terrain.bathymetry-survey@2026-12-14.1`,
+    `terrain.bathymetry-edited@2026-12-14.1`,
+    `survey.harbor-delivery@2026-12-14.1`,
+    `survey.sidescan@2026-12-14.1`, and
+    `survey.targets@2026-12-14.1`) are strictly excluded from all public builds,
+    manifests, QA artifacts, and hosted storage.
+  - Only the cleared MacMillan derivative products (`terrain.topobathy` and
+    `marine.harbor-depth`) and public federal endpoints (USGS 3DEP ImageServer
+    and NOAA NCEI `DEM_all` ImageServer) are used.
+
+### Encodings, Vertical Datum & Nodata Contract
+
+1. **Terrarium RGB PNG PMTiles (`terrain.topobathy-terrarium`, `z10`–`z14`)**:
+   - Composites cleared multi-resolution topobathymetry (`LOD0` -> `harbor_bathy`
+     `400 ft` -> `LOD1` `500 ft` -> `LOD2` `500 ft`) bottom-up via `C^1`
+     raised-cosine edge feathering inside `MultiResTopobathySampler`, then fuses
+     live public `10.0 ft` USGS 3DEP 1m bare-earth GeoTIFFs (`4x4` `EPSG:2249`
+     tiles from `3DEPElevation/ImageServer/exportImage`) smoothly over dry land
+     (`[-0.5, +2.0] / [-1.5, +1.5] ft` Hermite intertidal ramp) with `0.000 ft`
+     alteration to submerged seabed or the cleared CCS pier crop.
+   - Encodes `NAVD88` meters positive up using the standard Terrarium formula
+     `elev_m = (R * 256 + G + B / 256) - 32768.0` (`units: "m"`,
+     `vertical_datum: NAVD88/1988/m/up`, `nodata: -32768`).
+   - Packaged as PMTiles v3 with `TileType.PNG`, `tile_compression=NONE`, and
+     `internal_compression=GZIP`.
+   - Out-of-coverage offshore cells encode strictly as `(0, 0, 0)` (`-32768.0 m`)
+     and never substitute `0.0 m`.
+2. **Horn Shaded Relief RGBA PNG PMTiles (`terrain.topobathy-hillshade`, `z10`–`z14`)**:
+   - Vectorized `numpy.gradient` Horn hillshade (`azimuth 315°`, `altitude 45°`)
+     rendered over a `1-pixel` halo (`258x258` cropped to `256x256`) so tile
+     borders use true central differences, with coastal hypsometric and
+     bathymetric tinting; `alpha = 0` marks out-of-coverage nodata cleanly.
+   - A compact `relief_preview.png` (`<= 30 KiB`) is checked in under
+     `maps/builders/elevation/` for deterministic offline verification.
+3. **Harbor Depth Int16 Numeric Grid (`marine.harbor-depth`, `harbor_bathy.bin`)**:
+   - `256x256` cell-centered little-endian signed Int16 grid (`131,072 B`) in
+     `EPSG:2249` (`grid.units: "ftUS"`, `cell_size: 70.3125`,
+     `origin_x: 1003485.78`, `origin_y: 2850356.57`, `row_order: north_to_south`,
+     `scale: 0.02`, `offset: 0.0`, `nodata: -32768`, `NAVD88 ft positive up`).
+   - Canonical decoder `maps.builders.elevation.decode_int16_grid()` converts
+     every raw `-32768` cell strictly to `NaN` BEFORE scaling so `-32768` never
+     produces `-655.36 ft` or `0.0 ft`.
+
+### Vertical Datum Quarantine & QA Verification
+
+- **Quarantined Legacy Offset**: The legacy unverified `4.95 ft` MLW pier sonar
+  offset used in historical pier drawings is explicitly quarantined and never
+  extrapolated town-wide. Official tidal conversions must apply the benchmark
+  NOAA NWPS `PVHM3` offset (`5.462 ft` NAVD88 above MLLW; `5.134 ft` NAVD88
+  above MLW).
+- **Control-Point & Seabed QA (`maps/builders/elevation/qa_report.json`)**:
+  - Direct pixel readback from the rendered `z14` `topobathy-terrarium.pmtiles`
+    (`sample_terrarium_pmtiles_point()`, `sample_source: "terrarium_pmtiles_z14_pixel"`)
+    at all four land control points (`town_hall` `8.60 ft` / `+0.00 ft`,
+    `long_point_light` `5.05 ft` / `+0.09 ft`, `kpvc_airport` `6.65 ft` /
+    `+0.19 ft`, `pilgrim_monument` `90.06 ft` / `+0.11 ft`) aligns within
+    `<= 0.19 ft` of `standards/reference/control-points.json` (tolerance
+    `<= 1.5 ft`). Live USGS 3DEP `identify` point values are recorded strictly
+    as an informational cross-check column and never substituted for rendered
+    tile elevations.
+  - Harbor seabed grid reproduces exact `[-155.22, +96.40] ft NAVD88` range
+    (`0` nodata cells) and matches live NOAA NCEI CUDEM `DEM_all` at harbor
+    channel buoys `G3`, `R4`, and `G1` within `<= 0.14 ft`, with `1.77 ft`
+    refinement at MacMillan Pier T-Head from the cleared CCS 6-ft pier crop.
+  - Adjacent LOD1 (`17` edges) and LOD2 (`22` edges) tile boundaries measure
+    `0.0000 ft` max step; `C^1` feathered rendered transition seams across all
+    `11` multi-resolution boundaries (`3,800` 1-ft step samples across `LOD2`,
+    `LOD1`, and `harbor_bathy` perimeters) measure `1.339 ft` max step (`0`
+    points `> 5.0 ft`); `z14` Terrarium tile-edge quantization residual stays
+    within `0.0064 ft`; overall `max_seam_step_ft` (`1.77 ft`) stays well within
+    the `5.0 ft` tolerance.
+- **Navigation Warning & Known Limitations**:
+  - **Not for navigation.** Use official NOAA Electronic Navigational Charts
+    (ENCs) and USCG Local Notice to Mariners for marine navigation.
+  - Dynamic shoal migration near Long Point and Wood End after the 2021v1 CUDEM
+    and 2021 3DEP surveys is not reflected in static derivatives.
+
+### CLI Usage
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.elevation \
+  --mode live \
+  --source-dir <path-to-macmillan-public-data> \
+  --cache-dir /tmp/ptown-elevation-cache \
+  --out-dir /tmp/ptown-elevation-out
+```
+

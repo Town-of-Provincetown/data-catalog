@@ -1,0 +1,307 @@
+{
+  "all_control_points_within_tolerance": true,
+  "artifacts": {
+    "harbor_bathy_bin_bytes": 131072,
+    "harbor_bathy_bin_sha256": "65707b5d288166cb7697388a8c216081af9f78044eab6f1b064ddae3b2209238",
+    "hillshade_pmtiles_bytes": 2575025,
+    "hillshade_pmtiles_sha256": "5909e42e0361c96d8296bbed0031514511d33145b4a56419ba8d080c4dc94533",
+    "raster_tile_count": 53,
+    "relief_preview_png_bytes": 28889,
+    "relief_preview_png_sha256": "a257ff344d406d59c1c06763298099d07302bf1f4a4f4da0d3ffea5a5ae4cefd",
+    "terrarium_pmtiles_bytes": 5043299,
+    "terrarium_pmtiles_sha256": "7ac468c2747ff8974b9a879a147d4f917886bb8ffc5513334bf76eeed86e10ca"
+  },
+  "build_mode": "live",
+  "cleared_derivatives_found": true,
+  "control_points": [
+    {
+      "delta_ft": 0.0,
+      "expected_ft": 8.6,
+      "id": "town_hall",
+      "live_3dep_1m_ft": 8.66,
+      "lonlat": [
+        -70.187603005,
+        42.051275625
+      ],
+      "name": "Provincetown Town Hall (260 Commercial St)",
+      "sample_source": "terrarium_pmtiles_z14_pixel",
+      "sampled_ft": 8.6,
+      "sampler_ft": 8.61,
+      "terrarium_bilinear_ft": 8.27,
+      "within_1_5ft_tolerance": true
+    },
+    {
+      "delta_ft": 0.09,
+      "expected_ft": 4.96,
+      "id": "long_point_light",
+      "live_3dep_1m_ft": 5.07,
+      "lonlat": [
+        -70.168635798,
+        42.033131536
+      ],
+      "name": "Long Point Light",
+      "sample_source": "terrarium_pmtiles_z14_pixel",
+      "sampled_ft": 5.05,
+      "sampler_ft": 4.93,
+      "terrarium_bilinear_ft": 5.07,
+      "within_1_5ft_tolerance": true
+    },
+    {
+      "delta_ft": 0.19,
+      "expected_ft": 6.46,
+      "id": "kpvc_airport",
+      "live_3dep_1m_ft": 6.53,
+      "lonlat": [
+        -70.216798372,
+        42.076112796
+      ],
+      "name": "Provincetown Municipal Airport (KPVC)",
+      "sample_source": "terrarium_pmtiles_z14_pixel",
+      "sampled_ft": 6.65,
+      "sampler_ft": 6.62,
+      "terrarium_bilinear_ft": 6.62,
+      "within_1_5ft_tolerance": true
+    },
+    {
+      "delta_ft": 0.11,
+      "expected_ft": 89.95,
+      "id": "pilgrim_monument",
+      "live_3dep_1m_ft": 90.06,
+      "lonlat": [
+        -70.188667588,
+        42.052213062
+      ],
+      "name": "Pilgrim Monument (1 High Pole Hill Rd)",
+      "sample_source": "terrarium_pmtiles_z14_pixel",
+      "sampled_ft": 90.06,
+      "sampler_ft": 89.99,
+      "terrarium_bilinear_ft": 89.91,
+      "within_1_5ft_tolerance": true
+    }
+  ],
+  "edition": "2026-12-16.1",
+  "grid_source_mode": "usgs_3dep_1m_fused_with_cleared_macmillan_derivatives",
+  "harbor_seabed": {
+    "approved_envelope_navd88_ft": [
+      -155.22,
+      96.4
+    ],
+    "cell_size_ftus": 70.3125,
+    "grid_id": "marine.harbor-depth",
+    "height": 256,
+    "max_navd88_ft": 96.4,
+    "min_navd88_ft": -155.22,
+    "nodata": -32768,
+    "nodata_count": 0,
+    "offset_ft": 0.0,
+    "scale_ft": 0.02,
+    "seabed_samples": [
+      {
+        "delta_vs_live_noaa_ft": 0.03,
+        "elev_navd88_ft": -59.7,
+        "expected_navd88_ft": -59.74,
+        "id": "buoy_g3",
+        "live_noaa_cudem_ft": -59.73,
+        "lonlat": [
+          -70.1741386,
+          42.0408419
+        ],
+        "name": "Provincetown Harbor Lighted Buoy G 3 (Deep Channel)"
+      },
+      {
+        "delta_vs_live_noaa_ft": 0.14,
+        "elev_navd88_ft": -25.26,
+        "expected_navd88_ft": -25.28,
+        "id": "buoy_r4",
+        "live_noaa_cudem_ft": -25.4,
+        "lonlat": [
+          -70.1800916,
+          42.0449452
+        ],
+        "name": "Provincetown Harbor Lighted Buoy R 4 (Inner Fairway)"
+      },
+      {
+        "delta_vs_live_noaa_ft": 0.02,
+        "elev_navd88_ft": -19.08,
+        "expected_navd88_ft": -18.93,
+        "id": "buoy_g1",
+        "live_noaa_cudem_ft": -19.09,
+        "lonlat": [
+          -70.1662518,
+          42.0306778
+        ],
+        "name": "Provincetown Harbor Lighted Buoy G 1 (Outer Approach)"
+      },
+      {
+        "delta_vs_live_noaa_ft": -1.77,
+        "elev_navd88_ft": -20.45,
+        "expected_navd88_ft": -20.45,
+        "id": "macmillan_pier_t_head",
+        "live_noaa_cudem_ft": -18.68,
+        "lonlat": [
+          -70.181316187,
+          42.049564029
+        ],
+        "name": "MacMillan Pier T-Head (Cleared CCS Pier Crop Seabed)"
+      }
+    ],
+    "width": 256
+  },
+  "issue": 199,
+  "max_control_point_delta_ft": 0.19,
+  "max_seam_step_ft": 1.77,
+  "rendered_transition_max_step_ft": 1.339,
+  "schema_version": 1,
+  "seam_continuity": {
+    "cross_source_max_diff_ft": 1.77,
+    "details": {
+      "harbor_vs_dem_town": {
+        "p95_abs_diff_ft": 6.46,
+        "rmse_ft": 2.813,
+        "samples_compared": 1024
+      },
+      "lod1": {
+        "ew_edges_checked": 9,
+        "ew_max_diff_ft": 0.0,
+        "ns_edges_checked": 8,
+        "ns_max_diff_ft": 0.0,
+        "tile_count": 12
+      },
+      "lod2": {
+        "ew_edges_checked": 12,
+        "ew_max_diff_ft": 0.0,
+        "ns_edges_checked": 10,
+        "ns_max_diff_ft": 0.0,
+        "tile_count": 15
+      },
+      "rendered_transitions": {
+        "boundaries_checked": 11,
+        "edges": {
+          "harbor_east_x_pos8000_south": {
+            "max_step_ft": 0.015,
+            "p95_step_ft": 0.014,
+            "points_over_5ft": 0,
+            "samples": 200
+          },
+          "harbor_south_z_pos14000": {
+            "max_step_ft": 0.019,
+            "p95_step_ft": 0.013,
+            "points_over_5ft": 0,
+            "samples": 200
+          },
+          "harbor_west_x_neg10000_south": {
+            "max_step_ft": 0.01,
+            "p95_step_ft": 0.009,
+            "points_over_5ft": 0,
+            "samples": 200
+          },
+          "lod1_east_x_pos12000": {
+            "max_step_ft": 0.116,
+            "p95_step_ft": 0.059,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod1_north_z_neg14000": {
+            "max_step_ft": 0.246,
+            "p95_step_ft": 0.165,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod1_south_z_pos10000": {
+            "max_step_ft": 0.793,
+            "p95_step_ft": 0.237,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod1_west_x_neg20000": {
+            "max_step_ft": 0.024,
+            "p95_step_ft": 0.012,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod2_east_x_pos12000": {
+            "max_step_ft": 0.114,
+            "p95_step_ft": 0.041,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod2_north_z_neg6000": {
+            "max_step_ft": 1.339,
+            "p95_step_ft": 0.722,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod2_south_z_pos6000": {
+            "max_step_ft": 0.538,
+            "p95_step_ft": 0.168,
+            "points_over_5ft": 0,
+            "samples": 400
+          },
+          "lod2_west_x_neg8000": {
+            "max_step_ft": 1.121,
+            "p95_step_ft": 0.498,
+            "points_over_5ft": 0,
+            "samples": 400
+          }
+        },
+        "max_step_ft": 1.339,
+        "total_points_over_5ft": 0,
+        "total_samples": 3800
+      },
+      "terrarium_tile_edges": {
+        "edges_checked": 60,
+        "max_edge_step_ft": 15.802,
+        "max_interior_1px_slope_ft": 20.467,
+        "max_quantization_residual_ft": 0.0064,
+        "tiles_checked": 36,
+        "zoom": 14
+      },
+      "tile_boundary_max_diff_ft": 0.0
+    },
+    "fusion_note": "C^1 raised-cosine feathering (400-500 ft) blends multi-resolution LOD0/harbor/LOD1/LOD2 tiers without cliff seams; live 10-ft USGS 3DEP 1m bare-earth land fuses smoothly over dry land ([-0.5, +2.0] / [-1.5, +1.5] ft Hermite ramp) with zero change to submerged seabed.",
+    "rendered_transition_max_step_ft": 1.339,
+    "tile_boundary_max_diff_ft": 0.0,
+    "tolerance_ft": 5.0,
+    "within_tolerance": true
+  },
+  "usgs_3dep_raster_fusion": {
+    "dx_ft": 10.0,
+    "export_url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage",
+    "loaded": true,
+    "sha256_manifest": {
+      "usgs_3dep_10ft_r0_c0.tif": "4157911784907bbe9d3e47267d03764a434168999fcf8d72f562e717e77c2f4d",
+      "usgs_3dep_10ft_r0_c1.tif": "0cf10e375d146d70c9d36dac2d9120cc44af65e05c3d9ebfbeccde225c0aee8f",
+      "usgs_3dep_10ft_r0_c2.tif": "149226d69ebf34a15391a4df2f5b3357ccf0e1398b60528f82ea5b9ff6cbaa16",
+      "usgs_3dep_10ft_r0_c3.tif": "fd03818dd571d35cfc67f2e7e1fadced40a6c5371ec76bea267a9a9f96c06c76",
+      "usgs_3dep_10ft_r1_c0.tif": "6b14c3c1a04004a506901fa126551f52ed805fe08a363d05177f55536178d779",
+      "usgs_3dep_10ft_r1_c1.tif": "0bcbccaf5ce758411860875e3c2e078121f80f869d53ef01226b26686ad19dfe",
+      "usgs_3dep_10ft_r1_c2.tif": "0c36c048539953672ddbfe81fd7c0870c870824151c033f6fb1cad2455c8147a",
+      "usgs_3dep_10ft_r1_c3.tif": "860026ba7960c7ae4346cbb4e402867f4fbfb54ca537f504532874970ec861d6",
+      "usgs_3dep_10ft_r2_c0.tif": "14e5c63270f9df1043a76eac1198f8a1c5e0aff85cb9b8329cd039ab1cd2c921",
+      "usgs_3dep_10ft_r2_c1.tif": "b4ebdadc204d11ddb47282e44dc8b5fdba8e6160989ab89e1189af13024af2b4",
+      "usgs_3dep_10ft_r2_c2.tif": "1a228b39fcdd9ad62bfa62e271c6c434bcdff17a125adaf04ed140d78e8e02f0",
+      "usgs_3dep_10ft_r2_c3.tif": "6696d7ccc499ad5a2c73191fd13adbb088c5ededa3526c84353ef77a88413be5",
+      "usgs_3dep_10ft_r3_c0.tif": "bdf882fe95052fffa89ddc1106c9ff4f3b5380d442f03f3b5a45e1e9e3ef3e0f",
+      "usgs_3dep_10ft_r3_c1.tif": "92942c3eef703bca9beb02e97394f88f6b4fb92a387e99e6feef70c09aa994b5",
+      "usgs_3dep_10ft_r3_c2.tif": "c4ddd5f5cdaa89111f4c2267c0372a758eca10032f5443077d010309c376ff91",
+      "usgs_3dep_10ft_r3_c3.tif": "8273f3296bed49f8b3190443023482de357ecf4a5b2011d5b9d4cb9705922b16"
+    },
+    "shape": [
+      2800,
+      3200
+    ],
+    "source": "usgs_3dep_1m_live_geotiff",
+    "tile_grid": [
+      4,
+      4
+    ],
+    "tiles_fetched": 16,
+    "tiles_from_cache": 0
+  },
+  "vertical_datum": {
+    "datum": "NAVD88",
+    "epoch": "1988",
+    "positive": "up",
+    "units": "ft"
+  }
+}

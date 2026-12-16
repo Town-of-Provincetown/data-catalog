@@ -1,0 +1,68 @@
+{
+  "edition": "2026-12-16.1",
+  "issue": 199,
+  "offshore_nodata_policy": "Out-of-coverage cells strictly preserve explicit nodata (-32768 in Int16 grids; (0, 0, 0) / -32768.0 m in Terrarium RGB; alpha=0 in shaded relief) and never substitute 0.0 ft.",
+  "schema_version": 1,
+  "sources": [
+    {
+      "bounds_wgs84": [
+        -70.258694,
+        42.012046,
+        -70.139311,
+        42.090214
+      ],
+      "catalog_parent": "terrain.elevation@2026-12-14.1",
+      "id": "usgs_3dep_1m",
+      "limits_and_gaps": "Hydro-flattened open-water cells are stripped to nodata before fusion with CUDEM; submerged seabed relies on NOAA CUDEM and cleared pier derivatives.",
+      "name": "USGS 3DEP 1m Bare-Earth LiDAR (MA_CentralEastern_2021_B21)",
+      "native_crs": "EPSG:26919",
+      "resolution": "1 m (resampled to 3.125 ft core master and 25/62.5/250 ft LODs)",
+      "tolerance_ft": 1.5,
+      "vertical_datum": "NAVD88"
+    },
+    {
+      "bounds_wgs84": [
+        -70.32,
+        41.96,
+        -70.07,
+        42.15
+      ],
+      "catalog_parent": "terrain.topobathy@2026-12-14.1",
+      "id": "noaa_cudem_2021v1",
+      "limits_and_gaps": "Continuous Cape Cod Bay and Provincetown Harbor topobathymetry; dynamic shoal migration near Long Point and Wood End is not tracked after 2021v1 compilation.",
+      "name": "NOAA NCEI CUDEM 2021v1 (1/9 and 1/3 arc-second topobathymetry)",
+      "native_crs": "EPSG:4269",
+      "resolution": "3 m (1/9 arc-sec) nearshore / 10 m (1/3 arc-sec) offshore",
+      "tolerance_ft": 5.0,
+      "vertical_datum": "NAVD88"
+    },
+    {
+      "bounds_wgs84": [
+        -70.2219,
+        42.01222,
+        -70.154627,
+        42.06237
+      ],
+      "catalog_parent": "marine.harbor-depth@2026-12-14.1",
+      "id": "cleared_ccs_pier_crop",
+      "limits_and_gaps": "Restricted full-harbor 50 cm original survey archives are strictly excluded from all public derivatives. Only the cleared MacMillan Pier derivative crop is used; its legacy unverified 4.95 ft MLW pier offset is quarantined and not extrapolated.",
+      "name": "Cleared MacMillan Pier 6-ft CCS Bathymetry Crop Derivative",
+      "native_crs": "EPSG:2249",
+      "resolution": "6 ft pier crop feathered over 24 ft into 70.3125 ft harbor derivative",
+      "tolerance_ft": 2.5,
+      "vertical_datum": "NAVD88"
+    }
+  ],
+  "tidal_datum_policy": {
+    "official_authority": "NOAA NWPS PVHM3 / CO-OPS 8446121 (Provincetown Harbor)",
+    "official_mlw_above_mllw_ft": 0.328,
+    "official_navd88_above_mllw_ft": 5.462,
+    "official_navd88_above_mlw_ft": 5.134,
+    "quarantined_legacy_offset": {
+      "policy": "The legacy unverified 4.95 ft MLW pier sonar offset used inside the historical MacMillan Pier crop is explicitly quarantined and NEVER applied town-wide. Official tidal conversions must use NOAA PVHM3 5.462 ft (NAVD88 above MLLW) / 5.134 ft (NAVD88 above MLW).",
+      "status": "quarantined_legacy_unverified",
+      "value_ft": 4.95
+    }
+  },
+  "vertical_datum": "NAVD88 (epoch 1988, positive up)"
+}

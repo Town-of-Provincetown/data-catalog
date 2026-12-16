@@ -21,7 +21,7 @@ COPY schemas/v1/ /app/schemas/v1/
 COPY releases/v1/index.json /app/releases/v1/index.json
 COPY deploy/railway/maps/smoke_test.py /app/deploy/railway/maps/smoke_test.py
 
-RUN python -B -c "import jsonschema, pyproj, rfc3339_validator, maps, maps.storage, maps.server, maps.pipeline" \
+RUN python -B -c "import jsonschema, pyproj, rfc3339_validator, maps, maps.validate, maps.storage, maps.server, maps.pipeline" \
     && chmod -R a+rX /app
 
 USER 65534:65534

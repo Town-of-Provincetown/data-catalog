@@ -25,8 +25,16 @@ from maps.pipeline.config import (
     AlertPolicy,
     MonitorConfig,
     PipelineConfig,
+    parse_non_negative_finite_float,
+    parse_positive_finite_float,
+    parse_positive_int,
 )
-from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError
+from maps.pipeline.errors import (
+    PipelineConfigError,
+    PipelineRejectionError,
+    redact_obj,
+    redact_pipeline_text,
+)
 from maps.pipeline.io import build_builder_s3_stores, build_monitor_s3_store
 from maps.pipeline.monitor import collect_railway_usage_report, run_pipeline_monitor
 from maps.pipeline.publish import publish_candidate_s3, publish_edition
@@ -35,7 +43,7 @@ from maps.pipeline.rollback import rollback_edition, rollback_published_s3
 from maps.pipeline.runner import run_worker_build, run_worker_monitor, run_worker_retention
 from maps.pipeline.stage import stage_candidate
 from maps.pipeline.verify import verify_published
-from maps.storage.errors import StorageError, redact_secrets
+from maps.storage.errors import StorageError
 
 
 class _PipelineArgumentParser(argparse.ArgumentParser):
@@ -87,6 +95,8 @@ def _resolve_backend(
     explicit: str | None,
     *,
     has_local_dirs: bool,
+    allow_http_only: bool = False,
+    has_base_url: bool = False,
 ) -> str:
     if explicit:
         val = explicit.strip().lower()
@@ -101,8 +111,20 @@ def _resolve_backend(
     env_backend = os.environ.get("MAPS_STORAGE_BACKEND", "").strip().lower()
     if env_backend in ("local", "s3"):
         return env_backend
+    if env_backend:
+        raise PipelineConfigError(
+            f"Invalid MAPS_STORAGE_BACKEND {env_backend!r}: expected 'local' or 's3'",
+            code="invalid_backend",
+        )
     if os.environ.get("MAPS_PUBLISHED_DIR") or os.environ.get("PUBLISHED_DIR"):
         return "local"
+    if allow_http_only and has_base_url:
+        has_s3_or_forbidden_env = any(
+            key.startswith(("MAPS_RESTRICTED_", "MAPS_CANDIDATES_", "MAPS_PUBLISHED_"))
+            for key in os.environ
+        )
+        if not has_s3_or_forbidden_env:
+            return "http"
     return "s3"
 
 
@@ -360,14 +382,30 @@ def _dispatch(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         return 0, result
 
     if cmd == "verify":
+        timeout_s = parse_positive_finite_float(args.timeout, "--timeout")
+        build_duration_s = parse_non_negative_finite_float(
+            args.build_duration_s, "--build-duration-s"
+        )
+        uploaded_bytes = parse_positive_int(args.uploaded_bytes, "--uploaded-bytes", minimum=0)
+        served_bytes = parse_positive_int(args.served_bytes, "--served-bytes", minimum=0)
         base_url = args.base_url or _env_path("MAPS_PUBLIC_BASE_URL", "MAPS_BASE_URL")
-        pub_dir = args.published_dir or _env_path("MAPS_PUBLISHED_DIR", "PUBLISHED_DIR")
-        cand_dir = args.candidate_dir or _env_path("MAPS_CANDIDATE_DIR", "CANDIDATE_DIR")
+        has_local = bool(args.published_dir or args.candidate_dir)
+        backend = _resolve_backend(
+            args.backend,
+            has_local_dirs=has_local,
+            allow_http_only=True,
+            has_base_url=bool(base_url),
+        )
         pub_store = None
         pub_list_client = None
-        if args.backend == "s3" or (args.backend is None and not pub_dir and not base_url):
+        pub_dir: str | None = None
+        cand_dir: str | None = None
+        if backend == "s3":
             mcfg = MonitorConfig.from_env(backend="s3")
             pub_store, pub_list_client = build_monitor_s3_store(mcfg)
+        elif backend == "local":
+            pub_dir = args.published_dir or _env_path("MAPS_PUBLISHED_DIR", "PUBLISHED_DIR")
+            cand_dir = args.candidate_dir or _env_path("MAPS_CANDIDATE_DIR", "CANDIDATE_DIR")
         result = verify_published(
             base_url=base_url,
             published_dir=pub_dir,
@@ -377,23 +415,40 @@ def _dispatch(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             edition=args.edition,
             catalog_root=args.catalog_root or _env_path("MAPS_CATALOG_ROOT"),
             origin=args.origin,
-            timeout_seconds=args.timeout,
-            build_duration_s=args.build_duration_s,
-            uploaded_bytes=args.uploaded_bytes,
-            served_bytes=args.served_bytes,
+            timeout_seconds=timeout_s,
+            build_duration_s=build_duration_s,
+            uploaded_bytes=uploaded_bytes,
+            served_bytes=served_bytes,
         )
         return (0 if result.get("ok") else 1), result
 
     if cmd == "monitor":
+        consecutive_failures = parse_positive_int(
+            args.consecutive_failures, "--consecutive-failures", minimum=0
+        )
         base_url = args.base_url or _env_path("MAPS_PUBLIC_BASE_URL", "MAPS_BASE_URL")
-        pub_dir = args.published_dir or _env_path("MAPS_PUBLISHED_DIR", "PUBLISHED_DIR")
-        cand_dir = args.candidate_dir or _env_path("MAPS_CANDIDATE_DIR", "CANDIDATE_DIR")
-        webhook_url = args.webhook_url or _env_path("MAPS_ALERT_WEBHOOK_URL")
+        webhook_url = (
+            args.webhook_url
+            if args.webhook_url is not None
+            else _env_path("MAPS_ALERT_WEBHOOK_URL")
+        )
+        has_local = bool(args.published_dir or args.candidate_dir)
+        backend = _resolve_backend(
+            args.backend,
+            has_local_dirs=has_local,
+            allow_http_only=True,
+            has_base_url=bool(base_url),
+        )
         pub_store = None
         pub_list_client = None
-        if args.backend == "s3":
+        pub_dir = None
+        cand_dir = None
+        if backend == "s3":
             mcfg = MonitorConfig.from_env(backend="s3")
             pub_store, pub_list_client = build_monitor_s3_store(mcfg)
+        elif backend == "local":
+            pub_dir = args.published_dir or _env_path("MAPS_PUBLISHED_DIR", "PUBLISHED_DIR")
+            cand_dir = args.candidate_dir or _env_path("MAPS_CANDIDATE_DIR", "CANDIDATE_DIR")
         result = run_pipeline_monitor(
             base_url=base_url,
             published_dir=pub_dir,
@@ -405,7 +460,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             origin=args.origin,
             alert_policy=AlertPolicy.from_env(),
             webhook_url=webhook_url,
-            consecutive_build_failures=args.consecutive_failures,
+            consecutive_build_failures=consecutive_failures,
             drill=args.drill,
             simulated_failure=args.simulated_failure,
         )
@@ -414,6 +469,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
 
     if cmd == "report":
         if args.railway:
+            days = parse_positive_int(args.days, "--days", minimum=1)
             if not args.project_id or not args.environment_id:
                 raise PipelineConfigError(
                     "report --railway requires --project-id and --environment-id",
@@ -422,15 +478,32 @@ def _dispatch(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             result = collect_railway_usage_report(
                 args.project_id,
                 args.environment_id,
-                days=args.days,
+                days=days,
             )
             return 0, result
         base_url = args.base_url or _env_path("MAPS_PUBLIC_BASE_URL", "MAPS_BASE_URL")
-        pub_dir = args.published_dir or _env_path("MAPS_PUBLISHED_DIR", "PUBLISHED_DIR")
-        cand_dir = args.candidate_dir or _env_path("MAPS_CANDIDATE_DIR", "CANDIDATE_DIR")
+        has_local = bool(args.published_dir or args.candidate_dir)
+        backend = _resolve_backend(
+            args.backend,
+            has_local_dirs=has_local,
+            allow_http_only=True,
+            has_base_url=bool(base_url),
+        )
+        pub_store = None
+        pub_list_client = None
+        pub_dir = None
+        cand_dir = None
+        if backend == "s3":
+            mcfg = MonitorConfig.from_env(backend="s3")
+            pub_store, pub_list_client = build_monitor_s3_store(mcfg)
+        elif backend == "local":
+            pub_dir = args.published_dir or _env_path("MAPS_PUBLISHED_DIR", "PUBLISHED_DIR")
+            cand_dir = args.candidate_dir or _env_path("MAPS_CANDIDATE_DIR", "CANDIDATE_DIR")
         result = verify_published(
             base_url=base_url,
             published_dir=pub_dir,
+            published_store=pub_store,
+            published_list_client=pub_list_client,
             candidate_dir=cand_dir,
             edition=args.edition,
         )
@@ -497,24 +570,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         code = exc.code if isinstance(exc.code, int) else 1
         return 0 if code == 0 else 1
     except PipelineRejectionError as exc:
-        sys.stderr.write(json.dumps(exc.to_dict(), sort_keys=True) + "\n")
+        sys.stderr.write(json.dumps(exc.to_dict(), sort_keys=True, allow_nan=False) + "\n")
         return 1
     except (StorageError, ManifestLoadError, ValueError, FileNotFoundError, PermissionError, OSError) as exc:
         wrapped = PipelineRejectionError(str(exc), code=type(exc).__name__.lower())
-        sys.stderr.write(json.dumps(wrapped.to_dict(), sort_keys=True) + "\n")
+        sys.stderr.write(json.dumps(wrapped.to_dict(), sort_keys=True, allow_nan=False) + "\n")
         return 1
     except Exception as exc:
-        err_doc = {
-            "ok": False,
-            "rejected": True,
-            "status": "error",
-            "code": "unexpected_error",
-            "error": redact_secrets(f"{type(exc).__name__}: {exc}"),
-        }
-        sys.stderr.write(json.dumps(err_doc, sort_keys=True) + "\n")
+        err_doc = redact_obj(
+            {
+                "ok": False,
+                "rejected": True,
+                "status": "error",
+                "code": "unexpected_error",
+                "error": redact_pipeline_text(f"{type(exc).__name__}: {exc}"),
+            }
+        )
+        sys.stderr.write(json.dumps(err_doc, sort_keys=True, allow_nan=False) + "\n")
         return 1
 
-    output = redact_secrets(json.dumps(payload, indent=2, sort_keys=True))
+    scrubbed_payload = redact_obj(payload)
+    output = json.dumps(scrubbed_payload, indent=2, sort_keys=True, allow_nan=False)
     if rc == 0:
         sys.stdout.write(output + "\n")
     else:

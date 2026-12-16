@@ -2,22 +2,101 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 from maps.storage.errors import redact_secrets
 
+_STANDALONE_AUTH_SCHEME_RE = re.compile(
+    r"(?i)\b(Bearer|Basic)\s+(?!\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}",
+    re.ASCII,
+)
+
+_SENSITIVE_KEY_EXACT: frozenset[str] = frozenset(
+    {
+        "authorization",
+        "proxy_authorization",
+        "secret",
+        "secret_key",
+        "access_key",
+        "access_key_id",
+        "secret_access_key",
+        "api_key",
+        "apikey",
+        "x_api_key",
+        "api_token",
+        "auth_token",
+        "access_token",
+        "refresh_token",
+        "bearer_token",
+        "session_token",
+        "security_token",
+        "id_token",
+        "token",
+        "password",
+        "passwd",
+        "passphrase",
+        "credential",
+        "credentials",
+        "private_key",
+        "signing_key",
+        "cookie",
+        "set_cookie",
+    }
+)
+
+_SENSITIVE_KEY_RE = re.compile(
+    r"(?:^|_)(?:"
+    r"authorization|proxy_authorization"
+    r"|secret_access_key|secret_key|secret"
+    r"|access_key_id|access_key"
+    r"|x_api_key|api_?key"
+    r"|token"
+    r"|password|passwd|passphrase"
+    r"|credentials?"
+    r"|private_key|signing_key"
+    r"|set_cookie|cookie"
+    r")\Z",
+    re.ASCII,
+)
+
+_NON_SENSITIVE_TOKEN_KEYS: frozenset[str] = frozenset(
+    {"continuation_token", "next_continuation_token"}
+)
+
+
+def _is_sensitive_key(key: str) -> bool:
+    norm = re.sub(r"[^a-z0-9]+", "_", str(key).strip().lower()).strip("_")
+    if not norm or norm in _NON_SENSITIVE_TOKEN_KEYS:
+        return False
+    return norm in _SENSITIVE_KEY_EXACT or _SENSITIVE_KEY_RE.search(norm) is not None
+
+
+def redact_pipeline_text(text: str, *, extra_secrets: Iterable[str] = ()) -> str:
+    """Scrub storage credentials, standalone Bearer/Basic tokens, and local user paths."""
+    if not text:
+        return ""
+    extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
+    scrubbed = redact_secrets(str(text), extra_secrets=extras)
+    return _STANDALONE_AUTH_SCHEME_RE.sub(r"\1 [REDACTED]", scrubbed)
+
 
 def redact_obj(value: Any, *, extra_secrets: Iterable[str] = ()) -> Any:
-    """Recursively scrub secrets and local user paths from nested JSON-compatible structures."""
+    """Recursively scrub secrets, sensitive mapping keys, and local user paths before JSON serialization."""
     extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
     if isinstance(value, str):
-        return redact_secrets(value, extra_secrets=extras)
+        return redact_pipeline_text(value, extra_secrets=extras)
     if isinstance(value, Mapping):
-        return {
-            redact_secrets(str(k), extra_secrets=extras): redact_obj(v, extra_secrets=extras)
-            for k, v in value.items()
-        }
+        scrubbed_map: dict[str, Any] = {}
+        for raw_k, raw_v in value.items():
+            key_str = str(raw_k)
+            safe_k = redact_pipeline_text(key_str, extra_secrets=extras)
+            if _is_sensitive_key(key_str):
+                scrubbed_map[safe_k] = "[REDACTED]"
+            else:
+                scrubbed_map[safe_k] = redact_obj(raw_v, extra_secrets=extras)
+        return scrubbed_map
     if isinstance(value, list):
         return [redact_obj(item, extra_secrets=extras) for item in value]
     if isinstance(value, tuple):
@@ -30,7 +109,7 @@ class PipelineRejectionError(ValueError):
 
     Inherits from ``ValueError`` so callers and E2E probes treat all gate/guard refusals as
     clean domain rejections rather than runtime crashes. Messages and structured details are
-    always scrubbed via ``maps.storage.errors.redact_secrets``.
+    always scrubbed via ``redact_pipeline_text`` / ``redact_obj``.
     """
 
     def __init__(
@@ -43,7 +122,7 @@ class PipelineRejectionError(ValueError):
     ) -> None:
         extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
         self.code = str(code).strip() or "pipeline_rejected"
-        self.reason = redact_secrets(str(reason), extra_secrets=extras) or self.code
+        self.reason = redact_pipeline_text(str(reason), extra_secrets=extras) or self.code
         scrubbed_details = redact_obj(dict(details), extra_secrets=extras) if details else {}
         self.details: dict[str, Any] = (
             scrubbed_details if isinstance(scrubbed_details, dict) else {}

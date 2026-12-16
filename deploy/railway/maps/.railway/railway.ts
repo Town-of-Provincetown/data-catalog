@@ -60,8 +60,11 @@ export default defineRailway((ctx) => {
     "maps/validate.py",
     "maps/schema/**",
     "maps/storage/**",
-    "maps/server/pmtiles.py",
+    "maps/server/**",
     "maps/pipeline/**",
+    "products/*/records/**",
+    "schemas/v1/**",
+    "releases/v1/index.json",
     "deploy/railway/maps/Dockerfile.pipeline",
     "deploy/railway/maps/requirements.pipeline.txt",
   ];

@@ -98,6 +98,42 @@ def parse_positive_finite_float(raw: str | float | int, name: str) -> float:
     return value
 
 
+def parse_non_negative_finite_float(raw: str | float | int, name: str) -> float:
+    """Parse and validate a finite float >= 0.0 (rejecting booleans, NaN, Infinity, and negatives)."""
+    if isinstance(raw, bool):
+        raise PipelineConfigError(
+            f"Invalid {name}: boolean value is not permitted",
+            code="invalid_duration",
+        )
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            raise PipelineConfigError(
+                f"Invalid {name}: value must not be empty",
+                code="invalid_duration",
+            )
+        try:
+            value = float(text)
+        except ValueError as exc:
+            raise PipelineConfigError(
+                f"Invalid {name}: expected a finite non-negative number",
+                code="invalid_duration",
+            ) from exc
+    elif isinstance(raw, (int, float)):
+        value = float(raw)
+    else:
+        raise PipelineConfigError(
+            f"Invalid {name}: expected a finite non-negative number",
+            code="invalid_duration",
+        )
+    if not math.isfinite(value) or value < 0.0:
+        raise PipelineConfigError(
+            f"Invalid {name}: must be a finite number >= 0.0",
+            code="invalid_duration",
+        )
+    return value
+
+
 def parse_positive_int(raw: str | int, name: str, *, minimum: int = 1) -> int:
     """Parse and validate a strict integer >= minimum (rejecting booleans and floats)."""
     if isinstance(raw, bool):
@@ -245,13 +281,24 @@ def validate_alert_webhook_url(
             "Alert webhook URL is missing a hostname",
             code="invalid_webhook_url",
         )
+    hostport = parsed.netloc.rsplit("@", 1)[-1]
+    if hostport.endswith(":"):
+        raise PipelineConfigError(
+            "Alert webhook URL has an empty TCP port specification",
+            code="invalid_webhook_url",
+        )
     try:
-        _ = parsed.port
+        port = parsed.port
     except ValueError as exc:
         raise PipelineConfigError(
             "Alert webhook URL has an invalid TCP port",
             code="invalid_webhook_url",
         ) from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise PipelineConfigError(
+            "Alert webhook URL TCP port must be between 1 and 65535",
+            code="invalid_webhook_url",
+        )
 
     lowered_host = host.lower().strip("[]")
     if allow_insecure_loopback and scheme == "http" and lowered_host in _LOOPBACK_HOSTS:

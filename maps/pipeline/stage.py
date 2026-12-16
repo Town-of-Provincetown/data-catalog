@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import os
+import stat
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -15,6 +17,7 @@ from maps.pipeline.io import (
     ensure_safe_directory,
     read_external_file_no_symlink,
     resolve_hosted_asset_storage_key,
+    safe_join_relative,
     serialize_json_canonical,
     utc_now_iso,
     write_bytes_atomic,
@@ -52,6 +55,29 @@ def _load_source_bytes(value: Path | str | bytes, *, label: str) -> bytes:
     if isinstance(value, (bytes, bytearray)):
         return bytes(value)
     return read_external_file_no_symlink(value, label=label)
+
+
+def _find_source_dir_asset(source_root: Path, storage_key: str, filename: str) -> Path | None:
+    """Resolve a staged artifact strictly inside source_root without following any symlink segment."""
+    for rel_key in (storage_key, filename):
+        candidate = safe_join_relative(source_root, rel_key)
+        try:
+            st = os.lstat(candidate)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise PipelineRejectionError(
+                f"Cannot inspect source asset {rel_key!r}: {exc.strerror or type(exc).__name__}",
+                code="io_error",
+            ) from exc
+        if stat.S_ISLNK(st.st_mode):
+            raise PipelineRejectionError(
+                f"Refusing symlink inside source_dir for {rel_key!r}",
+                code="symlink_rejected",
+            )
+        if stat.S_ISREG(st.st_mode):
+            return candidate
+    return None
 
 
 def _find_first_hosted_asset(manifest: Mapping[str, Any]) -> tuple[int | None, str | None]:
@@ -219,7 +245,7 @@ def stage_candidate(
         edition = validate_edition(str(raw_edition))
     except ValueError as exc:
         raise PipelineRejectionError(
-            f"Invalid edition in candidate manifest: {exc}",
+            "Invalid edition in candidate manifest: must match YYYY-MM-DD.<N> with a valid calendar date",
             code="invalid_edition",
         ) from exc
 
@@ -248,10 +274,9 @@ def stage_candidate(
             elif artifacts and storage_key in artifacts:
                 sources_by_key[storage_key] = artifacts[storage_key]
             elif source_root is not None:
-                for candidate_src in (source_root / storage_key, source_root / filename):
-                    if candidate_src.exists():
-                        sources_by_key[storage_key] = candidate_src
-                        break
+                found_src = _find_source_dir_asset(source_root, storage_key, filename)
+                if found_src is not None:
+                    sources_by_key[storage_key] = found_src
 
     loaded_manifest, first_idx, first_key = _prepare_manifest_for_fault(
         loaded_manifest, inject_failure
@@ -320,7 +345,8 @@ def stage_candidate_s3(
     *,
     build_id: str,
     manifest: dict[str, Any],
-    artifacts: Mapping[str, Path | str | bytes],
+    artifacts: Mapping[str, Path | str | bytes] | None = None,
+    source_dir: Path | str | None = None,
     inject_failure: str | None = None,
 ) -> dict[str, Any]:
     """Stage candidate artifacts one asset at a time into isolated map-candidates S3 bucket."""
@@ -368,9 +394,16 @@ def stage_candidate_s3(
         edition = validate_edition(str(loaded_manifest.get("edition")))
     except ValueError as exc:
         raise PipelineRejectionError(
-            f"Invalid edition in candidate manifest: {exc}",
+            "Invalid edition in candidate manifest: must match YYYY-MM-DD.<N> with a valid calendar date",
             code="invalid_edition",
         ) from exc
+
+    source_root: Path | None = (
+        ensure_safe_directory(source_dir, label="source_dir", create=False)
+        if source_dir is not None
+        else None
+    )
+    artifacts_map = artifacts or {}
 
     sources_by_key: dict[str, Path | str | bytes] = {}
     key_parts: dict[str, tuple[str, str, str]] = {}
@@ -381,10 +414,14 @@ def stage_candidate_s3(
                 continue
             storage_key, asset_id, asset_edition, filename = resolve_hosted_asset_storage_key(asset)
             key_parts[storage_key] = (asset_id, asset_edition, filename)
-            if asset_id in artifacts:
-                sources_by_key[storage_key] = artifacts[asset_id]
-            elif storage_key in artifacts:
-                sources_by_key[storage_key] = artifacts[storage_key]
+            if asset_id in artifacts_map:
+                sources_by_key[storage_key] = artifacts_map[asset_id]
+            elif storage_key in artifacts_map:
+                sources_by_key[storage_key] = artifacts_map[storage_key]
+            elif source_root is not None:
+                found_src = _find_source_dir_asset(source_root, storage_key, filename)
+                if found_src is not None:
+                    sources_by_key[storage_key] = found_src
 
     loaded_manifest, first_idx, first_key = _prepare_manifest_for_fault(
         loaded_manifest, inject_failure

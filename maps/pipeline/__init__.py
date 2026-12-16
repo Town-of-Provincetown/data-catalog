@@ -18,7 +18,12 @@ from maps.pipeline.config import (
     PipelineConfig,
     validate_alert_webhook_url,
 )
-from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError, redact_obj
+from maps.pipeline.errors import (
+    PipelineConfigError,
+    PipelineRejectionError,
+    redact_obj,
+    redact_pipeline_text,
+)
 from maps.pipeline.monitor import (
     collect_railway_usage_report,
     dispatch_alert_webhook,
@@ -71,6 +76,7 @@ __all__ = [
     "publish_candidate_s3",
     "publish_edition",
     "redact_obj",
+    "redact_pipeline_text",
     "rollback_edition",
     "rollback_published_s3",
     "run_failed_build_drill",

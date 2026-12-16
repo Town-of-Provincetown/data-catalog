@@ -2,20 +2,26 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
-import gzip
 import hashlib
 import json
 import os
 import secrets
 import stat
 import threading
+import zlib
 from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - POSIX hosts always provide fcntl
+    fcntl = None  # type: ignore[assignment]
 
 from maps.manifest import ManifestLoadError, parse_json_strict
 from maps.pipeline.config import MonitorConfig, PipelineConfig
@@ -58,6 +64,11 @@ _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _MAX_METADATA_JSON_BYTES = 5 * 1024 * 1024
 _STREAM_CHUNK_BYTES = 65536
 _MAX_PMTILES_METADATA_BYTES = 4 * 1024 * 1024
+_MAX_PMTILES_DIRECTORY_BYTES = 4 * 1024 * 1024
+_MAX_PMTILES_LEAF_SLICE_BYTES = 1 * 1024 * 1024
+_MAX_PMTILES_TOTAL_LEAF_BYTES = 4 * 1024 * 1024
+_MAX_PMTILES_LEAF_ENTRIES = 4096
+_MAX_PMTILES_LEAF_DEPTH = 3
 
 
 def utc_now_iso() -> str:
@@ -192,6 +203,8 @@ def safe_join_relative(root: Path, rel_key: str) -> Path:
 def path_is_inside_directory(path: Path | str, forbidden_dir: Path | str | None) -> bool:
     """Lexically/canonically check whether path falls inside forbidden_dir without reading its contents."""
     if forbidden_dir is None:
+        return False
+    if isinstance(forbidden_dir, str) and not forbidden_dir.strip():
         return False
     try:
         target = Path(path).resolve(strict=False)
@@ -793,6 +806,62 @@ def read_current_pointer_local(published_root: Path) -> dict[str, Any] | None:
     return doc
 
 
+@contextlib.contextmanager
+def local_pointer_lock(published_root: Path) -> Iterator[None]:
+    """Acquire an exclusive advisory flock on published_root/manifests/.current.lock.
+
+    Serializes local-mode read-check-replace pointer updates across concurrent writers while
+    closing the lock file descriptor deterministically in ``finally`` (zero ResourceWarnings).
+    """
+    manifests_dir = published_root / "manifests"
+    manifests_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        st_dir = os.lstat(manifests_dir)
+    except OSError as exc:
+        raise PipelineRejectionError(
+            f"Cannot inspect manifests directory: {exc.strerror or type(exc).__name__}",
+            code="io_error",
+        ) from exc
+    if stat.S_ISLNK(st_dir.st_mode) or not stat.S_ISDIR(st_dir.st_mode):
+        raise PipelineRejectionError(
+            "Refusing symlink or non-directory for manifests/",
+            code="symlink_rejected",
+        )
+
+    lock_path = manifests_dir / ".current.lock"
+    flags = os.O_CREAT | os.O_RDWR | _O_NOFOLLOW
+    fd = -1
+    try:
+        try:
+            fd = os.open(lock_path, flags, 0o644)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise PipelineRejectionError(
+                    "Refusing symlink for local pointer lock file",
+                    code="symlink_rejected",
+                ) from exc
+            raise PipelineRejectionError(
+                f"Unable to open local pointer lock file: {exc.strerror or type(exc).__name__}",
+                code="io_error",
+            ) from exc
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
 def write_current_pointer_local(published_root: Path, pointer_doc: Mapping[str, Any]) -> bytes:
     """Atomically write manifests/current.json locally via fsync + os.replace."""
     pointer_bytes = serialize_json_canonical(pointer_doc)
@@ -1109,15 +1178,89 @@ def is_pmtiles_asset(asset: Mapping[str, Any], filename: str) -> bool:
     return fmt == "pmtiles" or filename.lower().endswith(".pmtiles")
 
 
+def _decompress_pmtiles_bounded(
+    raw: bytes,
+    compression: Compression,
+    *,
+    max_bytes: int,
+    label: str,
+    section: str,
+) -> bytes:
+    """Decompress a PMTiles metadata or directory section with strict decompressed size bounds."""
+    if compression is Compression.NONE:
+        if len(raw) > max_bytes:
+            raise PipelineRejectionError(
+                f"PMTiles {section} size ({len(raw)} bytes) exceeds safety limit ({max_bytes}) in {label!r}",
+                code="invalid_pmtiles",
+            )
+        return raw
+    if compression is not Compression.GZIP:
+        raise PipelineRejectionError(
+            f"Unsupported PMTiles internal_compression {compression.name!r} in {label!r}",
+            code="invalid_pmtiles",
+        )
+    if not raw:
+        raise PipelineRejectionError(
+            f"Empty gzip payload in PMTiles {section} of {label!r}",
+            code="invalid_pmtiles",
+        )
+
+    out = bytearray()
+    view = memoryview(raw)
+    pos = 0
+    while pos < len(view):
+        decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        remaining_budget = max_bytes - len(out)
+        try:
+            chunk = decomp.decompress(view[pos:], remaining_budget + 1)
+            if len(chunk) > remaining_budget:
+                raise PipelineRejectionError(
+                    f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            out.extend(chunk)
+            if decomp.unconsumed_tail:
+                raise PipelineRejectionError(
+                    f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            tail = decomp.flush(max_bytes - len(out) + 1)
+            if len(out) + len(tail) > max_bytes:
+                raise PipelineRejectionError(
+                    f"PMTiles {section} decompressed size exceeds limit ({max_bytes} bytes) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            out.extend(tail)
+        except (zlib.error, OSError, EOFError) as exc:
+            raise PipelineRejectionError(
+                f"Corrupted gzip stream in PMTiles {section} of {label!r}: {exc}",
+                code="invalid_pmtiles",
+            ) from exc
+        if not decomp.eof:
+            raise PipelineRejectionError(
+                f"Truncated gzip stream in PMTiles {section} of {label!r}",
+                code="invalid_pmtiles",
+            )
+        consumed = len(view) - pos - len(decomp.unused_data)
+        if consumed <= 0:
+            raise PipelineRejectionError(
+                f"Malformed trailing data in PMTiles {section} of {label!r}",
+                code="invalid_pmtiles",
+            )
+        pos += consumed
+    return bytes(out)
+
+
 def verify_pmtiles_v3_stream(
     total_len: int,
     read_slice: Callable[[int, int], bytes],
     *,
     label: str = "archive.pmtiles",
+    prefetch_leaf_section: bool = False,
 ) -> PMTilesHeader:
     """Verify PMTiles v3 header, bounds, metadata JSON, and root/leaf directories via bounded range reads.
 
-    Never reads the tile-data section so 300 MiB+ archives verify in ~16 KiB + leaf directories.
+    Never reads the tile-data section so 300 MiB+ archives verify in ~16 KiB + bounded leaf directories.
     """
     if total_len < HEADER_SIZE:
         raise PipelineRejectionError(
@@ -1145,6 +1288,12 @@ def verify_pmtiles_v3_stream(
             code="invalid_pmtiles",
         )
 
+    if header.internal_compression not in (Compression.NONE, Compression.GZIP):
+        raise PipelineRejectionError(
+            f"Unsupported PMTiles internal_compression {header.internal_compression.name!r} in {label!r}",
+            code="invalid_pmtiles",
+        )
+
     root_end = header.root_dir_offset + header.root_dir_length
     if header.root_dir_offset < HEADER_SIZE or header.root_dir_length <= 0:
         raise PipelineRejectionError(
@@ -1169,96 +1318,205 @@ def verify_pmtiles_v3_stream(
                 f"PMTiles metadata section ({header.metadata_length} bytes) exceeds safety limit in {label!r}",
                 code="invalid_pmtiles",
             )
-        if header.internal_compression in (Compression.NONE, Compression.GZIP):
-            if meta_end <= len(probe):
-                raw_meta = probe[header.metadata_offset : meta_end]
-            else:
-                raw_meta = read_slice(header.metadata_offset, header.metadata_length)
-            try:
-                if header.internal_compression is Compression.GZIP:
-                    raw_meta = gzip.decompress(raw_meta)
-                parsed_meta = json.loads(raw_meta.decode("utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        if meta_end <= len(probe):
+            raw_meta = probe[header.metadata_offset : meta_end]
+        else:
+            raw_meta = read_slice(header.metadata_offset, header.metadata_length)
+            if len(raw_meta) != header.metadata_length:
                 raise PipelineRejectionError(
-                    f"Corrupted PMTiles metadata section in {label!r}: {exc}",
-                    code="invalid_pmtiles",
-                ) from exc
-            if not isinstance(parsed_meta, dict):
-                raise PipelineRejectionError(
-                    f"PMTiles metadata JSON must be an object in {label!r}",
+                    f"Short read on PMTiles metadata section in {label!r}",
                     code="invalid_pmtiles",
                 )
+        uncompressed_meta = _decompress_pmtiles_bounded(
+            raw_meta,
+            header.internal_compression,
+            max_bytes=_MAX_PMTILES_METADATA_BYTES,
+            label=label,
+            section="metadata",
+        )
+        try:
+            parsed_meta = json.loads(uncompressed_meta.decode("utf-8"))
+        except (OSError, EOFError, zlib.error, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise PipelineRejectionError(
+                f"Corrupted PMTiles metadata section in {label!r}: {exc}",
+                code="invalid_pmtiles",
+            ) from exc
+        if not isinstance(parsed_meta, dict):
+            raise PipelineRejectionError(
+                f"PMTiles metadata JSON must be an object in {label!r}",
+                code="invalid_pmtiles",
+            )
 
+    leaf_section_end = header.leaf_dirs_offset + header.leaf_dirs_length
     if header.leaf_dirs_length > 0:
-        leaf_end = header.leaf_dirs_offset + header.leaf_dirs_length
-        if header.leaf_dirs_offset < HEADER_SIZE or leaf_end > total_len:
+        if header.leaf_dirs_offset < HEADER_SIZE or leaf_section_end > total_len:
             raise PipelineRejectionError(
                 f"PMTiles leaf directory section out of bounds in {label!r}",
                 code="invalid_pmtiles",
             )
 
+    tile_section_end = header.tile_data_offset + header.tile_data_length
     if header.tile_data_length > 0:
-        tile_end = header.tile_data_offset + header.tile_data_length
-        if header.tile_data_offset < HEADER_SIZE or tile_end > total_len:
+        if header.tile_data_offset < HEADER_SIZE or tile_section_end > total_len:
             raise PipelineRejectionError(
                 f"PMTiles tile data section out of bounds in {label!r}",
                 code="invalid_pmtiles",
             )
 
-    if header.internal_compression in (Compression.NONE, Compression.GZIP):
-        root_bytes = probe[header.root_dir_offset : root_end]
-        try:
-            root_entries = decode_directory(
-                root_bytes, compression=header.internal_compression
-            )
-        except PMTilesError as exc:
+    root_bytes = probe[header.root_dir_offset : root_end]
+    uncompressed_root = _decompress_pmtiles_bounded(
+        root_bytes,
+        header.internal_compression,
+        max_bytes=_MAX_PMTILES_DIRECTORY_BYTES,
+        label=label,
+        section="root directory",
+    )
+    try:
+        root_entries = decode_directory(uncompressed_root, compression=Compression.NONE)
+    except (PMTilesError, OSError, EOFError, zlib.error) as exc:
+        raise PipelineRejectionError(
+            f"Corrupted PMTiles root directory in {label!r}: {exc}",
+            code="invalid_pmtiles",
+        ) from exc
+    if not root_entries:
+        raise PipelineRejectionError(
+            f"PMTiles root directory is empty in {label!r}",
+            code="invalid_pmtiles",
+        )
+
+    def _validate_tile_pointer(entry_offset: int, entry_length: int) -> None:
+        if (
+            header.tile_data_length <= 0
+            or header.tile_data_offset < HEADER_SIZE
+            or tile_section_end > total_len
+        ):
             raise PipelineRejectionError(
-                f"Corrupted PMTiles root directory in {label!r}: {exc}",
-                code="invalid_pmtiles",
-            ) from exc
-        if not root_entries:
-            raise PipelineRejectionError(
-                f"PMTiles root directory is empty in {label!r}",
+                f"PMTiles tile pointer requires a valid tile_data section in {label!r}",
                 code="invalid_pmtiles",
             )
-        for entry in root_entries:
-            if entry.run_length == 0:
-                l_start = header.leaf_dirs_offset + entry.offset
-                l_end = l_start + entry.length
-                if entry.offset < 0 or entry.length <= 0 or l_end > total_len:
-                    raise PipelineRejectionError(
-                        f"PMTiles leaf directory entry out of bounds in {label!r}",
-                        code="invalid_pmtiles",
-                    )
-                leaf_raw = (
-                    probe[l_start:l_end]
-                    if l_end <= len(probe)
-                    else read_slice(l_start, entry.length)
+        t_start = header.tile_data_offset + entry_offset
+        t_end = t_start + entry_length
+        if (
+            entry_offset < 0
+            or entry_length <= 0
+            or not (header.tile_data_offset <= t_start < t_end <= tile_section_end)
+        ):
+            raise PipelineRejectionError(
+                f"PMTiles tile slice out of tile_data section bounds in {label!r}",
+                code="invalid_pmtiles",
+            )
+
+    leaf_entries_visited = 0
+    total_leaf_bytes_read = 0
+    leaf_section_buf: bytes | None = None
+
+    # Iterative DFS preserving ancestor chain for cycle rejection and enforcing MAX_LEAF_DEPTH.
+    stack: list[tuple[list[Any], int, frozenset[tuple[int, int]]]] = [
+        (root_entries, 0, frozenset())
+    ]
+    while stack:
+        entries, depth, active_chain = stack.pop()
+        for entry in entries:
+            if entry.run_length > 0:
+                _validate_tile_pointer(entry.offset, entry.length)
+                continue
+
+            next_depth = depth + 1
+            if next_depth > _MAX_PMTILES_LEAF_DEPTH:
+                raise PipelineRejectionError(
+                    f"PMTiles leaf directory nesting exceeds maximum depth ({_MAX_PMTILES_LEAF_DEPTH}) in {label!r}",
+                    code="invalid_pmtiles",
                 )
-                try:
-                    leaf_entries = decode_directory(
-                        leaf_raw, compression=header.internal_compression
+            if (
+                header.leaf_dirs_length <= 0
+                or header.leaf_dirs_offset < HEADER_SIZE
+                or leaf_section_end > total_len
+            ):
+                raise PipelineRejectionError(
+                    f"PMTiles leaf pointer requires a valid leaf_dirs section in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            l_start = header.leaf_dirs_offset + entry.offset
+            l_end = l_start + entry.length
+            if (
+                entry.offset < 0
+                or entry.length <= 0
+                or not (header.leaf_dirs_offset <= l_start < l_end <= leaf_section_end)
+            ):
+                raise PipelineRejectionError(
+                    f"PMTiles leaf directory entry out of leaf_dirs section bounds in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            span = (l_start, l_end)
+            if span in active_chain:
+                raise PipelineRejectionError(
+                    f"Cycle detected in PMTiles leaf directory pointers in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            if entry.length > _MAX_PMTILES_LEAF_SLICE_BYTES:
+                raise PipelineRejectionError(
+                    f"PMTiles leaf directory slice ({entry.length} bytes) exceeds safety limit ({_MAX_PMTILES_LEAF_SLICE_BYTES}) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            leaf_entries_visited += 1
+            if leaf_entries_visited > _MAX_PMTILES_LEAF_ENTRIES:
+                raise PipelineRejectionError(
+                    f"PMTiles leaf directory entry count exceeds safety limit ({_MAX_PMTILES_LEAF_ENTRIES}) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            total_leaf_bytes_read += entry.length
+            if total_leaf_bytes_read > _MAX_PMTILES_TOTAL_LEAF_BYTES:
+                raise PipelineRejectionError(
+                    f"PMTiles cumulative leaf directory bytes ({total_leaf_bytes_read}) exceed safety limit ({_MAX_PMTILES_TOTAL_LEAF_BYTES}) in {label!r}",
+                    code="invalid_pmtiles",
+                )
+
+            if l_end <= len(probe):
+                leaf_raw = probe[l_start:l_end]
+            elif (
+                prefetch_leaf_section
+                and header.leaf_dirs_length <= _MAX_PMTILES_TOTAL_LEAF_BYTES
+            ):
+                if leaf_section_buf is None:
+                    leaf_section_buf = read_slice(
+                        header.leaf_dirs_offset, header.leaf_dirs_length
                     )
-                except PMTilesError as exc:
-                    raise PipelineRejectionError(
-                        f"Corrupted PMTiles leaf directory in {label!r}: {exc}",
-                        code="invalid_pmtiles",
-                    ) from exc
-                for leaf_entry in leaf_entries:
-                    if leaf_entry.run_length > 0:
-                        t_end = header.tile_data_offset + leaf_entry.offset + leaf_entry.length
-                        if leaf_entry.offset < 0 or leaf_entry.length <= 0 or t_end > total_len:
-                            raise PipelineRejectionError(
-                                f"PMTiles leaf tile slice out of bounds in {label!r}",
-                                code="invalid_pmtiles",
-                            )
+                    if len(leaf_section_buf) != header.leaf_dirs_length:
+                        raise PipelineRejectionError(
+                            f"Short read on PMTiles leaf directory section in {label!r}",
+                            code="invalid_pmtiles",
+                        )
+                leaf_raw = leaf_section_buf[entry.offset : entry.offset + entry.length]
             else:
-                t_end = header.tile_data_offset + entry.offset + entry.length
-                if entry.offset < 0 or entry.length <= 0 or t_end > total_len:
+                leaf_raw = read_slice(l_start, entry.length)
+                if len(leaf_raw) != entry.length:
                     raise PipelineRejectionError(
-                        f"PMTiles tile slice out of bounds in {label!r}",
+                        f"Short read on PMTiles leaf directory slice in {label!r}",
                         code="invalid_pmtiles",
                     )
+
+            uncompressed_leaf = _decompress_pmtiles_bounded(
+                leaf_raw,
+                header.internal_compression,
+                max_bytes=_MAX_PMTILES_DIRECTORY_BYTES,
+                label=label,
+                section="leaf directory",
+            )
+            try:
+                leaf_entries = decode_directory(
+                    uncompressed_leaf, compression=Compression.NONE
+                )
+            except (PMTilesError, OSError, EOFError, zlib.error) as exc:
+                raise PipelineRejectionError(
+                    f"Corrupted PMTiles leaf directory in {label!r}: {exc}",
+                    code="invalid_pmtiles",
+                ) from exc
+            if not leaf_entries:
+                raise PipelineRejectionError(
+                    f"PMTiles leaf directory is empty in {label!r}",
+                    code="invalid_pmtiles",
+                )
+            stack.append((leaf_entries, next_depth, active_chain | {span}))
 
     return header
 
@@ -1335,7 +1593,12 @@ def verify_pmtiles_v3_s3_object(
         resp = store.get_object(key, byte_range=(offset, offset + length - 1))
         return resp.body
 
-    return verify_pmtiles_v3_stream(total_size, _read_slice, label=display)
+    return verify_pmtiles_v3_stream(
+        total_size,
+        _read_slice,
+        label=display,
+        prefetch_leaf_section=True,
+    )
 
 
 def read_local_directory_bytes(root: Path | None) -> int:

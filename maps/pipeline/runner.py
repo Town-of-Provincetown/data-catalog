@@ -10,9 +10,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TextIO
 
-from maps.manifest import load_manifest_file
-from maps.pipeline.config import MonitorConfig, PipelineConfig
-from maps.pipeline.errors import PipelineConfigError, PipelineRejectionError, redact_obj
+from maps.manifest import ManifestLoadError, load_manifest_file
+from maps.pipeline.config import MonitorConfig, PipelineConfig, parse_positive_int
+from maps.pipeline.errors import (
+    PipelineConfigError,
+    PipelineRejectionError,
+    redact_obj,
+    redact_pipeline_text,
+)
 from maps.pipeline.io import (
     build_builder_s3_stores,
     build_monitor_s3_store,
@@ -28,7 +33,6 @@ from maps.pipeline.publish import publish_candidate_s3, publish_edition
 from maps.pipeline.retention import apply_retention, apply_retention_s3
 from maps.pipeline.stage import stage_candidate, stage_candidate_s3
 from maps.pipeline.verify import verify_published
-from maps.storage.errors import redact_secrets
 from maps.storage.keys import candidate_report_key, validate_build_id
 from maps.storage.sigv4 import sha256_hex
 
@@ -48,17 +52,23 @@ def log_event(
         "timestamp": utc_now_iso(),
         "level": str(level).upper(),
         "event": str(event),
-        "message": redact_secrets(str(message), extra_secrets=extras),
+        "message": redact_pipeline_text(str(message), extra_secrets=extras),
     }
     if fields:
-        scrubbed_fields = redact_obj(fields, extra_secrets=extras)
-        if isinstance(scrubbed_fields, dict):
-            entry.update(scrubbed_fields)
-    line = redact_secrets(json.dumps(entry, sort_keys=True, allow_nan=False), extra_secrets=extras)
+        entry.update(fields)
+    scrubbed_entry = redact_obj(entry, extra_secrets=extras)
+    if not isinstance(scrubbed_entry, dict):
+        scrubbed_entry = {
+            "timestamp": utc_now_iso(),
+            "level": str(level).upper(),
+            "event": str(event),
+            "message": redact_pipeline_text(str(message), extra_secrets=extras),
+        }
+    line = json.dumps(scrubbed_entry, sort_keys=True, allow_nan=False)
     target = sys.stderr if stream is None else stream
     target.write(line + "\n")
     target.flush()
-    return entry
+    return scrubbed_entry
 
 
 def _default_build_id(prefix: str = "build") -> str:
@@ -154,21 +164,31 @@ def run_worker_build(
             stage_report: dict[str, Any] | None = None
             target_ed = edition
             if manifest_path is not None:
-                manifest_obj = load_manifest_file(manifest_path)
-                target_ed = target_ed or str(manifest_obj.get("edition", ""))
-                byte_artifacts: dict[str, bytes] = {}
-                if artifacts:
-                    for k, v in artifacts.items():
-                        byte_artifacts[k] = (
-                            bytes(v)
-                            if isinstance(v, (bytes, bytearray))
-                            else Path(v).read_bytes()
-                        )
+                try:
+                    manifest_obj = load_manifest_file(manifest_path)
+                except ManifestLoadError as exc:
+                    raise PipelineRejectionError(
+                        f"Failed to load candidate manifest: {exc}",
+                        code="invalid_manifest",
+                    ) from exc
+                except (FileNotFoundError, OSError) as exc:
+                    raise PipelineRejectionError(
+                        f"Unable to read candidate manifest: {exc}",
+                        code="invalid_manifest",
+                    ) from exc
+                if not isinstance(manifest_obj, dict):
+                    raise PipelineRejectionError(
+                        "Candidate manifest must be a JSON object",
+                        code="invalid_manifest",
+                    )
+                raw_ed = manifest_obj.get("edition")
+                target_ed = target_ed or (str(raw_ed) if raw_ed is not None else "")
                 stage_report = stage_candidate_s3(
                     cand_store,
                     build_id=eff_build_id,
                     manifest=manifest_obj,
-                    artifacts=byte_artifacts,
+                    artifacts=artifacts or {},
+                    source_dir=source_dir,
                     inject_failure=inject_failure,
                 )
             if not target_ed:
@@ -437,7 +457,11 @@ def run_worker_retention(
 ) -> dict[str, Any]:
     """Run scheduled/manual retention cleanup across published editions and candidate prefixes."""
     cfg = config if config is not None else PipelineConfig.from_env()
-    eff_retain = cfg.retain_editions if retain is None else int(retain)
+    eff_retain = (
+        cfg.retain_editions
+        if retain is None
+        else parse_positive_int(retain, "retain", minimum=1)
+    )
 
     if cfg.backend == "s3":
         cand_store, pub_store = build_builder_s3_stores(

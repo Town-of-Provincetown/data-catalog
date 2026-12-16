@@ -15,13 +15,13 @@ from urllib.parse import urlsplit
 from maps.pipeline.config import (
     DEFAULT_ORIGIN,
     AlertPolicy,
+    parse_positive_finite_float,
     validate_alert_webhook_url,
 )
-from maps.pipeline.errors import PipelineConfigError, redact_obj
+from maps.pipeline.errors import PipelineConfigError, redact_obj, redact_pipeline_text
 from maps.pipeline.io import parse_timestamp_utc, utc_now_iso
 from maps.pipeline.verify import verify_published
 from maps.storage.cost import RailwayPricingRates
-from maps.storage.errors import redact_secrets
 from maps.storage.store import ObjectStore, ScopedObjectStore
 
 _SEVERITY_RANK: dict[str, int] = {"ok": 0, "info": 0, "warning": 1, "critical": 2}
@@ -198,8 +198,13 @@ def dispatch_alert_webhook(
 ) -> dict[str, Any]:
     """Dispatch a secret-redacted JSON alert webhook without crashing callers on transport failure.
 
-    Suppresses external paging whenever ``drill=True`` or ``simulated_failure=True``.
+    Validates ``webhook_url`` eagerly even when ``drill=True`` or ``simulated_failure=True``,
+    then suppresses external paging for drills and simulated failures.
     """
+    validated_url = validate_alert_webhook_url(
+        webhook_url, allow_insecure_loopback=allow_insecure_loopback
+    )
+    timeout_val = parse_positive_finite_float(timeout_seconds, "timeout_seconds")
     if drill or simulated_failure:
         return {
             "dispatched": False,
@@ -209,15 +214,9 @@ def dispatch_alert_webhook(
             "error": None,
         }
 
-    validated_url = validate_alert_webhook_url(
-        webhook_url, allow_insecure_loopback=allow_insecure_loopback
-    )
     extras = tuple(s for s in extra_secrets if isinstance(s, str) and len(s) >= 4)
     scrubbed_payload = redact_obj(dict(payload), extra_secrets=extras)
-    serialized = redact_secrets(
-        json.dumps(scrubbed_payload, sort_keys=True, allow_nan=False),
-        extra_secrets=extras,
-    )
+    serialized = json.dumps(scrubbed_payload, sort_keys=True, allow_nan=False)
     body_bytes = serialized.encode("utf-8")
 
     parsed = urlsplit(validated_url)
@@ -232,11 +231,11 @@ def dispatch_alert_webhook(
         conn = http.client.HTTPSConnection(
             host,
             port,
-            timeout=float(timeout_seconds),
+            timeout=timeout_val,
             context=ssl.create_default_context(),
         )
     else:
-        conn = http.client.HTTPConnection(host, port, timeout=float(timeout_seconds))
+        conn = http.client.HTTPConnection(host, port, timeout=timeout_val)
 
     try:
         conn.request(
@@ -267,7 +266,7 @@ def dispatch_alert_webhook(
             "dispatched": False,
             "suppressed": False,
             "status_code": None,
-            "error": redact_secrets(f"{type(exc).__name__}: {exc}", extra_secrets=extras),
+            "error": redact_pipeline_text(f"{type(exc).__name__}: {exc}", extra_secrets=extras),
         }
     finally:
         conn.close()
@@ -297,6 +296,13 @@ def run_pipeline_monitor(
     extra_secrets: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Run read-only verification probes, evaluate alert rules, and optionally dispatch alerts."""
+    validated_webhook_url: str | None = None
+    if webhook_url is not None:
+        validated_webhook_url = validate_alert_webhook_url(
+            webhook_url, allow_insecure_loopback=allow_insecure_loopback_webhook
+        )
+    timeout_val = parse_positive_finite_float(timeout_seconds, "timeout_seconds")
+
     metrics = verify_published(
         base_url=base_url,
         published_dir=published_dir,
@@ -307,7 +313,7 @@ def run_pipeline_monitor(
         edition=edition,
         catalog_root=catalog_root,
         origin=origin,
-        timeout_seconds=timeout_seconds,
+        timeout_seconds=timeout_val,
     )
     severity, alerts = evaluate_alerts(
         metrics,
@@ -321,11 +327,15 @@ def run_pipeline_monitor(
     webhook_result: dict[str, Any] = {
         "dispatched": False,
         "suppressed": bool(drill or simulated_failure),
-        "reason": "not_configured" if not webhook_url else ("no_alerts" if not alerts else None),
+        "reason": (
+            "not_configured"
+            if not validated_webhook_url
+            else ("no_alerts" if not alerts else None)
+        ),
         "status_code": None,
         "error": None,
     }
-    if webhook_url and alerts:
+    if validated_webhook_url and alerts:
         alert_payload = {
             "schema_version": 1,
             "service": "maps-monitor",
@@ -344,11 +354,11 @@ def run_pipeline_monitor(
             },
         }
         webhook_result = dispatch_alert_webhook(
-            webhook_url,
+            validated_webhook_url,
             alert_payload,
             drill=drill,
             simulated_failure=simulated_failure,
-            timeout_seconds=min(float(timeout_seconds), 15.0),
+            timeout_seconds=min(timeout_val, 15.0),
             allow_insecure_loopback=allow_insecure_loopback_webhook,
             extra_secrets=extra_secrets,
         )
@@ -412,7 +422,7 @@ def _railway_graphql(
 
     if status < 200 or status >= 300:
         raise PipelineConfigError(
-            redact_secrets(
+            redact_pipeline_text(
                 f"Railway GraphQL request failed with HTTP {status}",
                 extra_secrets=(api_token,),
             ),
@@ -421,7 +431,7 @@ def _railway_graphql(
     parsed = json.loads(raw.decode("utf-8"))
     if parsed.get("errors"):
         raise PipelineConfigError(
-            redact_secrets(
+            redact_pipeline_text(
                 f"Railway GraphQL returned errors: {parsed['errors'][0].get('message', 'unknown')}",
                 extra_secrets=(api_token,),
             ),

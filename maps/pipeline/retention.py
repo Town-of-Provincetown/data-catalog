@@ -62,22 +62,48 @@ def _pinned_editions_from_pointer(
     return active, pinned
 
 
-def _extract_referenced_asset_keys(manifest: Mapping[str, Any]) -> set[str]:
+def _extract_referenced_asset_keys(
+    manifest: Mapping[str, Any],
+    *,
+    source: str = "retained manifest",
+    expected_edition: str | None = None,
+    allow_legacy_edition_stub: bool = False,
+) -> set[str]:
     refs: set[str] = set()
+    if "assets" not in manifest:
+        if (
+            allow_legacy_edition_stub
+            and expected_edition is not None
+            and set(manifest.keys()) == {"edition"}
+            and manifest.get("edition") == expected_edition
+        ):
+            return refs
+        raise PipelineRejectionError(
+            f"Refusing retention cleanup: {source!r} is missing a valid 'assets' list",
+            code="unreadable_retained_manifest",
+        )
     assets = manifest.get("assets")
     if not isinstance(assets, list):
-        return refs
-    for asset in assets:
+        raise PipelineRejectionError(
+            f"Refusing retention cleanup: {source!r} has non-list 'assets' field",
+            code="unreadable_retained_manifest",
+        )
+    for idx, asset in enumerate(assets):
         if not isinstance(asset, Mapping):
-            continue
+            raise PipelineRejectionError(
+                f"Refusing retention cleanup: {source!r} assets[{idx}] is not a JSON object",
+                code="unreadable_retained_manifest",
+            )
         if asset.get("delivery_mode") == "direct":
             continue
-        if asset.get("delivery_mode") == "hosted" or "url" in asset or "storage_key" in asset:
-            try:
-                key, _, _, _ = resolve_hosted_asset_storage_key(asset)
-                refs.add(key)
-            except PipelineRejectionError:
-                continue
+        try:
+            key, _, _, _ = resolve_hosted_asset_storage_key(asset)
+        except PipelineRejectionError as exc:
+            raise PipelineRejectionError(
+                f"Refusing retention cleanup: {source!r} assets[{idx}] has unresolvable storage key ({exc.reason})",
+                code="unreadable_retained_manifest",
+            ) from exc
+        refs.add(key)
     return refs
 
 
@@ -202,7 +228,9 @@ def apply_retention(
     )
 
     # Build the complete set of protected asset keys across EVERY retained manifest.
+    # Fail closed before deleting any object if any retained manifest is structurally corrupt.
     protected_asset_keys: set[str] = set()
+    parsed_retained: list[tuple[str, str, Mapping[str, Any]]] = []
     for ret_ed in retained_editions:
         protected_asset_keys.update(editions_asset_keys.get(ret_ed, ()))
         m_key = published_manifest_key(ret_ed)
@@ -217,8 +245,29 @@ def apply_retention(
                 f"Refusing retention cleanup: retained manifest {m_key!r} is unreadable ({exc})",
                 code="unreadable_retained_manifest",
             ) from exc
-        if isinstance(parsed_m, Mapping):
-            protected_asset_keys.update(_extract_referenced_asset_keys(parsed_m))
+        if not isinstance(parsed_m, Mapping):
+            raise PipelineRejectionError(
+                f"Refusing retention cleanup: retained manifest {m_key!r} root must be a JSON object",
+                code="unreadable_retained_manifest",
+            )
+        parsed_retained.append((ret_ed, m_key, parsed_m))
+
+    is_v1_pointer = isinstance(current_doc, Mapping) and (
+        "schema_version" in current_doc or "manifest_sha256" in current_doc
+    )
+    any_v1_manifest = any(
+        ("assets" in m_doc or "schema_version" in m_doc) for _, _, m_doc in parsed_retained
+    )
+    allow_legacy_stub = (not is_v1_pointer) and (not any_v1_manifest)
+    for ret_ed, m_key, parsed_m in parsed_retained:
+        protected_asset_keys.update(
+            _extract_referenced_asset_keys(
+                parsed_m,
+                source=m_key,
+                expected_edition=ret_ed,
+                allow_legacy_edition_stub=allow_legacy_stub,
+            )
+        )
 
     deleted_published_keys: list[str] = []
     skipped_shared_assets: list[str] = []
@@ -421,6 +470,7 @@ def apply_retention_s3(
     )
 
     # Parse every retained manifest to protect shared assets referenced across editions.
+    # Fail closed before deleting any S3 object if any retained manifest is structurally corrupt.
     protected_asset_keys: set[str] = set()
     for ret_ed in retained_editions:
         for key, _sz in editions_asset_objects.get(ret_ed, ()):
@@ -437,8 +487,12 @@ def apply_retention_s3(
                 f"Refusing retention cleanup: retained manifest {m_key!r} is unreadable ({exc})",
                 code="unreadable_retained_manifest",
             ) from exc
-        if isinstance(parsed_m, Mapping):
-            protected_asset_keys.update(_extract_referenced_asset_keys(parsed_m))
+        if not isinstance(parsed_m, Mapping):
+            raise PipelineRejectionError(
+                f"Refusing retention cleanup: retained manifest {m_key!r} root must be a JSON object",
+                code="unreadable_retained_manifest",
+            )
+        protected_asset_keys.update(_extract_referenced_asset_keys(parsed_m, source=m_key))
 
     deleted_published_keys: list[str] = []
     skipped_shared_assets: list[str] = []

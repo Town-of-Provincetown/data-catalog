@@ -16,6 +16,7 @@ from maps.pipeline.io import (
     ensure_safe_directory,
     hash_local_file_safe,
     is_pmtiles_asset,
+    local_pointer_lock,
     read_bytes_safe,
     read_current_pointer_local,
     read_current_pointer_s3,
@@ -55,9 +56,34 @@ def _assert_passing_verification(
         )
     if record.get("edition") != target_edition:
         raise PipelineRejectionError(
-            f"Rollback refused (Town CI/CD Condition #1): verification record edition {record.get('edition')!r} != {target_edition!r}",
+            f"Rollback refused (Town CI/CD Condition #1): verification record edition does not match {target_edition!r}",
             code="rollback_unverified_target",
-            details={"target_edition": target_edition, "record_edition": record.get("edition")},
+            details={"target_edition": target_edition},
+        )
+
+
+def _assert_verification_manifest_sha(
+    record: Mapping[str, Any] | None,
+    *,
+    target_edition: str,
+    manifest_sha256: str,
+) -> None:
+    """Cross-check Condition #1 verification record manifest_sha256 against target manifest bytes."""
+    if not isinstance(record, Mapping):
+        return
+    recorded_sha = record.get("manifest_sha256")
+    if recorded_sha is None:
+        return
+    if (
+        not isinstance(recorded_sha, str)
+        or not recorded_sha.strip()
+        or recorded_sha.strip().lower() != manifest_sha256.strip().lower()
+    ):
+        raise PipelineRejectionError(
+            f"Rollback refused (Town CI/CD Condition #1/#2): verification record manifest_sha256 "
+            f"does not match target manifest {target_edition!r}",
+            code="rollback_verification_sha_mismatch",
+            details={"target_edition": target_edition},
         )
 
 
@@ -117,7 +143,7 @@ def _validate_target_manifest(
         )
     if manifest.get("edition") != target_edition:
         raise PipelineRejectionError(
-            f"Rollback refused (Town CI/CD Condition #2): manifest edition {manifest.get('edition')!r} != {target_edition!r}",
+            f"Rollback refused (Town CI/CD Condition #2): manifest edition does not match {target_edition!r}",
             code="rollback_invalid_manifest",
         )
     assets = manifest.get("assets")
@@ -129,9 +155,15 @@ def _validate_target_manifest(
 
     check_pierkeeper_runtime_urls(manifest)
     if require_schema_validation:
-        effective_root = Path(catalog_root) if catalog_root is not None else find_catalog_root()
-        if effective_root is not None:
-            validate_manifest_with_catalog(manifest, catalog_root=effective_root)
+        effective_root: Path | str | None = (
+            catalog_root if catalog_root is not None else find_catalog_root()
+        )
+        if effective_root is None:
+            raise PipelineRejectionError(
+                "Rollback refused (Town CI/CD Condition #2): catalog_root could not be resolved for schema validation",
+                code="rollback_missing_catalog_root",
+            )
+        validate_manifest_with_catalog(manifest, catalog_root=effective_root)
     return manifest, manifest_sha
 
 
@@ -153,7 +185,7 @@ def rollback_edition(
         validated_target = validate_edition(target_edition)
     except ValueError as exc:
         raise PipelineRejectionError(
-            f"Invalid target_edition: {exc}",
+            "Invalid target_edition: must match YYYY-MM-DD.<N> with a valid calendar date",
             code="invalid_edition",
         ) from exc
 
@@ -163,7 +195,7 @@ def rollback_edition(
             validated_expected = validate_edition(expected_current)
         except ValueError as exc:
             raise PipelineRejectionError(
-                f"Invalid expected_current edition: {exc}",
+                "Invalid expected_current edition: must match YYYY-MM-DD.<N> with a valid calendar date",
                 code="invalid_edition",
             ) from exc
 
@@ -195,6 +227,11 @@ def rollback_edition(
         manifest_key=manifest_key,
         catalog_root=catalog_root,
         require_schema_validation=require_schema_validation,
+    )
+    _assert_verification_manifest_sha(
+        ver_record,
+        target_edition=validated_target,
+        manifest_sha256=manifest_sha,
     )
 
     verified_assets = 0
@@ -247,23 +284,24 @@ def rollback_edition(
         verified_assets += 1
         total_size_bytes += actual_size
 
-    # Condition 3 (re-check immediately before atomic replacement).
-    latest_current = read_current_pointer_local(pub_root)
-    latest_edition = _assert_current_matches(
-        latest_current,
-        target_edition=validated_target,
-        expected_current=validated_expected if validated_expected is not None else current_edition,
-    )
+    # Condition 3 (re-check and atomically replace pointer under exclusive lock).
+    with local_pointer_lock(pub_root):
+        latest_current = read_current_pointer_local(pub_root)
+        latest_edition = _assert_current_matches(
+            latest_current,
+            target_edition=validated_target,
+            expected_current=validated_expected if validated_expected is not None else current_edition,
+        )
 
-    pointer_doc = build_current_pointer(
-        validated_target,
-        manifest_sha256=manifest_sha,
-        previous_edition=latest_edition,
-        rollback_edition=validated_target,
-        updated_by=actor,
-        rolled_back_from=latest_edition,
-    )
-    write_current_pointer_local(pub_root, pointer_doc)
+        pointer_doc = build_current_pointer(
+            validated_target,
+            manifest_sha256=manifest_sha,
+            previous_edition=latest_edition,
+            rollback_edition=validated_target,
+            updated_by=actor,
+            rolled_back_from=latest_edition,
+        )
+        write_current_pointer_local(pub_root, pointer_doc)
 
     duration_s = round(time.monotonic() - started, 6)
     return {
@@ -304,7 +342,7 @@ def rollback_published_s3(
         validated_target = validate_edition(target_edition)
     except ValueError as exc:
         raise PipelineRejectionError(
-            f"Invalid target_edition: {exc}",
+            "Invalid target_edition: must match YYYY-MM-DD.<N> with a valid calendar date",
             code="invalid_edition",
         ) from exc
 
@@ -314,7 +352,7 @@ def rollback_published_s3(
             validated_expected = validate_edition(expected_current)
         except ValueError as exc:
             raise PipelineRejectionError(
-                f"Invalid expected_current edition: {exc}",
+                "Invalid expected_current edition: must match YYYY-MM-DD.<N> with a valid calendar date",
                 code="invalid_edition",
             ) from exc
 
@@ -346,6 +384,11 @@ def rollback_published_s3(
         manifest_key=manifest_key,
         catalog_root=catalog_root,
         require_schema_validation=require_schema_validation,
+    )
+    _assert_verification_manifest_sha(
+        ver_record,
+        target_edition=validated_target,
+        manifest_sha256=manifest_sha,
     )
 
     verified_assets = 0
@@ -417,6 +460,16 @@ def rollback_published_s3(
         rolled_back_from=current_edition,
     )
     cas_etag = expected_etag if expected_etag is not None else current_etag
+    if (
+        not isinstance(cas_etag, str)
+        or not cas_etag.strip()
+        or cas_etag.strip().startswith(("W/", "w/"))
+    ):
+        raise PipelineRejectionError(
+            "Rollback refused (Town CI/CD Condition #3): missing or weak ETag on manifests/current.json; "
+            "cannot execute atomic If-Match swap",
+            code="missing_current_etag",
+        )
     try:
         new_meta = write_current_pointer_s3(
             published_store,

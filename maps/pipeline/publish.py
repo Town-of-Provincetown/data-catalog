@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
+import string
 import time
 import unicodedata
 from collections.abc import Mapping
@@ -27,6 +29,7 @@ from maps.pipeline.io import (
     ensure_safe_directory,
     hash_local_file_safe,
     is_pmtiles_asset,
+    local_pointer_lock,
     path_is_inside_directory,
     put_immutable_or_verify_existing_s3,
     read_bytes_safe,
@@ -34,6 +37,7 @@ from maps.pipeline.io import (
     read_current_pointer_s3,
     resolve_hosted_asset_storage_key,
     resolve_local_candidate_asset_key,
+    safe_join_relative,
     verify_pmtiles_v3_local_file,
     verify_pmtiles_v3_s3_object,
     write_bytes_immutable_local,
@@ -57,6 +61,78 @@ from maps.storage.store import ScopedObjectStore, edition_sort_key
 
 _SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z", re.ASCII)
 _MAX_DECODE_ROUNDS = 16
+_TILE_RATIO_TOKEN_RE = re.compile(r"(?i)\{(?:r|ratio)\}")
+_TILE_SUBDOMAIN_TOKEN_RE = re.compile(r"(?i)\{s\}")
+_SUBDOMAIN_SUBSTITUTIONS: tuple[str, ...] = ("", *string.ascii_lowercase, *string.digits)
+
+# Targeted Cyrillic/Greek homoglyph folding for defense-in-depth on URL paths and hosts.
+_CONFUSABLE_TRANS = str.maketrans(
+    {
+        "\u0430": "a",
+        "\u0410": "A",
+        "\u0432": "b",
+        "\u0412": "B",
+        "\u0441": "c",
+        "\u0421": "C",
+        "\u0501": "d",
+        "\u0500": "D",
+        "\u0435": "e",
+        "\u0415": "E",
+        "\u04bb": "h",
+        "\u041d": "H",
+        "\u0456": "i",
+        "\u0406": "I",
+        "\u0458": "j",
+        "\u0408": "J",
+        "\u043a": "k",
+        "\u041a": "K",
+        "\u04cf": "l",
+        "\u04c0": "I",
+        "\u043c": "m",
+        "\u041c": "M",
+        "\u043e": "o",
+        "\u041e": "O",
+        "\u0440": "p",
+        "\u0420": "P",
+        "\u0433": "r",
+        "\u0491": "r",
+        "\u0455": "s",
+        "\u0405": "S",
+        "\u0442": "t",
+        "\u0422": "T",
+        "\u0443": "y",
+        "\u0423": "Y",
+        "\u0445": "x",
+        "\u0425": "X",
+        "\u03b1": "a",
+        "\u0391": "A",
+        "\u03b2": "b",
+        "\u0392": "B",
+        "\u03b5": "e",
+        "\u0395": "E",
+        "\u03b7": "n",
+        "\u0397": "H",
+        "\u03b9": "i",
+        "\u0399": "I",
+        "\u03ba": "k",
+        "\u039a": "K",
+        "\u03bc": "m",
+        "\u039c": "M",
+        "\u03bd": "v",
+        "\u039d": "N",
+        "\u03bf": "o",
+        "\u039f": "O",
+        "\u03c1": "p",
+        "\u03a1": "P",
+        "\u03c4": "t",
+        "\u03a4": "T",
+        "\u03c5": "u",
+        "\u03a5": "Y",
+        "\u03c7": "x",
+        "\u03a7": "X",
+        "\u0396": "Z",
+    }
+)
 
 # Built via concatenated string literals so source text never embeds the forbidden
 # runtime dependency URL pattern scanned by static repository privacy checks.
@@ -72,53 +148,138 @@ _FORBIDDEN_RUNTIME_URL_RE = re.compile(
 )
 
 
+def _fold_confusables(text: str) -> str:
+    """Fold targeted Cyrillic/Greek homoglyphs to ASCII and strip invisible format characters."""
+    translated = text.translate(_CONFUSABLE_TRANS)
+    if all(ord(ch) < 128 for ch in translated):
+        return translated
+    return "".join(ch for ch in translated if unicodedata.category(ch) != "Cf")
+
+
 def _iter_percent_decoded_variants(raw_url: str) -> list[str]:
-    """Return raw, NFKC-normalized, and iteratively percent-decoded forms of a URL string."""
+    """Return raw, NFKC-normalized, confusable-folded, and iteratively percent-decoded forms."""
     variants: list[str] = []
+    seen: set[str] = set()
+
+    def _add(val: str) -> None:
+        if val not in seen:
+            seen.add(val)
+            variants.append(val)
+
     current = raw_url
     for _ in range(_MAX_DECODE_ROUNDS + 1):
-        if current not in variants:
-            variants.append(current)
+        _add(current)
         nfkc = unicodedata.normalize("NFKC", current)
-        if nfkc not in variants:
-            variants.append(nfkc)
-        decoded = unquote(current)
-        if decoded == current:
+        _add(nfkc)
+        folded = _fold_confusables(nfkc)
+        _add(folded)
+        # Apply unquote AFTER NFKC and confusable folding so fullwidth '％70' and '%EF%BC%8570' decode.
+        decoded = unquote(folded)
+        if decoded == current and decoded == nfkc and decoded == folded:
             break
         current = decoded
     return variants
 
 
+def _expand_tile_template_variants(candidate: str) -> list[str]:
+    """Expand XYZ tile placeholders ({r}, {ratio}, {s}) matching maps.validate."""
+    base_forms: list[str] = [candidate]
+    if _TILE_RATIO_TOKEN_RE.search(candidate) is not None:
+        stripped = _TILE_RATIO_TOKEN_RE.sub("", candidate)
+        if stripped not in base_forms:
+            base_forms.append(stripped)
+
+    expanded: list[str] = list(base_forms)
+    seen: set[str] = set(base_forms)
+    for base in base_forms:
+        if _TILE_SUBDOMAIN_TOKEN_RE.search(base) is not None:
+            for sub in _SUBDOMAIN_SUBSTITUTIONS:
+                form = _TILE_SUBDOMAIN_TOKEN_RE.sub(sub, base)
+                if form not in seen:
+                    seen.add(form)
+                    expanded.append(form)
+    return expanded
+
+
 def _url_targets_forbidden_runtime(raw_url: str) -> bool:
-    for candidate in _iter_percent_decoded_variants(raw_url):
-        if _FORBIDDEN_RUNTIME_URL_RE.search(candidate) is not None:
-            return True
-        parsed = urlsplit(candidate)
-        host = (parsed.hostname or "").lower()
-        if _FORBIDDEN_RUNTIME_TOKEN in host:
-            return True
+    for variant in _iter_percent_decoded_variants(raw_url):
+        for candidate in _expand_tile_template_variants(variant):
+            if _FORBIDDEN_RUNTIME_URL_RE.search(candidate) is not None:
+                return True
+            try:
+                parsed = urlsplit(candidate)
+                host = (parsed.hostname or "").lower()
+            except ValueError:
+                host = ""
+            if _FORBIDDEN_RUNTIME_TOKEN in host:
+                return True
     return False
 
 
 def check_pierkeeper_runtime_urls(manifest: Mapping[str, Any]) -> None:
-    """Reject any manifest asset URL referencing the forbidden external runtime host/API."""
+    """Recursively reject any manifest URL or string field referencing the forbidden runtime host/API."""
+
+    def _scan_node(node: Any, *, field_path: str, asset_id: str | None) -> None:
+        if isinstance(node, str):
+            text = node.strip()
+            if text and _url_targets_forbidden_runtime(text):
+                label = f"asset {asset_id!r} field {field_path!r}" if asset_id else f"field {field_path!r}"
+                details: dict[str, Any] = {"field": field_path}
+                if asset_id is not None:
+                    details["asset_id"] = asset_id
+                raise PipelineRejectionError(
+                    f"Pre-publish gate rejected {label}: references a forbidden runtime host",
+                    code="pierkeeper_runtime_url",
+                    details=details,
+                )
+            return
+        if isinstance(node, Mapping):
+            for key, val in node.items():
+                key_str = str(key)
+                child_path = f"{field_path}.{key_str}" if field_path else key_str
+                _scan_node(val, field_path=child_path, asset_id=asset_id)
+            return
+        if isinstance(node, (list, tuple)):
+            for idx, item in enumerate(node):
+                child_path = f"{field_path}[{idx}]"
+                _scan_node(item, field_path=child_path, asset_id=asset_id)
+
     assets = manifest.get("assets")
-    if not isinstance(assets, list):
-        return
-    url_fields = ("url", "attribution_url", "source_url", "style_url")
-    for idx, asset in enumerate(assets):
-        if not isinstance(asset, Mapping):
+    if isinstance(assets, list):
+        for idx, asset in enumerate(assets):
+            if not isinstance(asset, Mapping):
+                _scan_node(asset, field_path=f"assets[{idx}]", asset_id=None)
+                continue
+            asset_id = str(asset.get("id") or f"assets[{idx}]")
+            # Explicitly check primary, rights.terms_url, and source_editions[*].url first for clear diagnostics.
+            for field_name in ("url", "attribution_url", "source_url", "style_url"):
+                raw_val = asset.get(field_name)
+                if isinstance(raw_val, str) and raw_val.strip():
+                    _scan_node(raw_val, field_path=field_name, asset_id=asset_id)
+            rights = asset.get("rights")
+            if isinstance(rights, Mapping):
+                terms_url = rights.get("terms_url")
+                if isinstance(terms_url, str) and terms_url.strip():
+                    _scan_node(terms_url, field_path="rights.terms_url", asset_id=asset_id)
+            source_editions = asset.get("source_editions")
+            if isinstance(source_editions, list):
+                for se_idx, se_entry in enumerate(source_editions):
+                    if isinstance(se_entry, Mapping):
+                        se_url = se_entry.get("url")
+                        if isinstance(se_url, str) and se_url.strip():
+                            _scan_node(
+                                se_url,
+                                field_path=f"source_editions[{se_idx}].url",
+                                asset_id=asset_id,
+                            )
+            # Recursively inspect every remaining nested string/list/mapping inside the asset.
+            _scan_node(asset, field_path="", asset_id=asset_id)
+
+    # Also scan all top-level manifest fields outside assets.
+    for top_key, top_val in manifest.items():
+        if top_key == "assets":
             continue
-        asset_id = str(asset.get("id") or f"assets[{idx}]")
-        for field_name in url_fields:
-            raw_val = asset.get(field_name)
-            if isinstance(raw_val, str) and raw_val.strip():
-                if _url_targets_forbidden_runtime(raw_val.strip()):
-                    raise PipelineRejectionError(
-                        f"Pre-publish gate rejected asset {asset_id!r}: {field_name} references a forbidden runtime host",
-                        code="pierkeeper_runtime_url",
-                        details={"asset_id": asset_id, "field": field_name},
-                    )
+        _scan_node(top_val, field_path=str(top_key), asset_id=None)
 
 
 def validate_manifest_with_catalog(
@@ -131,11 +292,9 @@ def validate_manifest_with_catalog(
     # Lazily import maps.validate so bare stdlib imports of maps.pipeline never fail.
     from maps.validate import validate_manifest
 
-    resolved_root: Path | None
-    if catalog_root is not None:
-        resolved_root = Path(catalog_root)
-    else:
-        resolved_root = find_catalog_root()
+    resolved_root: Path | str | None = (
+        catalog_root if catalog_root is not None else find_catalog_root()
+    )
 
     errors = validate_manifest(manifest, catalog_root=resolved_root)
     if errors:
@@ -251,19 +410,29 @@ def publish_edition(
     pub_root = ensure_safe_directory(published_dir, label="published_dir", create=True)
 
     # Local mode deliberately ignores restricted_dir / MAPS_RESTRICTED_DIR (never reading/writing it),
-    # while still blocking an explicit manifest_path directed into restricted_dir.
+    # while blocking candidate_dir, published_dir, or manifest_path located inside restricted_dir.
     restricted_guard = (
         restricted_dir
         or os.environ.get("MAPS_RESTRICTED_DIR")
         or os.environ.get("RESTRICTED_DIR")
     )
+    if path_is_inside_directory(cand_root, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing candidate_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
+    if path_is_inside_directory(pub_root, restricted_guard):
+        raise PipelineRejectionError(
+            "Refusing published_dir located inside restricted directory",
+            code="restricted_path_denied",
+        )
     if manifest_path is not None and path_is_inside_directory(manifest_path, restricted_guard):
         raise PipelineRejectionError(
             "Refusing candidate manifest located inside restricted directory",
             code="restricted_path_denied",
         )
 
-    # Gate 1: Strict JSON parse of manifest.
+    # Gate 1: Strict JSON parse of manifest (with full intermediate-symlink containment).
     resolved_manifest_path: Path | None = Path(manifest_path) if manifest_path is not None else None
     if manifest is not None:
         if not isinstance(manifest, dict):
@@ -307,20 +476,77 @@ def publish_edition(
             loaded_manifest = parsed_m
             resolved_manifest_path = cand_root / rel_m
         else:
-            try:
-                loaded_manifest = load_manifest_file(resolved_manifest_path)
-            except ManifestLoadError as exc:
-                raise PipelineRejectionError(
-                    f"Failed to load candidate manifest: {exc}",
-                    code="invalid_manifest",
-                ) from exc
+            raw_abs_manifest = Path(os.path.abspath(str(resolved_manifest_path)))
+            cand_abs = Path(os.path.abspath(str(candidate_dir)))
+            rel_inside_cand: str | None = None
+            for base_dir in (cand_abs, cand_root):
+                try:
+                    rel_part = raw_abs_manifest.relative_to(base_dir)
+                except ValueError:
+                    continue
+                rel_inside_cand = rel_part.as_posix()
+                break
+
+            if rel_inside_cand is not None:
+                # Validate EVERY segment inside cand_root (blocks intermediate & leaf symlinks).
+                safe_m_target = safe_join_relative(cand_root, rel_inside_cand)
+                if path_is_inside_directory(safe_m_target, restricted_guard):
+                    raise PipelineRejectionError(
+                        "Refusing candidate manifest located inside restricted directory",
+                        code="restricted_path_denied",
+                    )
+                try:
+                    raw_m_bytes = read_bytes_safe(cand_root, rel_inside_cand)
+                except FileNotFoundError as exc:
+                    raise PipelineRejectionError(
+                        f"Missing candidate manifest: {rel_inside_cand}",
+                        code="invalid_manifest",
+                    ) from exc
+                try:
+                    parsed_m = parse_json_strict(
+                        raw_m_bytes.decode("utf-8"), source=rel_inside_cand
+                    )
+                except (UnicodeDecodeError, ManifestLoadError) as exc:
+                    raise PipelineRejectionError(
+                        f"Failed to load candidate manifest: {exc}",
+                        code="invalid_manifest",
+                    ) from exc
+                if not isinstance(parsed_m, dict):
+                    raise PipelineRejectionError(
+                        "Candidate manifest must be a JSON object",
+                        code="invalid_manifest",
+                    )
+                loaded_manifest = parsed_m
+                resolved_manifest_path = safe_m_target
+            else:
+                try:
+                    m_st = os.lstat(raw_abs_manifest)
+                except OSError:
+                    m_st = None
+                if m_st is not None and stat.S_ISLNK(m_st.st_mode):
+                    raise PipelineRejectionError(
+                        "Refusing symlink for candidate manifest",
+                        code="symlink_rejected",
+                    )
+                if path_is_inside_directory(raw_abs_manifest, restricted_guard):
+                    raise PipelineRejectionError(
+                        "Refusing candidate manifest located inside restricted directory",
+                        code="restricted_path_denied",
+                    )
+                try:
+                    loaded_manifest = load_manifest_file(resolved_manifest_path)
+                except ManifestLoadError as exc:
+                    raise PipelineRejectionError(
+                        f"Failed to load candidate manifest: {exc}",
+                        code="invalid_manifest",
+                    ) from exc
 
     raw_ed = loaded_manifest.get("edition")
     try:
         manifest_edition = validate_edition(str(raw_ed))
     except ValueError as exc:
         raise PipelineRejectionError(
-            f"Invalid edition in candidate manifest: {exc}",
+            "Invalid edition in candidate manifest: must match YYYY-MM-DD.<N> with a valid calendar date",
             code="invalid_edition",
         ) from exc
     if edition is not None:
@@ -463,18 +689,19 @@ def publish_edition(
         pub_root, manifest_edition, verification_record
     )
 
-    # Re-check monotonic guard immediately prior to atomic pointer replacement.
-    latest_current = read_current_pointer_local(pub_root)
-    previous_edition = _enforce_monotonic_edition(manifest_edition, latest_current)
+    # Re-check monotonic guard and atomically replace pointer under exclusive lock.
+    with local_pointer_lock(pub_root):
+        latest_current = read_current_pointer_local(pub_root)
+        previous_edition = _enforce_monotonic_edition(manifest_edition, latest_current)
 
-    pointer_doc = build_current_pointer(
-        manifest_edition,
-        manifest_sha256=manifest_sha,
-        previous_edition=previous_edition,
-        rollback_edition=previous_edition,
-        updated_by=actor,
-    )
-    pointer_bytes = write_current_pointer_local(pub_root, pointer_doc)
+        pointer_doc = build_current_pointer(
+            manifest_edition,
+            manifest_sha256=manifest_sha,
+            previous_edition=previous_edition,
+            rollback_edition=previous_edition,
+            updated_by=actor,
+        )
+        pointer_bytes = write_current_pointer_local(pub_root, pointer_doc)
     uploaded_bytes += len(pointer_bytes)
 
     duration_s = round(time.monotonic() - started, 6)
@@ -547,7 +774,7 @@ def publish_candidate_s3(
         )
     if loaded_manifest.get("edition") != validated_edition:
         raise PipelineRejectionError(
-            f"Candidate manifest edition {loaded_manifest.get('edition')!r} != expected {validated_edition!r}",
+            f"Candidate manifest edition does not match expected edition {validated_edition!r}",
             code="edition_mismatch",
         )
 
@@ -721,6 +948,15 @@ def publish_candidate_s3(
         rollback_edition=previous_edition,
         updated_by=actor,
     )
+    if current_doc is not None and (
+        not isinstance(current_etag, str)
+        or not current_etag.strip()
+        or current_etag.strip().startswith(("W/", "w/"))
+    ):
+        raise PipelineRejectionError(
+            "Missing or weak ETag on manifests/current.json; refusing unconditional pointer overwrite",
+            code="missing_current_etag",
+        )
     try:
         new_ptr_meta = write_current_pointer_s3(
             published_store,

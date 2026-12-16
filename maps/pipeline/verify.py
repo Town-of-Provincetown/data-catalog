@@ -12,8 +12,12 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from maps.manifest import ManifestLoadError, parse_json_strict
-from maps.pipeline.config import DEFAULT_ORIGIN
-from maps.pipeline.errors import PipelineRejectionError, redact_obj
+from maps.pipeline.config import (
+    DEFAULT_ORIGIN,
+    parse_non_negative_finite_float,
+    parse_positive_finite_float,
+)
+from maps.pipeline.errors import PipelineRejectionError, redact_obj, redact_pipeline_text
 from maps.pipeline.io import (
     ensure_safe_directory,
     hash_local_file_safe,
@@ -27,6 +31,7 @@ from maps.pipeline.io import (
     utc_now_iso,
     verify_pmtiles_v3_local_file,
 )
+from maps.pipeline.publish import check_pierkeeper_runtime_urls, validate_manifest_with_catalog
 from maps.server.pmtiles import PMTilesError, PMTilesHeader, PMTilesHttpReader
 from maps.storage.cost import (
     BYTES_PER_GB,
@@ -35,7 +40,7 @@ from maps.storage.cost import (
     estimate_monthly_cost,
     fixture_cost_report,
 )
-from maps.storage.errors import ObjectNotFoundError, StorageError, redact_secrets
+from maps.storage.errors import ObjectNotFoundError, StorageError
 from maps.storage.keys import BucketZone, published_manifest_key, validate_edition
 from maps.storage.sigv4 import sha256_hex
 from maps.storage.store import ObjectStore, ScopedObjectStore
@@ -172,8 +177,8 @@ def collect_release_metrics(
         rates=rates,
     )
 
-    build_s = max(0.0, round(float(build_duration_s), 6))
-    verify_s = max(0.0, round(float(verify_duration_s), 6))
+    build_s = round(parse_non_negative_finite_float(build_duration_s, "build_duration_s"), 6)
+    verify_s = round(parse_non_negative_finite_float(verify_duration_s, "verify_duration_s"), 6)
     duration_s = round(build_s + verify_s, 6)
     failure_list = list(failures or [])
     ok = len(failure_list) == 0
@@ -225,6 +230,8 @@ def verify_published(
 ) -> dict[str, Any]:
     """Verify published delivery & storage health and emit complete metrics & cost telemetry."""
     started = time.monotonic()
+    timeout_val = parse_positive_finite_float(timeout_seconds, "timeout_seconds")
+    build_dur_val = parse_non_negative_finite_float(build_duration_s, "build_duration_s")
     failures: list[dict[str, Any]] = []
     checks: dict[str, Any] = {}
     asset_sizes_bytes: dict[str, int] = {}
@@ -233,6 +240,19 @@ def verify_published(
     resolved_edition: str | None = validate_edition(edition) if edition is not None else None
     manifest_doc: dict[str, Any] | None = None
     pointer_doc: dict[str, Any] | None = None
+
+    def _pointer_sha_mismatch(actual_sha: str) -> str | None:
+        if not isinstance(pointer_doc, Mapping) or resolved_edition is None:
+            return None
+        if pointer_doc.get("edition") != resolved_edition:
+            return None
+        raw_ptr_sha = pointer_doc.get("manifest_sha256")
+        if not isinstance(raw_ptr_sha, str) or not raw_ptr_sha.strip():
+            return None
+        expected_sha = raw_ptr_sha.strip().lower()
+        if expected_sha != actual_sha.lower():
+            return expected_sha
+        return None
 
     pub_root: Path | None = (
         ensure_safe_directory(published_dir, label="published_dir", create=False)
@@ -249,7 +269,7 @@ def verify_published(
     if base_url:
         try:
             st_h, _hdr_h, body_h = _http_request(
-                base_url, "GET", "/healthz", headers={"Origin": origin}, timeout_seconds=timeout_seconds
+                base_url, "GET", "/healthz", headers={"Origin": origin}, timeout_seconds=timeout_val
             )
             verified_bytes += len(body_h)
             measured_served_bytes += len(body_h)
@@ -258,8 +278,10 @@ def verify_published(
             if not health_ok:
                 failures.append({"check": "healthz", "error": f"Unexpected /healthz HTTP {st_h}"})
         except Exception as exc:
-            checks["healthz"] = {"ok": False, "error": redact_secrets(str(exc))}
-            failures.append({"check": "healthz", "error": redact_secrets(f"{type(exc).__name__}: {exc}")})
+            checks["healthz"] = {"ok": False, "error": redact_pipeline_text(str(exc))}
+            failures.append(
+                {"check": "healthz", "error": redact_pipeline_text(f"{type(exc).__name__}: {exc}")}
+            )
 
         try:
             st_c, hdr_c, body_c = _http_request(
@@ -267,7 +289,7 @@ def verify_published(
                 "GET",
                 "/v1/maps/manifests/current.json",
                 headers={"Origin": origin},
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=timeout_val,
             )
             verified_bytes += len(body_c)
             measured_served_bytes += len(body_c)
@@ -285,7 +307,8 @@ def verify_published(
                     checks["current_pointer"] = {"ok": False, "status": st_c}
                 else:
                     live_ed = validate_edition(str(pointer_doc["edition"]))
-                    if resolved_edition is not None and live_ed != resolved_edition:
+                    edition_mismatch = resolved_edition is not None and live_ed != resolved_edition
+                    if edition_mismatch:
                         failures.append(
                             {
                                 "check": "current_pointer",
@@ -295,24 +318,28 @@ def verify_published(
                     else:
                         resolved_edition = live_ed
                     cc = hdr_c.get("cache-control", "").lower()
-                    checks["current_pointer"] = {
-                        "ok": True,
-                        "status": st_c,
-                        "edition": live_ed,
-                        "etag": hdr_c.get("etag"),
-                        "cache_control": cc,
-                    }
-                    if "immutable" in cc:
+                    has_immutable = "immutable" in cc
+                    if has_immutable:
                         failures.append(
                             {
                                 "check": "current_pointer",
                                 "error": "manifests/current.json must not set immutable Cache-Control",
                             }
                         )
+                    checks["current_pointer"] = {
+                        "ok": (not edition_mismatch and not has_immutable),
+                        "status": st_c,
+                        "edition": live_ed,
+                        "etag": hdr_c.get("etag"),
+                        "cache_control": cc,
+                    }
         except Exception as exc:
-            checks["current_pointer"] = {"ok": False, "error": redact_secrets(str(exc))}
+            checks["current_pointer"] = {"ok": False, "error": redact_pipeline_text(str(exc))}
             failures.append(
-                {"check": "current_pointer", "error": redact_secrets(f"{type(exc).__name__}: {exc}")}
+                {
+                    "check": "current_pointer",
+                    "error": redact_pipeline_text(f"{type(exc).__name__}: {exc}"),
+                }
             )
 
         if resolved_edition is not None:
@@ -323,7 +350,7 @@ def verify_published(
                     "GET",
                     manifest_http_path,
                     headers={"Origin": origin},
-                    timeout_seconds=timeout_seconds,
+                    timeout_seconds=timeout_val,
                 )
                 verified_bytes += len(body_m)
                 measured_served_bytes += len(body_m)
@@ -338,6 +365,7 @@ def verify_published(
                 else:
                     parsed_m = parse_json_strict(body_m.decode("utf-8"), source=manifest_http_path)
                     if not isinstance(parsed_m, dict) or parsed_m.get("edition") != resolved_edition:
+                        checks["edition_manifest"] = {"ok": False, "status": st_m}
                         failures.append(
                             {
                                 "check": "edition_manifest",
@@ -346,19 +374,31 @@ def verify_published(
                         )
                     else:
                         manifest_doc = parsed_m
+                        actual_manifest_sha = sha256_hex(body_m)
+                        mismatched_ptr_sha = _pointer_sha_mismatch(actual_manifest_sha)
+                        if mismatched_ptr_sha is not None:
+                            failures.append(
+                                {
+                                    "check": "edition_manifest",
+                                    "error": (
+                                        f"Edition manifest SHA-256 {actual_manifest_sha} != "
+                                        f"current.json manifest_sha256 {mismatched_ptr_sha}"
+                                    ),
+                                }
+                            )
                         checks["edition_manifest"] = {
-                            "ok": True,
+                            "ok": mismatched_ptr_sha is None,
                             "status": st_m,
                             "edition": resolved_edition,
-                            "manifest_sha256": sha256_hex(body_m),
+                            "manifest_sha256": actual_manifest_sha,
                             "etag": hdr_m.get("etag"),
                         }
             except Exception as exc:
-                checks["edition_manifest"] = {"ok": False, "error": redact_secrets(str(exc))}
+                checks["edition_manifest"] = {"ok": False, "error": redact_pipeline_text(str(exc))}
                 failures.append(
                     {
                         "check": "edition_manifest",
-                        "error": redact_secrets(f"{type(exc).__name__}: {exc}"),
+                        "error": redact_pipeline_text(f"{type(exc).__name__}: {exc}"),
                     }
                 )
 
@@ -376,8 +416,28 @@ def verify_published(
                 parsed_local = parse_json_strict(mbytes.decode("utf-8"), source=mkey)
                 if isinstance(parsed_local, dict):
                     manifest_doc = parsed_local
+                    local_sha = sha256_hex(mbytes)
+                    mismatched_ptr_sha = _pointer_sha_mismatch(local_sha)
+                    if mismatched_ptr_sha is not None:
+                        failures.append(
+                            {
+                                "check": "edition_manifest",
+                                "error": (
+                                    f"Edition manifest SHA-256 {local_sha} != "
+                                    f"current.json manifest_sha256 {mismatched_ptr_sha}"
+                                ),
+                            }
+                        )
+                    checks.setdefault(
+                        "edition_manifest",
+                        {
+                            "ok": mismatched_ptr_sha is None,
+                            "edition": resolved_edition,
+                            "manifest_sha256": local_sha,
+                        },
+                    )
         except (FileNotFoundError, ManifestLoadError, PipelineRejectionError, ValueError, UnicodeDecodeError) as exc:
-            failures.append({"check": "local_manifest", "error": redact_secrets(str(exc))})
+            failures.append({"check": "local_manifest", "error": redact_pipeline_text(str(exc))})
 
     if manifest_doc is None and published_store is not None:
         try:
@@ -392,8 +452,54 @@ def verify_published(
                 parsed_s3 = parse_json_strict(mresp.body.decode("utf-8"), source=mkey)
                 if isinstance(parsed_s3, dict):
                     manifest_doc = parsed_s3
+                    s3_sha = sha256_hex(mresp.body)
+                    mismatched_ptr_sha = _pointer_sha_mismatch(s3_sha)
+                    if mismatched_ptr_sha is not None:
+                        failures.append(
+                            {
+                                "check": "edition_manifest",
+                                "error": (
+                                    f"Edition manifest SHA-256 {s3_sha} != "
+                                    f"current.json manifest_sha256 {mismatched_ptr_sha}"
+                                ),
+                            }
+                        )
+                    checks.setdefault(
+                        "edition_manifest",
+                        {
+                            "ok": mismatched_ptr_sha is None,
+                            "edition": resolved_edition,
+                            "manifest_sha256": s3_sha,
+                        },
+                    )
         except (ObjectNotFoundError, StorageError, ManifestLoadError, PipelineRejectionError, ValueError, UnicodeDecodeError) as exc:
-            failures.append({"check": "s3_manifest", "error": redact_secrets(str(exc))})
+            failures.append({"check": "s3_manifest", "error": redact_pipeline_text(str(exc))})
+
+    # 2b. Genuine manifest/catalog/PierKeeper validation when catalog_root is provided.
+    catalog_root_checked = False
+    if catalog_root is not None and manifest_doc is not None:
+        try:
+            check_pierkeeper_runtime_urls(manifest_doc)
+            validate_manifest_with_catalog(manifest_doc, catalog_root=catalog_root)
+            checks["manifest_validation"] = {"ok": True}
+            catalog_root_checked = True
+        except PipelineRejectionError as exc:
+            catalog_root_checked = True
+            val_entry: dict[str, Any] = {
+                "ok": False,
+                "code": exc.code,
+                "error": exc.reason,
+            }
+            if exc.details:
+                val_entry["details"] = exc.details
+            checks["manifest_validation"] = val_entry
+            failures.append(
+                {
+                    "check": "manifest_validation",
+                    "code": exc.code,
+                    "error": exc.reason,
+                }
+            )
 
     # 3. Verify hosted assets over HTTP (206 partial PMTiles read) and/or storage backend.
     asset_probes: list[dict[str, Any]] = []
@@ -425,7 +531,7 @@ def verify_published(
                         "HEAD",
                         http_path,
                         headers={"Origin": origin},
-                        timeout_seconds=timeout_seconds,
+                        timeout_seconds=timeout_val,
                     )
                     if st_head != 200:
                         probe_entry["ok"] = False
@@ -455,7 +561,7 @@ def verify_published(
                             "GET",
                             http_path,
                             headers={"Range": "bytes=0-126", "Origin": origin},
-                            timeout_seconds=timeout_seconds,
+                            timeout_seconds=timeout_val,
                         )
                         verified_bytes += len(body_r)
                         measured_served_bytes += len(body_r)
@@ -471,7 +577,7 @@ def verify_published(
                             PMTilesHeader.unpack(body_r)
                             full_asset_url = f"{base_url.rstrip('/')}{http_path}"
                             reader = PMTilesHttpReader(
-                                full_asset_url, origin=origin, timeout=timeout_seconds
+                                full_asset_url, origin=origin, timeout=timeout_val
                             )
                             _hdr, entries = reader.load_header_and_root()
                             verified_bytes += reader.wire_bytes_transferred
@@ -485,7 +591,7 @@ def verify_published(
                     failures.append(
                         {
                             "check": f"http_probe:{asset_id}",
-                            "error": redact_secrets(f"{type(exc).__name__}: {exc}"),
+                            "error": redact_pipeline_text(f"{type(exc).__name__}: {exc}"),
                         }
                     )
             elif pub_root is not None:
@@ -513,7 +619,9 @@ def verify_published(
                         verify_pmtiles_v3_local_file(pub_root, storage_key, label=storage_key)
                 except (FileNotFoundError, PipelineRejectionError) as exc:
                     probe_entry["ok"] = False
-                    failures.append({"check": f"local_asset:{asset_id}", "error": redact_secrets(str(exc))})
+                    failures.append(
+                        {"check": f"local_asset:{asset_id}", "error": redact_pipeline_text(str(exc))}
+                    )
             elif published_store is not None:
                 try:
                     head = published_store.head_object(storage_key)
@@ -532,7 +640,9 @@ def verify_published(
                         PMTilesHeader.unpack(r_resp.body)
                 except (StorageError, PMTilesError) as exc:
                     probe_entry["ok"] = False
-                    failures.append({"check": f"s3_asset:{asset_id}", "error": redact_secrets(str(exc))})
+                    failures.append(
+                        {"check": f"s3_asset:{asset_id}", "error": redact_pipeline_text(str(exc))}
+                    )
 
             asset_probes.append(probe_entry)
 
@@ -577,13 +687,12 @@ def verify_published(
         uploaded_bytes=uploaded_bytes,
         verified_bytes=verified_bytes,
         served_bytes=measured_served_bytes,
-        build_duration_s=build_duration_s,
+        build_duration_s=build_dur_val,
         verify_duration_s=verify_duration_s,
         failures=failures,
         monthly_sessions=monthly_sessions,
         mb_per_session_range=mb_per_session_range,
     )
     report["checks"] = checks
-    if catalog_root is not None:
-        report["catalog_root_checked"] = True
+    report["catalog_root_checked"] = catalog_root_checked
     return report

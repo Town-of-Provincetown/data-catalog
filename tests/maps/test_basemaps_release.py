@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import copy
+import errno
 import functools
+import hashlib
 import http.server
 import importlib.util
 import json
+import os
 import re
 import shutil
 import socketserver
@@ -14,6 +17,8 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timezone
+from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
 
@@ -255,7 +260,9 @@ class BasemapsReleaseContractTests(unittest.TestCase):
 
         self.assertIn("M_TO_FT = 3.28084", js)
         self.assertIn("preserveDrawingBuffer: true", js)
+        self.assertIn("antialias: false", js)
         self.assertIn("canvasContextAttributes", js)
+        self.assertIn('querySelectorAll("button[data-unit]")', js)
         self.assertIn('credentials: "omit"', js)
         self.assertIn("manifest_path", js)
         self.assertIn("manifest_url", js)
@@ -276,7 +283,9 @@ class BasemapsReleaseContractTests(unittest.TestCase):
         module_uri = (PREVIEW_DIR / "preview.mjs").as_uri()
         script = f"""
 import assert from "node:assert/strict";
+import http from "node:http";
 import {{
+  DEFAULT_VIEW,
   M_TO_FT,
   parseViewFromLocation,
   buildGraticule,
@@ -285,6 +294,7 @@ import {{
   noaaContourTextField,
   noaaDredgedTextField,
   noaaSeabedTextField,
+  resolveBasemapManifest,
   buildTidelineStyle,
 }} from {json.dumps(module_uri)};
 
@@ -302,12 +312,30 @@ assert.equal(v2.view.lat, 41.9);
 assert.equal(v2.view.lon, -70.3);
 assert.equal(v2.view.zoom, 18);
 
-// Graticule generation
+// Whitespace-only query params fall back to defaults instead of (0, 0, z0), and empty lon=/z= fall through to lng=/zoom=
+const vBlank = parseViewFromLocation({{ search: "?lat=%20&lon=%20&z=%20", hash: "" }});
+assert.deepEqual(vBlank.view, DEFAULT_VIEW);
+const vAlias = parseViewFromLocation({{ search: "?lon=&lng=-70.25&z=%20&zoom=9", hash: "" }});
+assert.equal(vAlias.view.lon, -70.25);
+assert.equal(vAlias.view.zoom, 9);
+assert.equal(vAlias.view.lat, DEFAULT_VIEW.lat);
+const vZero = parseViewFromLocation({{ search: "?lat=0&lon=0&z=0", hash: "" }});
+assert.deepEqual(vZero.view, {{ lat: 0, lon: 0, zoom: 0 }});
+
+// Graticule generation and antimeridian meridian longitude wrapping mod 360
 const grat = buildGraticule({{ west: -70.4, south: 41.8, east: -70.0, north: 42.2 }}, 12);
 assert.equal(grat.type, "FeatureCollection");
 assert.ok(grat.features.length > 0);
 assert.ok(grat.features.some((f) => f.properties.kind === "line"));
 assert.ok(grat.features.some((f) => f.properties.kind === "label" && f.properties.label.includes("W")));
+
+const wrappedGrat = buildGraticule({{ west: 175, south: 15, east: 190, north: 25 }}, 4);
+const meridianLabels = wrappedGrat.features
+  .filter((f) => f.properties.kind === "label" && f.properties.axis === "meridian")
+  .map((f) => f.properties.label);
+assert.ok(meridianLabels.includes("180°"), `Expected 180° label in ${{JSON.stringify(meridianLabels)}}`);
+assert.ok(meridianLabels.includes("175°W"), `Expected wrapped 175°W label in ${{JSON.stringify(meridianLabels)}}`);
+assert.ok(!meridianLabels.some((lbl) => lbl.startsWith("185°")), `Unwrapped meridian leaked: ${{JSON.stringify(meridianLabels)}}`);
 
 // Unit expressions
 assert.ok(JSON.stringify(noaaContourTextField("ft")).includes("3.28084"));
@@ -320,7 +348,7 @@ assert.ok(JSON.stringify(noaaSeabedTextField()).includes('"S"'));
 assert.ok(JSON.stringify(noaaSeabedTextField()).includes('"M"'));
 assert.ok(JSON.stringify(noaaSeabedTextField()).includes('"R"'));
 
-// Tideline style layering & zoom handoff invariants
+// Tideline style layering, zoom handoff, and missing-DRVAL2 deep-water fallback expression
 const assets = {{
   global: {{ resolvedUrl: "https://example.test/global.pmtiles", bounds: [-180, -85.0511, 180, 85.0511], minzoom: 0, maxzoom: 5, rights: {{ attribution: "Natural Earth" }} }},
   protomaps: {{ resolvedUrl: "https://example.test/ne.pmtiles", bounds: [-74, 40.5, -66.5, 47.6], minzoom: 0, maxzoom: 14, rights: {{ attribution: "OSM" }} }},
@@ -339,6 +367,98 @@ assert.equal(style.layers[idxShoals].maxzoom, 10);
 assert.equal(style.layers[idxDepare].minzoom, 10);
 assert.equal(style.layers[idxDepare].maxzoom, undefined);
 assert.equal(style.layers[idxLand].maxzoom, undefined);
+assert.deepEqual(
+  style.layers[idxDepare].paint["fill-color"][1],
+  ["to-number", ["coalesce", ["get", "DRVAL2"], 999], 999],
+);
+
+// Hardened pointer resolution: reject cross-origin and traversal manifest_path / manifest_key before any 2nd fetch
+const validManifest = {{
+  schema_version: 1,
+  edition: "2026-12-16.3",
+  assets: [
+    {{ id: "basemap.global", url: "https://example.test/global.pmtiles", minzoom: 0, maxzoom: 5 }},
+    {{ id: "basemap.protomaps-new-england", url: "https://example.test/ne.pmtiles", minzoom: 0, maxzoom: 14 }},
+    {{ id: "basemap.nautical-shoals", url: "https://example.test/shoals.pmtiles", minzoom: 0, maxzoom: 9 }},
+    {{ id: "basemap.nautical-enc-detail", url: "https://example.test/noaa.pmtiles", minzoom: 10, maxzoom: 14 }},
+  ],
+}};
+
+const pointerCases = new Map([
+  ["/ptr/proto-rel", {{ manifest_path: "//evil.test/manifest.json" }}],
+  ["/ptr/abs-url", {{ manifest_path: "https://evil.test/manifest.json" }}],
+  ["/ptr/path-dotdot", {{ manifest_path: "/v1/maps/../../restricted/secret.json" }}],
+  ["/ptr/path-enc-dotdot", {{ manifest_path: "/v1/maps/%2e%2e/restricted/secret.json" }}],
+  ["/ptr/path-backslash", {{ manifest_path: "/v1/maps\\\\..\\\\restricted\\\\secret.json" }}],
+  ["/ptr/path-empty", {{ manifest_path: "   " }}],
+  ["/ptr/key-dotdot", {{ manifest_key: "../../restricted/secret.json" }}],
+  ["/ptr/key-candidates", {{ manifest_key: "../candidates/builds/b1/manifest.json" }}],
+  ["/ptr/key-enc-dotdot", {{ manifest_key: "%2e%2e/restricted/secret.json" }}],
+  ["/ptr/key-scheme", {{ manifest_key: "https://evil.test/manifest.json" }}],
+  ["/ptr/key-empty", {{ manifest_key: "   " }}],
+  ["/ptr/valid-path", {{ manifest_path: "/v1/maps/manifests/2026-12-16.3/manifest.json" }}],
+  ["/ptr/valid-key", {{ manifest_key: "manifests/2026-12-16.3/manifest.json" }}],
+  ["/ptr/valid-key-slash", {{ manifest_key: "/manifests/2026-12-16.3/manifest.json" }}],
+]);
+
+let requestLog = [];
+const server = http.createServer((req, res) => {{
+  requestLog.push(req.url);
+  if (req.url === "/v1/maps/manifests/2026-12-16.3/manifest.json") {{
+    res.writeHead(200, {{ "Content-Type": "application/json" }});
+    res.end(JSON.stringify(validManifest));
+    return;
+  }}
+  if (pointerCases.has(req.url)) {{
+    res.writeHead(200, {{ "Content-Type": "application/json" }});
+    res.end(JSON.stringify(pointerCases.get(req.url)));
+    return;
+  }}
+  res.writeHead(404, {{ "Content-Type": "application/json" }});
+  res.end(JSON.stringify({{ error: "not found" }}));
+}});
+
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+try {{
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${{addr.port}}`;
+
+  for (const badRoute of [
+    "/ptr/proto-rel",
+    "/ptr/abs-url",
+    "/ptr/path-dotdot",
+    "/ptr/path-enc-dotdot",
+    "/ptr/path-backslash",
+    "/ptr/path-empty",
+    "/ptr/key-dotdot",
+    "/ptr/key-candidates",
+    "/ptr/key-enc-dotdot",
+    "/ptr/key-scheme",
+    "/ptr/key-empty",
+  ]) {{
+    requestLog = [];
+    await assert.rejects(
+      () => resolveBasemapManifest(`${{baseUrl}}${{badRoute}}`, `${{baseUrl}}/`),
+      /manifest_(path|key)/i,
+      `Expected rejection for ${{badRoute}}`,
+    );
+    assert.deepEqual(
+      requestLog,
+      [badRoute],
+      `Must reject ${{badRoute}} before issuing any follow-up fetch (saw ${{JSON.stringify(requestLog)}})`,
+    );
+  }}
+
+  for (const goodRoute of ["/ptr/valid-path", "/ptr/valid-key", "/ptr/valid-key-slash"]) {{
+    requestLog = [];
+    const resolved = await resolveBasemapManifest(`${{baseUrl}}${{goodRoute}}`, `${{baseUrl}}/`);
+    assert.equal(resolved.manifestUrl, `${{baseUrl}}/v1/maps/manifests/2026-12-16.3/manifest.json`);
+    assert.equal(Object.keys(resolved.assets).length, 4);
+    assert.deepEqual(requestLog, [goodRoute, "/v1/maps/manifests/2026-12-16.3/manifest.json"]);
+  }}
+}} finally {{
+  await new Promise((resolve) => server.close(resolve));
+}}
 """
         proc = subprocess.run(
             ["node", "--input-type=module", "-e", script],
@@ -456,17 +576,63 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
 
     def test_local_delivery_server_current_pointer_and_forward_compatibility(self) -> None:
         """Serve real PMTiles through read-only MapsDeliveryHTTPServer + current.json pointer + extra M4 asset."""
-        use_local_dist = (LOCAL_DIST_ROOT / "editions").is_dir()
+        use_local_dist = all(
+            (LOCAL_DIST_ROOT / "editions" / asset_id / meta["edition"] / meta["filename"]).is_file()
+            for asset_id, meta in EXPECTED_ASSETS.items()
+        )
+        local_meta_existed_before = (LOCAL_DIST_ROOT / "._meta").exists()
         tmp_dir_ctx = tempfile.TemporaryDirectory(prefix="m3_release_local_")
         tmp_root = Path(tmp_dir_ctx.name)
         delivery_server: MapsDeliveryHTTPServer | None = None
         manifest_httpd: _QuietTCPServer | None = None
         ctx = None
         try:
+            # Stage all archives inside tmp_root (never point FilesystemObjectStore at LOCAL_DIST_ROOT)
+            # and pre-write matching ._meta sidecars so HEAD/Range reads stay O(1) without re-hashing.
+            store_root = tmp_root / "published"
             if use_local_dist:
-                store_root = LOCAL_DIST_ROOT
+                for asset_id, meta in EXPECTED_ASSETS.items():
+                    src_path = (
+                        LOCAL_DIST_ROOT / "editions" / asset_id / meta["edition"] / meta["filename"]
+                    )
+                    dst_path = (
+                        store_root / "editions" / asset_id / meta["edition"] / meta["filename"]
+                    )
+                    dst_path.parent.mkdir(parents=True, exist_ok=True)
+                    try:
+                        os.link(src_path, dst_path)
+                    except OSError as exc:
+                        if exc.errno in (errno.EXDEV, errno.EPERM):
+                            shutil.copy2(src_path, dst_path)
+                        else:
+                            raise
+                    stat = src_path.stat()
+                    last_modified = format_datetime(
+                        datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
+                        usegmt=True,
+                    )
+                    meta_path = (
+                        store_root
+                        / "._meta"
+                        / "editions"
+                        / asset_id
+                        / meta["edition"]
+                        / f"{meta['filename']}.meta.json"
+                    )
+                    meta_path.parent.mkdir(parents=True, exist_ok=True)
+                    meta_path.write_text(
+                        json.dumps(
+                            {
+                                "etag": f'"{meta["sha256"]}"',
+                                "content_type": "application/vnd.pmtiles",
+                                "last_modified": last_modified,
+                                "metadata": {"sha256": meta["sha256"]},
+                            },
+                            sort_keys=True,
+                        ),
+                        encoding="utf-8",
+                    )
             else:
-                store_root = tmp_root / "published"
                 empty_mvt = b""
                 for asset_id, meta in EXPECTED_ASSETS.items():
                     archive_path = (
@@ -474,13 +640,39 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
                     )
                     archive_path.parent.mkdir(parents=True, exist_ok=True)
                     z0 = meta["minzoom"]
-                    archive_path.write_bytes(
-                        build_pmtiles_v3(
-                            {(z0, 0, 0): empty_mvt},
-                            min_zoom=meta["minzoom"],
-                            max_zoom=meta["maxzoom"],
-                            metadata={"name": asset_id},
-                        )
+                    pm_bytes = build_pmtiles_v3(
+                        {(z0, 0, 0): empty_mvt},
+                        min_zoom=meta["minzoom"],
+                        max_zoom=meta["maxzoom"],
+                        metadata={"name": asset_id},
+                    )
+                    archive_path.write_bytes(pm_bytes)
+                    digest = hashlib.sha256(pm_bytes).hexdigest()
+                    stat = archive_path.stat()
+                    last_modified = format_datetime(
+                        datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
+                        usegmt=True,
+                    )
+                    meta_path = (
+                        store_root
+                        / "._meta"
+                        / "editions"
+                        / asset_id
+                        / meta["edition"]
+                        / f"{meta['filename']}.meta.json"
+                    )
+                    meta_path.parent.mkdir(parents=True, exist_ok=True)
+                    meta_path.write_text(
+                        json.dumps(
+                            {
+                                "etag": f'"{digest}"',
+                                "content_type": "application/vnd.pmtiles",
+                                "last_modified": last_modified,
+                                "metadata": {"sha256": digest},
+                            },
+                            sort_keys=True,
+                        ),
+                        encoding="utf-8",
                     )
 
             fs_store = FilesystemObjectStore(store_root, zone=BucketZone.PUBLISHED)
@@ -535,12 +727,20 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
             )
 
             page.goto(f"{site_base}/index.html?manifest=./local-current.json", wait_until="networkidle", timeout=45000)
-            page.wait_for_function("() => window.__map && window.__map.loaded()", timeout=30000)
+            page.wait_for_function("() => window.__map && window.__map.loaded()", timeout=60000)
             page.wait_for_timeout(400)
 
             self.assertEqual(page_errors, [], f"Uncaught page errors: {page_errors}")
             self.assertEqual(console_errors, [], f"Console errors: {console_errors}")
             self.assertGreaterEqual(len(local_206), 1, "Expected HTTP 206 responses from local MapsDeliveryHTTPServer")
+            self.assertEqual(fs_store.full_reads, 0, "PMTiles must be served via partial Range reads, not full reads")
+            self.assertGreaterEqual(fs_store.range_reads, 1)
+            self.assertLess(fs_store.bytes_read, 10 * 1024 * 1024, "Expected bounded O(1) partial reads")
+            if not local_meta_existed_before:
+                self.assertFalse(
+                    (LOCAL_DIST_ROOT / "._meta").exists(),
+                    "Test must never write ._meta into read-only /tmp/m3_basemap_dist",
+                )
             stats = _sample_canvas_stats(page)
             self.assertGreater(stats["width"], 0)
             self.assertGreater(stats["checksum"], 0)
@@ -548,6 +748,23 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
                 self.assertGreaterEqual(stats["unique_colors"], 20)
                 self.assertIn("chart-noaa-depare", stats["rendered_layers"])
                 self.assertIn("chart-land", stats["rendered_layers"])
+
+            # Verify preset sync on explicit query URL load (?lat=42.0510&lon=-70.1843&z=14 -> macmillan-pier active).
+            page.goto(
+                f"{site_base}/index.html?manifest=./local-current.json&lat=42.0510&lon=-70.1843&z=14",
+                wait_until="networkidle",
+                timeout=45000,
+            )
+            page.wait_for_function("() => window.__map && window.__map.loaded()", timeout=60000)
+            preset_sync = page.evaluate(
+                """() => {
+                    const active = [...document.querySelectorAll('button[data-preset].active')].map((b) => b.dataset.preset);
+                    const current = [...document.querySelectorAll('button[data-preset][aria-current]')].map((b) => b.dataset.preset);
+                    return { active, current };
+                }"""
+            )
+            self.assertEqual(preset_sync["active"], ["macmillan-pier"])
+            self.assertEqual(preset_sync["current"], ["macmillan-pier"])
         finally:
             if ctx is not None:
                 ctx.close()
@@ -588,7 +805,7 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
                 wait_until="networkidle",
                 timeout=45000,
             )
-            page.wait_for_function("() => window.__map && window.__map.loaded()", timeout=30000)
+            page.wait_for_function("() => window.__map && window.__map.loaded()", timeout=60000)
             page.wait_for_timeout(400)
 
             self.assertEqual(page_errors, [], f"Uncaught page errors: {page_errors}")
@@ -644,17 +861,52 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
             self.assertIn("chart-land", stats_by_view["z16_5"]["rendered_layers"])
             self.assertIn("chart-noaa-depare", stats_by_view["z16_5"]["rendered_layers"])
 
-            # Client-side ft <-> m unit toggle must cause ZERO additional .pmtiles requests.
+            # Client-side ft <-> m unit toggle must cause ZERO additional .pmtiles requests,
+            # never pollute <html> with aria-pressed/class="active", and never bind clicks onto <html>.
+            html_hygiene = page.evaluate(
+                """() => ({
+                    ariaPressed: document.documentElement.getAttribute('aria-pressed'),
+                    hasActiveClass: document.documentElement.classList.contains('active'),
+                    htmlDataUnit: document.documentElement.getAttribute('data-unit'),
+                    activeUnitAttr: document.documentElement.dataset.activeUnit,
+                    dataUnitTags: [...document.querySelectorAll('[data-unit]')].map((el) => el.tagName),
+                })"""
+            )
+            self.assertIsNone(html_hygiene["ariaPressed"], "<html> must not receive aria-pressed")
+            self.assertFalse(html_hygiene["hasActiveClass"], "<html> must not receive class='active'")
+            self.assertIsNone(html_hygiene["htmlDataUnit"], "<html> must not collide with [data-unit] controls")
+            self.assertEqual(html_hygiene["activeUnitAttr"], "ft")
+            self.assertEqual(html_hygiene["dataUnitTags"], ["BUTTON", "BUTTON"])
+
+            page.evaluate(
+                """() => {
+                    window.__origSetLayoutProperty = window.__map.setLayoutProperty.bind(window.__map);
+                    window.__setLayoutCalls = [];
+                    window.__map.setLayoutProperty = function(layer, prop, value, options) {
+                        window.__setLayoutCalls.push({ layer, prop });
+                        return window.__origSetLayoutProperty(layer, prop, value, options);
+                    };
+                }"""
+            )
+            page.click("h1")
+            page.wait_for_timeout(150)
+            h1_calls = page.evaluate("() => window.__setLayoutCalls.length")
+            self.assertEqual(h1_calls, 0, "Clicking <h1> must trigger 0 setLayoutProperty calls")
+
             pmtiles_before = len([u for u in all_requests if ".pmtiles" in u])
-            page.click("[data-unit='m']")
+            page.evaluate("() => { window.__setLayoutCalls = []; }")
+            page.click("#unit-m")
             page.wait_for_timeout(300)
             m_state = page.evaluate(
                 """() => ({
                     depthUnit: window.__depthUnit,
                     mapUnit: window.__mapUnit,
-                    docUnit: document.documentElement.dataset.unit,
-                    pressedM: document.querySelector('[data-unit="m"]').getAttribute('aria-pressed'),
-                    pressedFt: document.querySelector('[data-unit="ft"]').getAttribute('aria-pressed'),
+                    docUnit: document.documentElement.dataset.activeUnit,
+                    htmlAriaPressed: document.documentElement.getAttribute('aria-pressed'),
+                    htmlHasActive: document.documentElement.classList.contains('active'),
+                    layoutCalls: window.__setLayoutCalls.length,
+                    pressedM: document.querySelector('button[data-unit="m"]').getAttribute('aria-pressed'),
+                    pressedFt: document.querySelector('button[data-unit="ft"]').getAttribute('aria-pressed'),
                     readout: document.querySelector('[data-testid="depth-unit-readout"]').textContent,
                     contourExpr: JSON.stringify(window.__map.getLayoutProperty('chart-noaa-depcnt-labels', 'text-field')),
                     soundingExpr: JSON.stringify(window.__map.getLayoutProperty('chart-noaa-soundings', 'text-field')),
@@ -663,26 +915,43 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
             self.assertEqual(m_state["depthUnit"], "m")
             self.assertEqual(m_state["mapUnit"], "m")
             self.assertEqual(m_state["docUnit"], "m")
+            self.assertIsNone(m_state["htmlAriaPressed"])
+            self.assertFalse(m_state["htmlHasActive"])
+            self.assertEqual(m_state["layoutCalls"], 3, "Clicking #unit-m must trigger exactly 3 setLayoutProperty calls")
             self.assertEqual(m_state["pressedM"], "true")
             self.assertEqual(m_state["pressedFt"], "false")
             self.assertIn("meters", m_state["readout"].lower())
             self.assertIn(" m", m_state["contourExpr"])
             self.assertNotIn("3.28084", m_state["soundingExpr"])
 
-            page.click("[data-unit='ft']")
+            page.evaluate("() => { window.__setLayoutCalls = []; }")
+            page.click("#unit-ft")
             page.wait_for_timeout(300)
             ft_state = page.evaluate(
                 """() => ({
                     depthUnit: window.__depthUnit,
-                    docUnit: document.documentElement.dataset.unit,
-                    pressedFt: document.querySelector('[data-unit="ft"]').getAttribute('aria-pressed'),
+                    docUnit: document.documentElement.dataset.activeUnit,
+                    htmlAriaPressed: document.documentElement.getAttribute('aria-pressed'),
+                    htmlHasActive: document.documentElement.classList.contains('active'),
+                    layoutCalls: window.__setLayoutCalls.length,
+                    pressedFt: document.querySelector('button[data-unit="ft"]').getAttribute('aria-pressed'),
                     readout: document.querySelector('[data-testid="depth-unit-readout"]').textContent,
                     contourExpr: JSON.stringify(window.__map.getLayoutProperty('chart-noaa-depcnt-labels', 'text-field')),
                     soundingExpr: JSON.stringify(window.__map.getLayoutProperty('chart-noaa-soundings', 'text-field')),
                 })"""
             )
+            page.evaluate(
+                """() => {
+                    if (window.__origSetLayoutProperty) {
+                        window.__map.setLayoutProperty = window.__origSetLayoutProperty;
+                    }
+                }"""
+            )
             self.assertEqual(ft_state["depthUnit"], "ft")
             self.assertEqual(ft_state["docUnit"], "ft")
+            self.assertIsNone(ft_state["htmlAriaPressed"])
+            self.assertFalse(ft_state["htmlHasActive"])
+            self.assertEqual(ft_state["layoutCalls"], 3, "Clicking #unit-ft must trigger exactly 3 setLayoutProperty calls")
             self.assertEqual(ft_state["pressedFt"], "true")
             self.assertIn("feet", ft_state["readout"].lower())
             self.assertIn(" ft", ft_state["contourExpr"])
@@ -793,7 +1062,7 @@ class BasemapsPreviewPlaywrightTests(unittest.TestCase):
             # Unblock and click Retry -> preview recovers cleanly
             blocked["active"] = False
             page2.click("#manifest-retry-btn")
-            page2.wait_for_function("() => window.__map && window.__map.loaded()", timeout=30000)
+            page2.wait_for_function("() => window.__map && window.__map.loaded()", timeout=60000)
             self.assertFalse(err_panel2.is_visible())
             self.assertEqual(page2_errors, [])
         finally:

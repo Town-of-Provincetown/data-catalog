@@ -67,7 +67,8 @@ function clampNumber(value, min, max) {
 }
 
 function parseFinite(raw) {
-  if (raw === null || raw === undefined || raw === "") return null;
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "string" && raw.trim() === "") return null;
   const num = Number(raw);
   return Number.isFinite(num) ? num : null;
 }
@@ -99,8 +100,8 @@ export function parseViewFromLocation(loc = window.location) {
 
   const params = new URLSearchParams(loc.search || "");
   const qlat = parseFinite(params.get("lat"));
-  const qlon = parseFinite(params.get("lon") ?? params.get("lng"));
-  const qz = parseFinite(params.get("z") ?? params.get("zoom"));
+  const qlon = parseFinite(params.get("lon")) ?? parseFinite(params.get("lng"));
+  const qz = parseFinite(params.get("z")) ?? parseFinite(params.get("zoom"));
 
   if (qlat !== null) view.lat = clampNumber(qlat, -MAX_LAT, MAX_LAT);
   if (qlon !== null) view.lon = clampNumber(qlon, -180, 180);
@@ -137,8 +138,13 @@ function fitStepMinutes(spanDeg, initialStepMin) {
   return COARSE_STEPS_MIN[COARSE_STEPS_MIN.length - 1];
 }
 
-function formatCoordinateLabel(totalMinutes, posHemi, negHemi) {
-  const rounded = Math.round(totalMinutes);
+function formatCoordinateLabel(totalMinutes, posHemi, negHemi, wrapLongitude = false) {
+  let rounded = Math.round(totalMinutes);
+  if (wrapLongitude) {
+    rounded = ((((rounded + 10800) % 21600) + 21600) % 21600) - 10800;
+    if (rounded === -10800) rounded = 10800;
+    if (Math.abs(rounded) === 10800) return "180°";
+  }
   if (rounded === 0) return "0°";
   const hemi = rounded > 0 ? posHemi : negHemi;
   const absMin = Math.abs(rounded);
@@ -211,7 +217,7 @@ export function buildGraticule(bounds, zoom = 10) {
       properties: {
         kind: "label",
         axis: "meridian",
-        label: formatCoordinateLabel(minutes, "E", "W"),
+        label: formatCoordinateLabel(minutes, "E", "W", true),
       },
     });
   }
@@ -327,6 +333,62 @@ function assertHttpUrl(urlObj, label) {
   }
 }
 
+function hasUnsafePointerSegment(rawValue) {
+  if (
+    /[\x00-\x1f\x7f]/.test(rawValue) ||
+    rawValue.includes("\\") ||
+    /%2e/i.test(rawValue) ||
+    /%5c/i.test(rawValue)
+  ) {
+    return true;
+  }
+  const pathOnly = rawValue.split(/[?#]/, 1)[0];
+  return pathOnly.split("/").some((segment) => segment === ".." || segment.includes(".."));
+}
+
+function resolvePointerManifestPath(rawValue, activeUrl) {
+  const rawPath = rawValue.trim();
+  if (!rawPath) {
+    throw new Error("Manifest pointer manifest_path must not be empty.");
+  }
+  if (!rawPath.startsWith("/") || rawPath.startsWith("//")) {
+    throw new Error(
+      `Manifest pointer manifest_path must be a root-relative path starting with "/": ${rawPath}`,
+    );
+  }
+  if (hasUnsafePointerSegment(rawPath)) {
+    throw new Error(`Manifest pointer manifest_path contains unsafe traversal sequence: ${rawPath}`);
+  }
+  const nextUrl = new URL(rawPath, activeUrl.origin);
+  if (nextUrl.origin !== activeUrl.origin) {
+    throw new Error(
+      `Manifest pointer manifest_path must stay on origin ${activeUrl.origin} (got ${nextUrl.origin})`,
+    );
+  }
+  return nextUrl;
+}
+
+function resolvePointerManifestKey(rawValue, activeUrl) {
+  const rawKey = rawValue.trim();
+  if (!rawKey) {
+    throw new Error("Manifest pointer manifest_key must not be empty.");
+  }
+  if (rawKey.includes("://") || hasUnsafePointerSegment(rawKey)) {
+    throw new Error(`Manifest pointer manifest_key contains unsafe traversal or scheme: ${rawKey}`);
+  }
+  const cleaned = rawKey.replace(/^\/+/, "");
+  if (!cleaned) {
+    throw new Error("Manifest pointer manifest_key must not be empty.");
+  }
+  const nextUrl = new URL(`/v1/maps/${cleaned}`, activeUrl.origin);
+  if (nextUrl.origin !== activeUrl.origin || !nextUrl.pathname.startsWith("/v1/maps/")) {
+    throw new Error(
+      `Manifest pointer manifest_key must stay under ${activeUrl.origin}/v1/maps/ (got ${nextUrl.href})`,
+    );
+  }
+  return nextUrl;
+}
+
 async function fetchJsonOmitCredentials(urlHref) {
   let response;
   try {
@@ -374,11 +436,10 @@ export async function resolveBasemapManifest(rawUrl, baseHref = window.location.
     let nextUrl = null;
     if (typeof doc.manifest_url === "string" && doc.manifest_url.trim()) {
       nextUrl = new URL(doc.manifest_url.trim(), activeUrl.href);
-    } else if (typeof doc.manifest_path === "string" && doc.manifest_path.trim()) {
-      nextUrl = new URL(doc.manifest_path.trim(), activeUrl.origin);
-    } else if (typeof doc.manifest_key === "string" && doc.manifest_key.trim()) {
-      const cleaned = doc.manifest_key.trim().replace(/^\/+/, "");
-      nextUrl = new URL(`/v1/maps/${cleaned}`, activeUrl.origin);
+    } else if (typeof doc.manifest_path === "string") {
+      nextUrl = resolvePointerManifestPath(doc.manifest_path, activeUrl);
+    } else if (typeof doc.manifest_key === "string") {
+      nextUrl = resolvePointerManifestKey(doc.manifest_key, activeUrl);
     } else {
       break;
     }
@@ -553,7 +614,7 @@ export function buildTidelineStyle(assets, depthUnit = "ft") {
         paint: {
           "fill-color": [
             "step",
-            ["coalesce", ["to-number", ["get", "DRVAL2"]], 999],
+            ["to-number", ["coalesce", ["get", "DRVAL2"], 999], 999],
             TIDELINE_COLORS.shoal,
             2.001,
             TIDELINE_COLORS.band1,
@@ -888,9 +949,9 @@ function setUnitGlobalsAndUi(unit) {
   currentUnit = unit === "m" ? "m" : "ft";
   window.__depthUnit = currentUnit;
   window.__mapUnit = currentUnit;
-  document.documentElement.dataset.unit = currentUnit;
+  document.documentElement.dataset.activeUnit = currentUnit;
 
-  const buttons = document.querySelectorAll("[data-unit]");
+  const buttons = document.querySelectorAll("button[data-unit]");
   for (const btn of buttons) {
     const isActive = btn.dataset.unit === currentUnit;
     btn.setAttribute("aria-pressed", String(isActive));
@@ -1052,15 +1113,47 @@ function ensurePmtilesProtocol() {
   pmtilesProtocolRegistered = true;
 }
 
+function syncActivePresetForView(view) {
+  const presetButtons = document.querySelectorAll("button[data-preset]");
+  let matchedBtn = null;
+  if (view && Number.isFinite(view.lon) && Number.isFinite(view.lat) && Number.isFinite(view.zoom)) {
+    for (const btn of presetButtons) {
+      const lon = parseFinite(btn.dataset.lon);
+      const lat = parseFinite(btn.dataset.lat);
+      const zoom = parseFinite(btn.dataset.zoom);
+      if (
+        lon !== null &&
+        lat !== null &&
+        zoom !== null &&
+        Math.abs(view.lon - lon) <= 0.005 &&
+        Math.abs(view.lat - lat) <= 0.005 &&
+        Math.abs(view.zoom - zoom) <= 0.25
+      ) {
+        matchedBtn = btn;
+        break;
+      }
+    }
+  }
+  for (const btn of presetButtons) {
+    const isActive = btn === matchedBtn;
+    btn.classList.toggle("active", isActive);
+    if (isActive) {
+      btn.setAttribute("aria-current", "location");
+    } else {
+      btn.removeAttribute("aria-current");
+    }
+  }
+}
+
 function wireControls() {
-  const unitButtons = document.querySelectorAll("[data-unit]");
+  const unitButtons = document.querySelectorAll("button[data-unit]");
   for (const btn of unitButtons) {
     btn.addEventListener("click", () => {
       setDepthUnit(btn.dataset.unit || "ft");
     });
   }
 
-  const presetButtons = document.querySelectorAll("[data-preset]");
+  const presetButtons = document.querySelectorAll("button[data-preset]");
   for (const btn of presetButtons) {
     btn.addEventListener("click", () => {
       const lon = parseFinite(btn.dataset.lon);
@@ -1068,7 +1161,13 @@ function wireControls() {
       const zoom = parseFinite(btn.dataset.zoom);
       if (lon === null || lat === null || zoom === null) return;
       for (const peer of presetButtons) {
-        peer.classList.toggle("active", peer === btn);
+        const isActive = peer === btn;
+        peer.classList.toggle("active", isActive);
+        if (isActive) {
+          peer.setAttribute("aria-current", "location");
+        } else {
+          peer.removeAttribute("aria-current");
+        }
       }
       if (activeMap) {
         activeMap.jumpTo({ center: [lon, lat], zoom });
@@ -1090,6 +1189,7 @@ export async function initPreview() {
 
   const { view, unit, manifestParam } = parseViewFromLocation(window.location);
   setUnitGlobalsAndUi(unit);
+  syncActivePresetForView(view);
 
   let resolved;
   try {
@@ -1125,9 +1225,11 @@ export async function initPreview() {
     zoom: view.zoom,
     minZoom: 0,
     maxZoom: 18,
+    fadeDuration: 0,
+    refreshExpiredTiles: false,
     preserveDrawingBuffer: true,
     canvasContextAttributes: {
-      antialias: true,
+      antialias: false,
       preserveDrawingBuffer: true,
     },
     attributionControl: false,

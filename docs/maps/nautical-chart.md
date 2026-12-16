@@ -10,7 +10,7 @@ Milestone V5.1 publishes four immutable PMTiles v3 vector archives through the T
 - **Catalog Revision**: `1b33e125bfa58d83e74198788b93be5686fdcaf2`
 - **Live Immutable Manifest URL**: `https://maps-delivery-production.up.railway.app/v1/maps/manifests/2026-12-16.3/manifest.json`
 - **Immutable Manifest SHA-256**: `e5fb706757c2d6a6b82607b292ee2cb8a458c2e8c8ff27fd7dfbd4ee23db8e69` (`252,395` bytes; `Cache-Control: public, max-age=31536000, immutable`; ETag `"4601c11de082a60e7884dc94d24c34ff"`)
-- **Live Current Pointer URL**: `https://maps-delivery-production.up.railway.app/v1/maps/manifests/current.json` (`Cache-Control: public, max-age=60`; ETag `"1a96dc033ee3622c848653f8adfe4024"`)
+- **Live Current Pointer URL**: `https://maps-delivery-production.up.railway.app/v1/maps/manifests/current.json` (`Cache-Control: public, max-age=60`; ETag `"1a96dc033ee3622c848653f8adfe4024"` at V5.1 publication). Edition `2026-12-16.3` is the immutable V5.1 release edition, while `current.json` (and its ETag) advances monotonically as subsequent milestones publish additive layers while retaining all four V5.1 basemap assets.
 - **Pinned Preview Manifest Copy**: `maps/preview/manifest.json` (byte-for-byte identical to the live `2026-12-16.3` manifest; validated with `0` errors by `python -B -m maps.validate`)
 - **Total Hosted V5.1 Basemap Payload**: `389,043,427` bytes (`371.02 MiB`) across `4` immutable PMTiles v3 archives
 - **Access Model**: Strictly public and signed-out (`credentials: "omit"`), CORS-enabled for `https://town-of-provincetown.github.io` and local development origins, with zero external application or harbor-management backend runtime calls.
@@ -62,7 +62,7 @@ Both NOAA ENC archives declare the exact four-key vertical datum block required 
 
 - **Raw metric storage**: Vector tile attributes (`VALSOU`, `VALDCO`, `DRVAL1`, `DRVAL2`) remain in raw NOAA S-57 meters below Mean Lower Low Water (`positive: "down"`). Negative values indicate drying heights above MLLW.
 - **Client-side unit toggle**: `maps/preview/preview.mjs` defaults to feet (`ft`) and converts raw metric values on the fly using `M_TO_FT = 3.28084` inside MapLibre `text-field` expressions on `chart-noaa-soundings`, `chart-noaa-depcnt-labels`, and `chart-noaa-drgare-labels`.
-- **Zero tile refetch on toggle**: Switching between `Feet (ft)` and `Meters (m)` updates DOM state (`aria-pressed`, `window.__depthUnit`, `document.documentElement.dataset.unit`, depth legend bands) and MapLibre expressions strictly client-side, producing **`0` additional `.pmtiles` network requests** and never requesting pre-converted `*feet.pmtiles` or `*_ft.pmtiles` archives.
+- **Zero tile refetch on toggle**: Switching between `Feet (ft)` and `Meters (m)` updates DOM state (`aria-pressed`, `window.__depthUnit`, `window.__mapUnit`, `document.documentElement.dataset.activeUnit`, depth legend bands) and MapLibre expressions strictly client-side, producing **`0` additional `.pmtiles` network requests** and never requesting pre-converted `*feet.pmtiles` or `*_ft.pmtiles` archives.
 
 ### Spot-Checked Control Conversions (Provincetown Harbor — `US5MA1LQ`)
 

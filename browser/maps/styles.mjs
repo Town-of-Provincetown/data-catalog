@@ -297,9 +297,29 @@ function normalizeDepthUnit(unit = 'ft') {
   return 'ft';
 }
 
+function isValidNumericExpr(field) {
+  return [
+    'any',
+    ['==', ['typeof', ['get', field]], 'number'],
+    [
+      'all',
+      ['==', ['typeof', ['get', field]], 'string'],
+      ['!=', ['get', field], ''],
+      ['!=', ['to-number', ['get', field], -999999], -999999],
+    ],
+  ];
+}
+
 function depthSoundingTextField(unit = 'ft') {
   const normalized = normalizeDepthUnit(unit);
-  const depthMetersExpr = ['to-number', ['coalesce', ['get', 'VALSOU'], ['get', 'DEPTH']], 0];
+  const depthMetersExpr = [
+    'case',
+    isValidNumericExpr('VALSOU'),
+    ['to-number', ['get', 'VALSOU'], 0],
+    isValidNumericExpr('DEPTH'),
+    ['to-number', ['get', 'DEPTH'], 0],
+    0,
+  ];
   if (normalized === 'm') {
     return [
       'concat',
@@ -740,7 +760,14 @@ function buildNauticalLayers(depthUnit = 'ft') {
       paint: {
         'fill-color': [
           'step',
-          ['to-number', ['coalesce', ['get', 'DRVAL2'], 999], 999],
+          [
+            'case',
+            ['==', ['typeof', ['get', 'DRVAL2']], 'number'],
+            ['to-number', ['get', 'DRVAL2'], 999],
+            ['all', ['==', ['typeof', ['get', 'DRVAL2']], 'string'], ['!=', ['get', 'DRVAL2'], '']],
+            ['to-number', ['get', 'DRVAL2'], 999],
+            999,
+          ],
           '#d2e4eb',
           2,
           '#dfedf2',
@@ -860,11 +887,7 @@ function buildNauticalLayers(depthUnit = 'ft') {
       source: 'basemap.nautical-enc-detail',
       'source-layer': 'soundg',
       minzoom: 11,
-      filter: [
-        'any',
-        ['all', ['has', 'VALSOU'], ['!=', ['get', 'VALSOU'], null]],
-        ['all', ['has', 'DEPTH'], ['!=', ['get', 'DEPTH'], null]],
-      ],
+      filter: ['any', isValidNumericExpr('VALSOU'), isValidNumericExpr('DEPTH')],
       layout: {
         'text-field': depthSoundingTextField(depthUnit),
         'text-font': ['Noto Sans Regular'],

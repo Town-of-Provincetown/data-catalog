@@ -127,30 +127,131 @@ test('Satellite direct-access providers, Terrain NAVD88 metadata, and invalid st
   assert.equal(STYLE_CATALOG.forecast.id, 'forecast');
 });
 
-test('Nautical soundings read S-57 VALSOU with DEPTH fallback, filter nulls, and guard DRVAL2 to-number', () => {
+test('Nautical soundings read S-57 VALSOU with DEPTH fallback, strictly filter non-numeric values, and guard DRVAL2', () => {
   const styleFt = buildStyle('nautical', { depthUnit: 'ft' });
   const soundg = styleFt.layers.find((l) => l.id === 'nautical-soundg-label');
   assert.ok(soundg, 'Missing nautical-soundg-label layer');
-  assert.deepEqual(soundg.filter, [
+
+  const expectedValidField = (field) => [
     'any',
-    ['all', ['has', 'VALSOU'], ['!=', ['get', 'VALSOU'], null]],
-    ['all', ['has', 'DEPTH'], ['!=', ['get', 'DEPTH'], null]],
-  ]);
+    ['==', ['typeof', ['get', field]], 'number'],
+    [
+      'all',
+      ['==', ['typeof', ['get', field]], 'string'],
+      ['!=', ['get', field], ''],
+      ['!=', ['to-number', ['get', field], -999999], -999999],
+    ],
+  ];
+  assert.deepEqual(soundg.filter, ['any', expectedValidField('VALSOU'), expectedValidField('DEPTH')]);
+
   const textExprJson = JSON.stringify(soundg.layout['text-field']);
   assert.ok(textExprJson.includes('"VALSOU"'), 'Sounding text-field must read S-57 VALSOU');
   assert.ok(textExprJson.includes('"DEPTH"'), 'Sounding text-field must keep DEPTH fallback');
   assert.ok(
-    textExprJson.includes('["to-number",["coalesce",["get","VALSOU"],["get","DEPTH"]],0]'),
-    `Expected safe to-number fallback in sounding text-field, got ${textExprJson}`,
+    textExprJson.includes('"case"') && textExprJson.includes('"typeof"'),
+    `Expected strict numeric case/typeof expression in sounding text-field, got ${textExprJson}`,
   );
 
   const depare = styleFt.layers.find((l) => l.id === 'nautical-depare-fill');
   assert.ok(depare, 'Missing nautical-depare-fill layer');
-  const depareJson = JSON.stringify(depare.paint['fill-color']);
+  const depareExpr = depare.paint['fill-color'];
+  assert.equal(depareExpr[0], 'step');
+  assert.equal(depareExpr[1][0], 'case');
   assert.ok(
-    depareJson.includes('["to-number",["coalesce",["get","DRVAL2"],999],999]'),
-    `Expected safe 3-arg to-number fallback on DRVAL2, got ${depareJson}`,
+    JSON.stringify(depareExpr[1]).includes('"typeof"') && JSON.stringify(depareExpr[1]).includes('999'),
+    `Expected strict numeric case/typeof fallback to 999 on DRVAL2, got ${JSON.stringify(depareExpr)}`,
   );
+
+  // Pure expression evaluator verifying MapLibre 5.1.0 semantics on all 15 soundg & 9 depare cases
+  const evalExpr = (expr, props) => {
+    if (!Array.isArray(expr)) return expr;
+    const [op, ...args] = expr;
+    if (op === 'get') return Object.prototype.hasOwnProperty.call(props, args[0]) ? props[args[0]] : null;
+    if (op === 'typeof') {
+      const v = evalExpr(args[0], props);
+      if (v === null || v === undefined) return 'null';
+      return typeof v;
+    }
+    if (op === '==') return evalExpr(args[0], props) === evalExpr(args[1], props);
+    if (op === '!=') return evalExpr(args[0], props) !== evalExpr(args[1], props);
+    if (op === 'all') return args.every((a) => Boolean(evalExpr(a, props)));
+    if (op === 'any') return args.some((a) => Boolean(evalExpr(a, props)));
+    if (op === 'to-number') {
+      for (const a of args) {
+        const v = evalExpr(a, props);
+        if (typeof v === 'number' && Number.isFinite(v)) return v;
+        if (typeof v === 'boolean') return v ? 1 : 0;
+        if (typeof v === 'string') {
+          const n = Number(v);
+          if (Number.isFinite(n)) return n;
+        }
+      }
+      throw new Error('to-number failed without fallback');
+    }
+    if (op === 'case') {
+      for (let i = 0; i < args.length - 1; i += 2) {
+        if (evalExpr(args[i], props)) return evalExpr(args[i + 1], props);
+      }
+      return evalExpr(args[args.length - 1], props);
+    }
+    if (op === '*') return evalExpr(args[0], props) * evalExpr(args[1], props);
+    if (op === '/') return evalExpr(args[0], props) / evalExpr(args[1], props);
+    if (op === 'round') return Math.round(evalExpr(args[0], props));
+    if (op === 'to-string') return String(evalExpr(args[0], props));
+    if (op === 'concat') return args.map((a) => String(evalExpr(a, props))).join('');
+    if (op === 'step') {
+      const input = evalExpr(args[0], props);
+      let out = args[1];
+      for (let i = 2; i < args.length; i += 2) {
+        if (input >= args[i]) out = args[i + 1];
+      }
+      return out;
+    }
+    throw new Error(`Unsupported op in test evaluator: ${op}`);
+  };
+
+  const soundgCases = [
+    [{ VALSOU: 10 }, true, '33 ft'],
+    [{ DEPTH: 5 }, true, '16 ft'],
+    [{ VALSOU: 3, DEPTH: 10 }, true, '10 ft'],
+    [{ VALSOU: 0 }, true, '0 ft'],
+    [{ VALSOU: null, DEPTH: 5 }, true, '16 ft'],
+    [{ VALSOU: null, DEPTH: null }, false, null],
+    [{}, false, null],
+    [{ VALSOU: 'abc' }, false, null],
+    [{ VALSOU: '' }, false, null],
+    [{ VALSOU: '', DEPTH: 10 }, true, '33 ft'],
+    [{ DEPTH: 'abc' }, false, null],
+    [{ DEPTH: '' }, false, null],
+    [{ VALSOU: '4.5' }, true, '15 ft'],
+    [{ VALSOU: true }, false, null],
+    [{ VALSOU: false }, false, null],
+  ];
+  for (const [props, expectKeep, expectText] of soundgCases) {
+    const keep = evalExpr(soundg.filter, props);
+    assert.equal(keep, expectKeep, `soundg filter mismatch for ${JSON.stringify(props)}`);
+    if (expectKeep) {
+      assert.equal(evalExpr(soundg.layout['text-field'], props), expectText, `soundg text mismatch for ${JSON.stringify(props)}`);
+    }
+  }
+
+  const depareCases = [
+    [{ DRVAL2: 1 }, '#d2e4eb'],
+    [{ DRVAL2: 0 }, '#d2e4eb'],
+    [{ DRVAL2: 3 }, '#dfedf2'],
+    [{ DRVAL2: 7 }, '#edf4f6'],
+    [{ DRVAL2: 15 }, '#f6f9f9'],
+    [{ DRVAL2: '4.5' }, '#dfedf2'],
+    [{ DRVAL2: null }, '#f6f9f9'],
+    [{ DRVAL2: 'abc' }, '#f6f9f9'],
+    [{ DRVAL2: '' }, '#f6f9f9'],
+    [{ DRVAL2: false }, '#f6f9f9'],
+    [{ DRVAL2: true }, '#f6f9f9'],
+    [{}, '#f6f9f9'],
+  ];
+  for (const [props, expectColor] of depareCases) {
+    assert.equal(evalExpr(depareExpr, props), expectColor, `depare color mismatch for ${JSON.stringify(props)}`);
+  }
 
   // Depth unit alias normalization (meters / meter -> m)
   const updates = [];

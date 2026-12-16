@@ -1211,6 +1211,21 @@ def _encode_mvt_tile_fast(
                 py = extent - round((geom.y - bottom) * scale)
                 cmds = [9, _mvt_zigzag32(px), _mvt_zigzag32(py)]
                 ftype = 1
+            elif gtype == "MultiPoint":
+                pts_mp = [
+                    (round((pt.x - left) * scale), extent - round((pt.y - bottom) * scale))
+                    for pt in geom.geoms
+                    if not pt.is_empty
+                ]
+                if not pts_mp:
+                    continue
+                cmds = [(len(pts_mp) << 3) | 1]
+                cx, cy = 0, 0
+                for px, py in pts_mp:
+                    cmds.append(_mvt_zigzag32(px - cx))
+                    cmds.append(_mvt_zigzag32(py - cy))
+                    cx, cy = px, py
+                ftype = 1
             elif gtype == "LineString":
                 pts: list[tuple[int, int]] = []
                 px_p: int | None = None
@@ -1235,6 +1250,34 @@ def _encode_mvt_tile_fast(
                     cmds.append(_mvt_zigzag32(y1 - cy))
                     cx, cy = x1, y1
                 ftype = 2
+            elif gtype == "MultiLineString":
+                cx, cy = 0, 0
+                for line in geom.geoms:
+                    if line.is_empty:
+                        continue
+                    pts_l: list[tuple[int, int]] = []
+                    px_p = None
+                    py_p = None
+                    for coord in line.coords:
+                        px = round((coord[0] - left) * scale)
+                        py = extent - round((coord[1] - bottom) * scale)
+                        if px != px_p or py != py_p:
+                            pts_l.append((px, py))
+                            px_p, py_p = px, py
+                    if len(pts_l) < 2:
+                        continue
+                    cmds.append(9)
+                    cmds.append(_mvt_zigzag32(pts_l[0][0] - cx))
+                    cmds.append(_mvt_zigzag32(pts_l[0][1] - cy))
+                    cx, cy = pts_l[0]
+                    cmds.append(((len(pts_l) - 1) << 3) | 2)
+                    for x1, y1 in pts_l[1:]:
+                        cmds.append(_mvt_zigzag32(x1 - cx))
+                        cmds.append(_mvt_zigzag32(y1 - cy))
+                        cx, cy = x1, y1
+                if not cmds:
+                    continue
+                ftype = 2
             elif gtype == "Polygon":
                 ext_res = _mvt_encode_ring(
                     geom.exterior.coords, left, bottom, scale, extent, True, (0, 0)
@@ -1250,6 +1293,28 @@ def _encode_mvt_tile_fast(
                     if hres is not None:
                         hcmds, cursor = hres
                         cmds.extend(hcmds)
+                ftype = 3
+            elif gtype == "MultiPolygon":
+                cursor = (0, 0)
+                for poly in geom.geoms:
+                    if poly.is_empty:
+                        continue
+                    ext_res = _mvt_encode_ring(
+                        poly.exterior.coords, left, bottom, scale, extent, True, cursor
+                    )
+                    if ext_res is None:
+                        continue
+                    rcmds, cursor = ext_res
+                    cmds.extend(rcmds)
+                    for hole in poly.interiors:
+                        hres = _mvt_encode_ring(
+                            hole.coords, left, bottom, scale, extent, False, cursor
+                        )
+                        if hres is not None:
+                            hcmds, cursor = hres
+                            cmds.extend(hcmds)
+                if not cmds:
+                    continue
                 ftype = 3
             else:
                 continue

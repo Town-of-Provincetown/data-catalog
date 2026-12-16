@@ -9,13 +9,19 @@ compilation round-trip tests additionally execute when build wheels are installe
 from __future__ import annotations
 
 import copy
+import dataclasses
+import gzip
 import importlib.util
 import inspect
 import json
 import math
+import os
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from maps.builders.global_basemap._tiles import (
@@ -64,7 +70,15 @@ from maps.builders.noaa_enc.build import (
     _project_geom_4326_to_3857,
     _thin_tile_soundings,
 )
-from maps.server.pmtiles import Compression, TileType, build_pmtiles_v3, encode_varint
+from maps.server.pmtiles import (
+    HEADER_SIZE,
+    Compression,
+    PMTilesHeader,
+    TileType,
+    build_pmtiles_v3,
+    decode_directory,
+    encode_varint,
+)
 from maps.validate import validate_manifest_file
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -566,6 +580,223 @@ class ManifestQaReportAndVerifierTests(unittest.TestCase):
             corrupt_path.write_bytes(detail_raw[:-1] + bytes([detail_raw[-1] ^ 0xFF]))
             self.assertFalse(verify_pmtiles(corrupt_path)["ok"])
 
+    @staticmethod
+    def _flip_deflate_for_zlib_error(raw: bytes, offset: int, length: int) -> bytes:
+        """Flip an interior GZIP deflate byte so raw gzip.decompress raises zlib.error."""
+        blob = raw[offset : offset + length]
+        for idx in range(10, max(10, length - 8)):
+            mutated = blob[:idx] + bytes([blob[idx] ^ 0xFF]) + blob[idx + 1 :]
+            try:
+                gzip.decompress(mutated)
+            except zlib.error:
+                return raw[:offset] + mutated + raw[offset + length :]
+            except OSError:
+                continue
+        raise AssertionError(f"Could not trigger zlib.error inside gzip slice [{offset}, {offset + length})")
+
+    def test_verify_and_cli_reject_interior_deflate_bitflips_without_zlib_crash(self) -> None:
+        ptown_z8 = lonlat_to_zxy(PROVINCETOWN_LON, PROVINCETOWN_LAT, 8)
+        tiles: dict[tuple[int, int, int], bytes] = {
+            (0, 0, 0): _make_mvt_tile(SHOALS_LAYERS, "shoals_z0_" + ("x" * 256)),
+            ptown_z8: _make_mvt_tile(SHOALS_LAYERS, "shoals_z8_" + ("y" * 256)),
+        }
+        # Populate enough entries so root_dir has a multi-block deflate payload.
+        for dx in range(-3, 4):
+            for dy in range(-3, 4):
+                coord = (9, ptown_z8[1] * 2 + dx, ptown_z8[2] * 2 + dy)
+                tiles.setdefault(coord, _make_mvt_tile(SHOALS_LAYERS, f"s9_{dx}_{dy}_" + ("z" * 128)))
+        raw = build_pmtiles_v3(
+            tiles,
+            metadata={
+                "name": "Fixture ENC Shoals Deflate Audit",
+                "description": (
+                    "Deterministic shoals PMTiles fixture with multi-entry directory and rich metadata "
+                    "to test interior GZIP deflate bit-flip rejection without zlib.error tracebacks."
+                ),
+                "units": "m",
+                "vertical_datum": VERTICAL_DATUM,
+                "vector_layers": [{"id": "shoals", "minzoom": 0, "maxzoom": 9, "fields": {}}],
+            },
+            bounds=NE_BOUNDS,
+            center=(PROVINCETOWN_LON, PROVINCETOWN_LAT, 8),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        hdr = PMTilesHeader.unpack(raw[:HEADER_SIZE])
+        root_entries = decode_directory(
+            raw[hdr.root_dir_offset : hdr.root_dir_offset + hdr.root_dir_length],
+            compression=hdr.internal_compression,
+        )
+        first_tile = next(e for e in root_entries if e.run_length > 0)
+        sections = (
+            ("root_dir", hdr.root_dir_offset, hdr.root_dir_length),
+            ("metadata", hdr.metadata_offset, hdr.metadata_length),
+            ("tile_data", hdr.tile_data_offset + first_tile.offset, first_tile.length),
+        )
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        with tempfile.TemporaryDirectory(prefix="test_195_zlib_") as tmp:
+            troot = Path(tmp)
+            for label, off, length in sections:
+                mutated = self._flip_deflate_for_zlib_error(raw, off, length)
+                bad_pm = troot / f"shoals_bad_{label}.pmtiles"
+                bad_pm.write_bytes(mutated)
+
+                res = verify_pmtiles(bad_pm)
+                self.assertFalse(res["ok"], f"{label} interior bit-flip accepted: {res}")
+                with self.assertRaises(ValueError, msg=f"{label} strict=True must raise ValueError, not zlib.error"):
+                    verify_pmtiles(bad_pm, strict=True)
+
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        "-m",
+                        "maps.builders.noaa_enc",
+                        "verify",
+                        "--shoals-archive",
+                        str(bad_pm),
+                    ],
+                    cwd=REPO_ROOT,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(proc.returncode, 0, f"CLI accepted {label} bit-flip: {proc.stdout}")
+                self.assertNotIn("Traceback", proc.stderr, f"CLI crashed with traceback on {label}: {proc.stderr}")
+                payload = json.loads(proc.stdout)
+                self.assertFalse(payload["ok"])
+                self.assertFalse(payload["shoals"]["ok"])
+
+    def test_verify_pmtiles_rejects_injected_pierkeeper_metadata_with_matching_sha(self) -> None:
+        ptown_z0 = (0, 0, 0)
+        ptown_z9 = lonlat_to_zxy(PROVINCETOWN_LON, PROVINCETOWN_LAT, 9)
+        pk_raw = build_pmtiles_v3(
+            {
+                ptown_z0: _make_mvt_tile(SHOALS_LAYERS, "s0"),
+                ptown_z9: _make_mvt_tile(SHOALS_LAYERS, "s9"),
+            },
+            metadata={
+                "name": "Fixture Shoals",
+                "attribution": "PierKeeper unauthorized copy",
+                "units": "m",
+                "vertical_datum": VERTICAL_DATUM,
+                "vector_layers": [{"id": "shoals", "minzoom": 0, "maxzoom": 9, "fields": {}}],
+            },
+            bounds=NE_BOUNDS,
+            center=(PROVINCETOWN_LON, PROVINCETOWN_LAT, 8),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        with tempfile.TemporaryDirectory(prefix="test_195_pk_") as tmp:
+            pm = Path(tmp) / SHOALS_FILENAME
+            pm.write_bytes(pk_raw)
+            sha = sha256_file(pm)
+
+            res_sha = verify_pmtiles(
+                pm,
+                expected_sha256=sha,
+                expected_minzoom=SHOALS_MINZOOM,
+                expected_maxzoom=SHOALS_MAXZOOM,
+                required_layers=SHOALS_LAYERS,
+                expected_bounds=NE_BOUNDS,
+            )
+            self.assertFalse(res_sha["ok"])
+            self.assertIn("pierkeeper", res_sha["error"].lower())
+
+            res_nosha = verify_pmtiles(pm)
+            self.assertFalse(res_nosha["ok"])
+            self.assertIn("pierkeeper", res_nosha["error"].lower())
+
+    def test_verify_pmtiles_rejects_lying_header_z10_in_shoals_and_z9_in_detail(self) -> None:
+        ptown_z0 = (0, 0, 0)
+        ptown_z9 = lonlat_to_zxy(PROVINCETOWN_LON, PROVINCETOWN_LAT, 9)
+        ptown_z10 = lonlat_to_zxy(PROVINCETOWN_LON, PROVINCETOWN_LAT, 10)
+        ptown_z14 = lonlat_to_zxy(PROVINCETOWN_LON, PROVINCETOWN_LAT, 14)
+
+        # Sneaky shoals archive containing a z10 tile but claiming max_zoom=9 in header.
+        shoals_with_z10 = build_pmtiles_v3(
+            {
+                ptown_z0: _make_mvt_tile(SHOALS_LAYERS, "s0"),
+                ptown_z9: _make_mvt_tile(SHOALS_LAYERS, "s9"),
+                ptown_z10: _make_mvt_tile(SHOALS_LAYERS, "sneaky_s10"),
+            },
+            metadata={
+                "name": "Sneaky Shoals",
+                "units": "m",
+                "vertical_datum": VERTICAL_DATUM,
+                "vector_layers": [{"id": "shoals", "minzoom": 0, "maxzoom": 9, "fields": {}}],
+            },
+            bounds=NE_BOUNDS,
+            center=(PROVINCETOWN_LON, PROVINCETOWN_LAT, 8),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        s_hdr = PMTilesHeader.unpack(shoals_with_z10[:HEADER_SIZE])
+        lying_shoals = dataclasses.replace(s_hdr, min_zoom=0, max_zoom=9).pack() + shoals_with_z10[HEADER_SIZE:]
+
+        # Sneaky detail archive containing a z9 tile but claiming min_zoom=10 in header.
+        detail_with_z9 = build_pmtiles_v3(
+            {
+                ptown_z9: _make_mvt_tile(DETAIL_LAYERS, "sneaky_d9"),
+                ptown_z10: _make_mvt_tile(DETAIL_LAYERS, "d10"),
+                ptown_z14: _make_mvt_tile(DETAIL_LAYERS, "d14"),
+            },
+            metadata={
+                "name": "Sneaky Detail",
+                "units": "m",
+                "vertical_datum": VERTICAL_DATUM,
+                "vector_layers": [
+                    {"id": lyr, "minzoom": DETAIL_LAYER_ZOOMS[lyr][0], "maxzoom": 14, "fields": {}}
+                    for lyr in DETAIL_LAYERS
+                ],
+            },
+            bounds=NE_BOUNDS,
+            center=(PROVINCETOWN_LON, PROVINCETOWN_LAT, 12),
+            tile_type=TileType.MVT,
+            internal_compression=Compression.GZIP,
+            tile_compression=Compression.GZIP,
+        )
+        d_hdr = PMTilesHeader.unpack(detail_with_z9[:HEADER_SIZE])
+        lying_detail = dataclasses.replace(d_hdr, min_zoom=10, max_zoom=14).pack() + detail_with_z9[HEADER_SIZE:]
+
+        with tempfile.TemporaryDirectory(prefix="test_195_lying_") as tmp:
+            troot = Path(tmp)
+            s_path = troot / SHOALS_FILENAME
+            d_path = troot / DETAIL_FILENAME
+            s_path.write_bytes(lying_shoals)
+            d_path.write_bytes(lying_detail)
+
+            s_sha = sha256_file(s_path)
+            d_sha = sha256_file(d_path)
+
+            res_s = verify_pmtiles(
+                s_path,
+                expected_sha256=s_sha,
+                expected_minzoom=SHOALS_MINZOOM,
+                expected_maxzoom=SHOALS_MAXZOOM,
+                required_layers=SHOALS_LAYERS,
+                expected_bounds=NE_BOUNDS,
+            )
+            self.assertFalse(res_s["ok"], f"Lying shoals with z10 tile accepted: {res_s}")
+            self.assertIn("zoom", res_s["error"].lower())
+            self.assertFalse(verify_pmtiles(s_path)["ok"])
+
+            res_d = verify_pmtiles(
+                d_path,
+                expected_sha256=d_sha,
+                expected_minzoom=DETAIL_MINZOOM,
+                expected_maxzoom=DETAIL_MAXZOOM,
+                required_layers=DETAIL_LAYERS,
+                expected_bounds=NE_BOUNDS,
+            )
+            self.assertFalse(res_d["ok"], f"Lying detail with z9 tile accepted: {res_d}")
+            self.assertIn("zoom", res_d["error"].lower())
+            self.assertFalse(verify_pmtiles(d_path)["ok"])
+
 
 @unittest.skipUnless(_HAS_BUILD_WHEELS, "Optional build wheels not installed in catalog venv")
 class SyntheticEndToEndTileCompilationTests(unittest.TestCase):
@@ -715,6 +946,65 @@ class SyntheticEndToEndTileCompilationTests(unittest.TestCase):
             dec_ref["nautical"]["features"][0]["geometry"]["coordinates"],
         )
         self.assertEqual(len(dec_fast["nautical"]["features"][2]["geometry"]["coordinates"]), 2)
+
+    def test_fast_mvt_encoder_roundtrips_multi_geometries(self) -> None:
+        import mapbox_vector_tile
+        from shapely.geometry import (
+            LineString,
+            MultiLineString,
+            MultiPoint,
+            MultiPolygon,
+            Point,
+            Polygon,
+        )
+
+        mp = MultiPoint([Point(15.0, 20.0), Point(45.0, 55.0), Point(80.0, 85.0)])
+        mls = MultiLineString(
+            [
+                LineString([(10.0, 15.0), (40.0, 35.0), (45.0, 60.0)]),
+                LineString([(60.0, 20.0), (90.0, 80.0)]),
+            ]
+        )
+        poly_a_with_hole = Polygon(
+            [(5.0, 5.0), (45.0, 5.0), (45.0, 45.0), (5.0, 45.0), (5.0, 5.0)],
+            [[(15.0, 15.0), (15.0, 35.0), (35.0, 35.0), (35.0, 15.0), (15.0, 15.0)]],
+        )
+        poly_b = Polygon([(55.0, 55.0), (95.0, 55.0), (95.0, 95.0), (55.0, 95.0), (55.0, 55.0)])
+        mpoly = MultiPolygon([poly_a_with_hole, poly_b])
+
+        layers = [
+            {
+                "name": "multi",
+                "features": [
+                    {"geometry": mp, "properties": {"kind": "soundings"}},
+                    {"geometry": mls, "properties": {"VALDCO": 5.0}},
+                    {"geometry": mpoly, "properties": {"DRVAL1": 2.0, "DRVAL2": 5.0}},
+                ],
+            }
+        ]
+        fast_raw = _encode_mvt_tile_fast(layers, left=0.0, bottom=0.0, right=100.0, top=100.0)
+        ref_raw = mapbox_vector_tile.encode(
+            layers,
+            default_options={"quantize_bounds": (0.0, 0.0, 100.0, 100.0), "extents": 4096, "y_coord_down": False},
+        )
+        dec_fast = mapbox_vector_tile.decode(fast_raw)
+        dec_ref = mapbox_vector_tile.decode(ref_raw)
+
+        feats_fast = dec_fast["multi"]["features"]
+        feats_ref = dec_ref["multi"]["features"]
+        self.assertEqual(len(feats_fast), 3)
+        self.assertEqual([f["geometry"]["type"] for f in feats_fast], ["MultiPoint", "MultiLineString", "MultiPolygon"])
+        self.assertEqual([f["properties"] for f in feats_fast], [f["properties"] for f in feats_ref])
+
+        # Exact MultiPoint & MultiLineString coordinates match reference encoder.
+        self.assertEqual(feats_fast[0]["geometry"]["coordinates"], feats_ref[0]["geometry"]["coordinates"])
+        self.assertEqual(feats_fast[1]["geometry"]["coordinates"], feats_ref[1]["geometry"]["coordinates"])
+
+        # MultiPolygon preserves both polygons and the interior hole ring on polygon 0.
+        fast_mpoly_coords = feats_fast[2]["geometry"]["coordinates"]
+        self.assertEqual(len(fast_mpoly_coords), 2)
+        ring_counts = sorted(len(p) for p in fast_mpoly_coords)
+        self.assertEqual(ring_counts, [1, 2])
 
 
 if __name__ == "__main__":

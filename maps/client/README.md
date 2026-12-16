@@ -1,9 +1,10 @@
 # Town of Provincetown Shared MapLibre Client (`maps/client/`)
 
-Zero-build browser and Node ES modules providing coordinate transformations,
-v1 map manifest loading, MapLibre source resolution, four switchable
-cartographic styles, layer lifecycle management, and stable-ID feature
-selection for Provincetown coastal map consumers.
+Zero-build browser and Node ES modules providing verified horizontal coordinate
+transforms, v1 map manifest loading, MapLibre source resolution, four
+switchable cartographic styles, layer controls, legends, stable-ID feature
+inspection, shareable view URLs, and a standalone accessible browser viewer for
+Town of Provincetown coastal map consumers (`#202`, `#203`, `#204`).
 
 ## Modules
 
@@ -42,7 +43,7 @@ selection for Provincetown coastal map consumers.
 - **`styles.mjs`** — Builds valid MapLibre Style Spec v8 documents via
   `buildStyle(styleId, options)` (`DEFAULT_STYLE_ID = 'forecast'`,
   `STYLE_IDS = ['forecast', 'nautical', 'satellite', 'terrain']`), exposes
-  attribution/warning metadata via `STYLE_CATALOG` / `getStyleMetadata()`,
+  attribution and warning metadata via `STYLE_CATALOG` / `getStyleMetadata()`,
   toggles Nautical sounding units client-side (`applyDepthUnit(map, 'ft'|'m')`)
   with zero tile refetch, and provides imagery/relief outage URL matchers
   (`isImageryProviderUrl`, `isReliefProviderUrl`).
@@ -64,9 +65,35 @@ selection for Provincetown coastal map consumers.
   with published Railway edition `2026-12-16.5` (4 M3 basemaps, 7 M4 hosted
   assets, and 3 `#200` direct-access imagery descriptors).
 
-## Browser Mirror & Relative Import Invariant
+### `#204` — Controls, Legends, Inspector, Shareable Views & Standalone Viewer
+- **`controls.mjs`** — Seven strictly monotonic camera presets (`CAMERA_PRESETS`:
+  `north-atlantic` through `street`), dynamic layer/legend/attribution state
+  controller (`createLayerControlState`), unit conversion and formatting
+  (`convertUnit`, `formatMeasurement`, `formatDepth`), PII-stripped null-safe
+  stable-ID feature inspector (`formatInspectorFeature`), deterministic
+  overlapping click picker (`selectFeatureAtPoint`, `rankOverlappingFeatures`),
+  and XSS/prototype-pollution-safe shareable URL state codec (`encodeViewState`,
+  `decodeViewState`).
+- **`index.mjs`** — Top-level `createCatalogMap()` lifecycle controller with
+  serialized style-switch queueing (coalescing rapid clicks cleanly while
+  preserving camera, overlays, depth unit, selection, and time cursor),
+  `webglcontextlost`/`webglcontextrestored` recovery, Satellite 503/offline and
+  Terrain 404/503 vector fallback, and reduced-motion extension hooks
+  (`getWindRenderMode()`, `registerOverlayExtension()`).
+- **`browser/maps/{index.html,app.mjs,styles.css}`** — Standalone accessible
+  MapLibre GL JS `5.1.0` + `pmtiles` `4.2.1` viewer exposing `window.__mapsApp`,
+  `window.__map`, `data-wind-mode`, keyboard (`Tab`/`Escape`) and mobile
+  (`390x844`) responsive controls, and automatic local fallback canvas when
+  offline.
 
-Every `.mjs` module under `maps/client/` is mirrored byte-for-byte into
-`browser/maps/` and imports sibling modules strictly via `./` relative paths so
-GitHub Pages (`/maps/...`) and repository-root (`/browser/maps/...`) checkouts
-behave identically without a build step.
+## Mirror & Downstream Consumer Pin-Sync Policy
+
+1. Every `.mjs` module under `maps/client/` (`coords.mjs`, `resolver.mjs`,
+   `styles.mjs`, `controls.mjs`, `index.mjs`) MUST remain byte-for-byte
+   identical to its mirror under `browser/maps/`.
+2. All imports between modules MUST use strictly sibling relative paths (`./`)
+   so GitHub Pages (`/maps/index.html`) and repository-root checkouts
+   (`/browser/maps/index.html`) load identically without a build step.
+3. Downstream browser consumers (such as `Town-of-Provincetown/tools`) vendor
+   byte-identical copies of these modules together with their exact SHA-256
+   digests and source `data-catalog` `production` commit SHA in `catalog-pin.json`.

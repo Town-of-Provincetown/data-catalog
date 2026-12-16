@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Town of Provincetown — Shared MapLibre Catalog Viewer</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app-root" class="app-shell" data-wind-mode="animated">
+    <header class="top-bar">
+      <div class="brand-group">
+        <p class="brand-eyebrow">Town of Provincetown · Data Catalog Maps</p>
+        <h1 class="brand-title">Provincetown Coastal Map Viewer</h1>
+      </div>
+
+      <nav class="style-switcher" aria-label="Base map style">
+        <button type="button" class="btn btn-header" data-style="forecast" aria-pressed="true">Forecast</button>
+        <button type="button" class="btn btn-header" data-style="nautical" aria-pressed="false">Nautical</button>
+        <button type="button" class="btn btn-header" data-style="satellite" aria-pressed="false">Satellite</button>
+        <button type="button" class="btn btn-header" data-style="terrain" aria-pressed="false">Terrain</button>
+      </nav>
+
+      <div class="header-meta">
+        <span id="clock" class="time-pill" data-time="">Loading UTC…</span>
+        <button type="button" id="share-view-btn" class="btn btn-header">Share View</button>
+      </div>
+    </header>
+
+    <div id="error-panel" class="banner banner-error" role="alert" aria-live="assertive" hidden>
+      <span id="error-message">Map catalog manifest unavailable.</span>
+      <button type="button" id="retry-manifest-btn" class="btn">Retry</button>
+    </div>
+
+    <div id="degraded-banner" class="banner banner-warn" role="status" aria-live="polite" hidden>
+      <span id="degraded-message"></span>
+    </div>
+
+    <main class="workspace">
+      <aside class="sidebar" aria-label="Map controls and feature inspector">
+        <section class="panel-section" aria-labelledby="heading-presets">
+          <h2 id="heading-presets" class="panel-heading">Regional &amp; Waterfront Presets</h2>
+          <div class="preset-grid" id="preset-buttons">
+            <button type="button" class="btn" data-preset="north-atlantic" aria-pressed="false">North Atlantic</button>
+            <button type="button" class="btn" data-preset="northeast" aria-pressed="false">Northeast</button>
+            <button type="button" class="btn" data-preset="new-england" aria-pressed="false">New England</button>
+            <button type="button" class="btn" data-preset="cape-cod-bay" aria-pressed="false">Cape Cod Bay</button>
+            <button type="button" class="btn" data-preset="harbor" aria-pressed="true">Harbor</button>
+            <button type="button" class="btn" data-preset="macmillan-pier" aria-pressed="false">Pier</button>
+            <button type="button" class="btn" data-preset="street" aria-pressed="false">Street</button>
+          </div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="heading-layers">
+          <h2 id="heading-layers" class="panel-heading">Catalog Layers</h2>
+          <div class="layer-list" id="layer-toggles">
+            <label class="layer-row" for="toggle-buildings">
+              <input id="toggle-buildings" type="checkbox" data-layer="buildings" checked>
+              <span>Provincetown Buildings</span>
+            </label>
+            <label class="layer-row" for="toggle-roads">
+              <input id="toggle-roads" type="checkbox" data-layer="roads_pier" checked>
+              <span>Roads, Trails &amp; MacMillan Pier</span>
+            </label>
+            <label class="layer-row" for="toggle-nav-aids">
+              <input id="toggle-nav-aids" type="checkbox" data-layer="nav_aids" checked>
+              <span>USCG Navigation Aids</span>
+            </label>
+            <label class="layer-row" for="toggle-eelgrass">
+              <input id="toggle-eelgrass" type="checkbox" data-layer="eelgrass">
+              <span>MassDEP Eelgrass Beds</span>
+            </label>
+            <label class="layer-row" for="toggle-shorelines">
+              <input id="toggle-shorelines" type="checkbox" data-layer="historical_shorelines">
+              <span>Historical Shorelines (1933 / 1994 / 2018)</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="heading-units">
+          <h2 id="heading-units" class="panel-heading">Depth &amp; Elevation Units</h2>
+          <div class="unit-group" role="group" aria-label="Depth and elevation display units">
+            <button type="button" class="btn" data-unit="ft" aria-pressed="true">Feet (ft)</button>
+            <button type="button" class="btn" data-unit="m" aria-pressed="false">Meters (m)</button>
+          </div>
+          <div id="share-status" class="share-status" aria-live="polite"></div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="heading-legend">
+          <h2 id="heading-legend" class="panel-heading">Active Legends</h2>
+          <ul id="legend-list" class="legend-list"></ul>
+        </section>
+
+        <section class="panel-section" aria-labelledby="heading-inspector">
+          <div class="inspector-header">
+            <h2 id="heading-inspector" class="panel-heading">Feature Inspector</h2>
+            <button type="button" id="clear-inspector-btn" class="btn" aria-label="Clear selected feature">Clear</button>
+          </div>
+          <div id="inspector-panel" class="inspector-card" aria-live="polite">
+            <h3 id="inspector-title" class="inspector-title">No feature selected</h3>
+            <p id="inspector-subtitle" class="inspector-sub">Click a building, pier feature, or navigation aid on the map to inspect catalog metadata.</p>
+            <dl id="inspector-fields" class="inspector-dl"></dl>
+            <p id="inspector-warning" class="inspector-warn" hidden></p>
+          </div>
+        </section>
+      </aside>
+
+      <section class="map-stage" aria-label="Interactive Provincetown map">
+        <div id="map" class="map-canvas-host" role="region" aria-label="Interactive coastal map canvas"></div>
+        <div class="map-overlay-controls" aria-label="Map zoom controls">
+          <button type="button" id="zoom-in-btn" class="btn" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out-btn" class="btn" aria-label="Zoom out">−</button>
+        </div>
+        <footer id="attribution-bar" class="attribution-bar" aria-label="Map attribution and warnings">
+          <span id="style-warning-chip" class="warning-chip" hidden></span>
+          <span id="attribution-text">OpenStreetMap contributors · MassGIS · NOAA · Town of Provincetown</span>
+          <span id="disclaimer-text"></span>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

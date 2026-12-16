@@ -1,0 +1,208 @@
+{
+  "assets": [
+    {
+      "bounds": [
+        -70.243888,
+        42.021063,
+        -70.147373,
+        42.081014
+      ],
+      "crs": "EPSG:3857",
+      "data_kind": "static",
+      "delivery_mode": "hosted",
+      "description": "Public MassGIS building footprints with stable STRUCT_ID, LOC_ID parcel linkage, condo aggregation, shared-parcel valuation consistency, and unmatched footprint retention.",
+      "edition": "2026-12-16.1",
+      "encoding": "mvt",
+      "feature_id_field": "struct_id",
+      "format": "pmtiles",
+      "id": "local.buildings",
+      "kind": "vector",
+      "limitations": [
+        "Strict public field allowlist enforced; personal contact, mailing, and deed fields are stripped at ingestion.",
+        "Unmatched footprints without parcel overlap retain explicit null loc_id values.",
+        "Multi-building shared parcels carry identical deduplicated parcel valuation across sibling structures; deduplicate by loc_id before summing totals."
+      ],
+      "maxzoom": 16,
+      "minzoom": 12,
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.addresses"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        }
+      ],
+      "quantity": "buildings",
+      "resolution": {
+        "description": "z12-z16 MVT v2.1 vector tiles (extent 4096) derived from MassGIS Building Structures"
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "MassGIS (Bureau of Geographic Information) \u00b7 Town of Provincetown GIS",
+        "display_warning": "Public building footprints and non-personal parcel links for planning and reference only; not a legal survey.",
+        "fields": [
+          "id",
+          "struct_id",
+          "neighborhood",
+          "loc_id",
+          "addr",
+          "use_code",
+          "use_desc",
+          "zoning",
+          "year_built",
+          "stories",
+          "style",
+          "bldg_val",
+          "total_val",
+          "ground_navd88_ft",
+          "ground_min_ft",
+          "eave_ft",
+          "ridge_ft",
+          "roof_type",
+          "area_sq_ft",
+          "is_landmark",
+          "landmark_id",
+          "landmark_name",
+          "condo_units",
+          "shared_parcel_count"
+        ],
+        "license": "MassGIS Public Open Data (EOEA / Bureau of Geographic Information) \u00b7 Town of Provincetown Public GIS Record",
+        "redistribution": "permitted"
+      },
+      "sha256": "fc71f850603e399f442824c8fb24673f70cb13e199656c075c19bd29860c2430",
+      "size_bytes": 1355403,
+      "source_editions": [
+        {
+          "provider": "MassGIS (EOEA / Bureau of Geographic Information)",
+          "source": "Building_Structures FeatureServer/0 (TOWN_ID=242)",
+          "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Building_Structures/FeatureServer/0/query",
+          "vintage": "2026"
+        },
+        {
+          "provider": "MassGIS / Town of Provincetown Assessor",
+          "source": "Massachusetts_Property_Tax_Parcels FeatureServer/0 (TOWN_ID=242, public fields only)",
+          "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0/query",
+          "vintage": "FY2026"
+        },
+        {
+          "provider": "MassGIS",
+          "source": "MassGIS_Master_Address_Points FeatureServer/0 (GEOGRAPHIC_TOWN_ID=242)",
+          "url": "https://arcgisserver.digital.mass.gov/arcgisserver/rest/services/AGOL/MassGIS_Master_Address_Points/FeatureServer/0/query",
+          "vintage": "2026"
+        }
+      ],
+      "source_layers": [
+        "buildings"
+      ],
+      "synthetic": false,
+      "title": "Provincetown Public Building Footprints (MVT PMTiles z12-z16)",
+      "units": "unitless",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/local.buildings/2026-12-16.1/buildings.pmtiles",
+      "working_crs": "EPSG:2249"
+    },
+    {
+      "bounds": [
+        -70.243888,
+        42.021063,
+        -70.147373,
+        42.081014
+      ],
+      "crs": "EPSG:4326",
+      "data_kind": "static",
+      "delivery_mode": "hosted",
+      "description": "Normalized street address lookup index mapping public situs addresses and condo unit addresses to stable STRUCT_ID and parcel LOC_ID keys.",
+      "edition": "2026-12-16.1",
+      "encoding": "json",
+      "feature_id_field": "struct_id",
+      "format": "geojson",
+      "id": "local.address-index",
+      "kind": "geojson",
+      "limitations": [
+        "Duplicate street address strings across distinct parcels are disambiguated by parcel loc_id.",
+        "Personal contact, mailing, and deed fields are strictly excluded."
+      ],
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.addresses"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.parcels"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.buildings"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "property.landmarks"
+        }
+      ],
+      "quantity": "addresses",
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown GIS \u00b7 MassGIS (Bureau of Geographic Information)",
+        "display_warning": "Public situs address lookup index for reference and map navigation only.",
+        "fields": [
+          "addr",
+          "normalized_addr",
+          "struct_id",
+          "struct_ids",
+          "loc_id",
+          "lon",
+          "lat",
+          "neighborhood",
+          "use_code",
+          "is_landmark",
+          "landmark_id",
+          "landmark_name",
+          "building_count"
+        ],
+        "license": "Town of Provincetown Public GIS Record / MassGIS Public Open Data",
+        "redistribution": "permitted"
+      },
+      "sha256": "63ce758695dd669df32684a3b5fa3237615a5a9518b1bc5c3ea51c29883217fa",
+      "size_bytes": 1779158,
+      "source_editions": [
+        {
+          "provider": "MassGIS",
+          "source": "MassGIS_Master_Address_Points FeatureServer/0 (GEOGRAPHIC_TOWN_ID=242)",
+          "url": "https://arcgisserver.digital.mass.gov/arcgisserver/rest/services/AGOL/MassGIS_Master_Address_Points/FeatureServer/0/query",
+          "vintage": "2026"
+        },
+        {
+          "provider": "Town of Provincetown GIS / MassGIS",
+          "source": "Massachusetts_Property_Tax_Parcels FeatureServer/0 (public situs fields only)",
+          "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0/query",
+          "vintage": "FY2026"
+        }
+      ],
+      "synthetic": false,
+      "title": "Provincetown Public Address Lookup Index",
+      "units": "unitless",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/local.address-index/2026-12-16.1/address-lookup.json",
+      "working_crs": "EPSG:2249"
+    }
+  ],
+  "catalog_revision": "v1.0.0",
+  "description": "Public MassGIS building footprints joined via LOC_ID to non-personal parcel and address attributes, reconciling 3,300 MassGIS structures (3,282 MacMillan neighborhood buildings, 11 hero landmarks, and 7 pier-zone structures).",
+  "edition": "2026-12-16.1",
+  "manifest_id": "local-buildings",
+  "published_at": "2026-12-16T12:00:00Z",
+  "schema_version": 1,
+  "status": "published",
+  "title": "Provincetown Public Buildings, Addresses, and Parcel Links"
+}

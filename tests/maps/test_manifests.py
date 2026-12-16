@@ -1937,6 +1937,10 @@ class Iteration3HardeningTests(unittest.TestCase):
             lambda m: m.__setitem__("manifest_id", "tok" + "en" + "%25" * 17 + "3D" + secret),
         )
         make_case(
+            "nested_17x_pct_secret_in_notes",
+            lambda m: m.__setitem__("notes", "tok" + "en" + "%" + "25" * 17 + "3D" + secret),
+        )
+        make_case(
             "non_cred_dict_type_error",
             lambda m: m.__setitem__("manifest_id", {"arbitrary_key": secret}),
         )
@@ -2157,6 +2161,444 @@ class Iteration3HardeningTests(unittest.TestCase):
             "edition": "2026-12-13.1",
         }
         self.assertEqual(validate_manifest(m_prev, catalog_root=REPO_ROOT), [])
+
+
+class Iteration4RemediationTests(unittest.TestCase):
+    """Comprehensive regression tests for all 6 Iteration 3 defects and non-blocking polish."""
+
+    def _run_cli(self, *args: str, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-B", "-m", "maps.validate", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def _m6_json_grid(
+        self,
+        *,
+        asset_id: str,
+        quantity: str,
+        units: str,
+        parent_id: str = "forecast.pressure.gfs",
+        parent_edition: str = "2026-12-15.1",
+    ) -> dict[str, Any]:
+        m = _minimal_numeric_grid_manifest()
+        m["assets"][0].update(
+            {
+                "id": asset_id,
+                "format": "json",
+                "encoding": "json",
+                "quantity": quantity,
+                "units": units,
+                "nodata": None,
+                "crs": "EPSG:4326",
+                "url": f"https://maps.example.org/v1/maps/editions/{asset_id}/{parent_edition}/grid.json",
+                "parents": [{"id": parent_id, "edition": parent_edition}],
+            }
+        )
+        m["assets"][0]["grid"].update({"dtype": "float32", "byte_order": "none"})
+        del m["assets"][0]["vertical_datum"]
+        return m
+
+    def test_i4_1_m6_pressure_and_temperature_not_height_while_sea_level_is(self) -> None:
+        # 1. M6 pressure and water-surface temperature grids must NOT require vertical_datum
+        non_height_grids = [
+            ("forecast.pressure-gfs-mslp", "mean_sea_level_pressure", "hPa", "forecast.pressure.gfs"),
+            ("forecast.pressure-gfs-slp", "sea_level_pressure", "hPa", "forecast.pressure.gfs"),
+            ("forecast.ocean-wst", "water_surface_temperature", "degC", "forecast.wind.gfs"),
+        ]
+        for asset_id, qty, unit, parent_id in non_height_grids:
+            for contains_flag in (None, False):
+                with self.subTest(quantity=qty, contains_elevation_or_depth=contains_flag):
+                    m = self._m6_json_grid(
+                        asset_id=asset_id,
+                        quantity=qty,
+                        units=unit,
+                        parent_id=parent_id,
+                    )
+                    if contains_flag is not None:
+                        m["assets"][0]["contains_elevation_or_depth"] = contains_flag
+                    self.assertEqual(validate_manifest(m, catalog_root=REPO_ROOT), [])
+
+        # Building AGL height attribute on non-vertical vector asset must NOT trigger vertical_datum
+        m_bldg = _minimal_hosted_vector_manifest()
+        m_bldg["assets"][0]["quantity"] = "building_height"
+        self.assertEqual(validate_manifest(m_bldg, catalog_root=REPO_ROOT), [])
+
+        # 2. Exact sea_level variants & unambiguous height substrings STILL require vertical_datum
+        height_quantities = (
+            "sea_level",
+            "mean_sea_level",
+            "relative_sea_level",
+            "sea_level_rise",
+            "projected_sea_level_rise",
+            "sea_level_anomaly",
+            "sea_level_height",
+            "water_surface_height",
+            "water_surface_level",
+            "water_surface_elevation",
+        )
+        for qty in height_quantities:
+            with self.subTest(height_quantity=qty):
+                m_h = _minimal_hosted_vector_manifest()
+                m_h["assets"][0]["quantity"] = qty
+                errs = validate_manifest(m_h, catalog_root=REPO_ROOT)
+                self.assertTrue(any("vertical_datum" in e for e in errs), errs)
+
+                m_h_false = copy.deepcopy(m_h)
+                m_h_false["assets"][0]["contains_elevation_or_depth"] = False
+                errs_false = validate_manifest(m_h_false, catalog_root=REPO_ROOT)
+                self.assertTrue(any("contains_elevation_or_depth" in e for e in errs_false), errs_false)
+
+    def test_i4_2_unhashable_json_values_no_typeerror_api_and_cli_json(self) -> None:
+        # All 5 manifest-side unhashable frozenset vectors (covering L808, L1100, L1304, L1311, L1313, L1315)
+        cases: list[tuple[str, dict[str, Any]]] = []
+        for unhashable_name, unhashable_val in (("list", []), ("dict", {})):
+            m_redist = _minimal_hosted_vector_manifest()
+            m_redist["assets"][0]["rights"]["redistribution"] = copy.deepcopy(unhashable_val)
+            cases.append((f"rights_redistribution_{unhashable_name}", m_redist))
+
+            m_dtype = _minimal_numeric_grid_manifest()
+            m_dtype["assets"][0]["grid"]["dtype"] = copy.deepcopy(unhashable_val)
+            m_dtype["assets"][0]["grid"]["byte_order"] = "none"
+            cases.append((f"grid_dtype_{unhashable_name}", m_dtype))
+
+            for vd_key in ("datum", "units", "positive"):
+                m_vd = _minimal_numeric_grid_manifest()
+                m_vd["assets"][0]["vertical_datum"][vd_key] = copy.deepcopy(unhashable_val)
+                cases.append((f"vertical_datum_{vd_key}_{unhashable_name}", m_vd))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cli_files: list[str] = []
+            for label, manifest in cases:
+                with self.subTest(api_case=label):
+                    errs = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                    self.assertTrue(errs, f"Expected structured errors for {label}")
+
+                # Stage one CLI file per vector field (list/dict alternating)
+                if label.endswith("_list") or label == "grid_dtype_dict" or label == "vertical_datum_positive_dict":
+                    p = tmp_path / f"{label}.manifest.json"
+                    p.write_text(json.dumps(manifest), encoding="utf-8")
+                    cli_files.append(str(p))
+
+            # Run a single batched CLI --json call covering all 5 manifest crash vectors
+            proc = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", *cli_files)
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            payload = json.loads(proc.stdout)
+            self.assertFalse(payload["valid"])
+            self.assertEqual(len(payload["results"]), len(cli_files))
+            for item in payload["results"]:
+                self.assertFalse(item["valid"])
+                self.assertTrue(item["errors"])
+
+            # 6th vector: malformed catalog record with unhashable rights.redistribution=[] (L1206)
+            bad_cat = tmp_path / "bad_cat_redist"
+            rec_dir = bad_cat / "products" / "chart" / "records" / "basemap.nautical"
+            rec_dir.mkdir(parents=True)
+            rec = copy.deepcopy(
+                load_catalog_records(REPO_ROOT)[("basemap.nautical", "2026-12-14.1")]
+            )
+            rec["rights"]["redistribution"] = []
+            (rec_dir / "2026-12-14.1.json").write_text(json.dumps(rec), encoding="utf-8")
+
+            errs_cat = validate_manifest(_minimal_hosted_vector_manifest(), catalog_root=bad_cat)
+            self.assertTrue(any("unresolved rights.redistribution" in e for e in errs_cat), errs_cat)
+
+            ok_file = tmp_path / "ok_for_bad_cat.manifest.json"
+            ok_file.write_text(serialize_manifest(_minimal_hosted_vector_manifest()), encoding="utf-8")
+            proc_cat = self._run_cli("--catalog-root", str(bad_cat), "--json", str(ok_file))
+            self.assertEqual(proc_cat.returncode, 1)
+            self.assertEqual(proc_cat.stderr, "")
+            payload_cat = json.loads(proc_cat.stdout)
+            self.assertFalse(payload_cat["valid"])
+            self.assertTrue(payload_cat["results"][0]["errors"])
+
+    def test_i4_3_oversized_int_10_pow_5000_and_bounded_zoom_kind_format_errors(self) -> None:
+        huge = 10**5000
+        huge_fields: list[tuple[str, Any]] = [
+            ("minzoom", lambda m: m["assets"][0].__setitem__("minzoom", huge)),
+            ("maxzoom", lambda m: m["assets"][0].__setitem__("maxzoom", huge)),
+            ("kind", lambda m: m["assets"][0].__setitem__("kind", huge)),
+            ("format", lambda m: m["assets"][0].__setitem__("format", huge)),
+            ("quantity", lambda m: m["assets"][0].__setitem__("quantity", huge)),
+            ("size_bytes", lambda m: m["assets"][0].__setitem__("size_bytes", huge)),
+            ("bounds_0", lambda m: m["assets"][0]["bounds"].__setitem__(0, huge)),
+            ("nodata", lambda m: m["assets"][0].__setitem__("nodata", huge)),
+            ("dict_key_huge", lambda m: m.__setitem__(huge, "v")),
+            ("nested_container_huge", lambda m: m["assets"][0].__setitem__("format", {"a": huge})),
+        ]
+        for label, mutate in huge_fields:
+            with self.subTest(in_memory_huge=label):
+                m = _minimal_hosted_vector_manifest()
+                mutate(m)
+                errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                self.assertTrue(errs, f"Expected errors for {label}")
+                for err in errs:
+                    self.assertLess(len(err), 512, f"Unbounded error for {label}: len={len(err)}")
+
+        # Valid JSON files testing CLI --json bounded error output on huge format dict and 10**4000 zoom
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            m_fmt_huge = _minimal_hosted_vector_manifest()
+            m_fmt_huge["assets"][0]["format"] = {"nested": "X" * 5000}
+            del m_fmt_huge["assets"][0]["minzoom"]
+            del m_fmt_huge["assets"][0]["maxzoom"]
+            p_fmt = tmp_path / "huge_fmt.manifest.json"
+            p_fmt.write_text(json.dumps(m_fmt_huge), encoding="utf-8")
+
+            m_zoom_4000 = _minimal_hosted_vector_manifest()
+            m_zoom_4000["assets"][0]["minzoom"] = 10**4000
+            m_zoom_4000["assets"][0]["maxzoom"] = 10
+            p_zoom = tmp_path / "zoom4000.manifest.json"
+            p_zoom.write_text(json.dumps(m_zoom_4000), encoding="utf-8")
+
+            proc = self._run_cli(
+                "--catalog-root", str(REPO_ROOT), "--json", str(p_fmt), str(p_zoom)
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            self.assertNotIn("X" * 100, proc.stdout)
+            self.assertNotIn("0" * 100, proc.stdout)
+            payload = json.loads(proc.stdout)
+            self.assertFalse(payload["valid"])
+            self.assertTrue(
+                any("minzoom and maxzoom are required for tiled assets" in e for e in payload["results"][0]["errors"]),
+                payload["results"][0]["errors"],
+            )
+            self.assertTrue(
+                any("minzoom must be <= maxzoom" in e for e in payload["results"][1]["errors"]),
+                payload["results"][1]["errors"],
+            )
+
+    def test_i4_4_nul_in_path_no_crash_and_no_nul_leak(self) -> None:
+        from maps.manifest import read_utf8_file_strict
+
+        nul_file = "/tmp/foo\x00bar.json"
+        nul_cat = "/tmp/cat\x00root"
+
+        with self.assertRaises(ManifestLoadError) as ctx_read:
+            read_utf8_file_strict(nul_file)
+        self.assertNotIn("\x00", str(ctx_read.exception))
+
+        with self.assertRaises(ManifestLoadError) as ctx_schema:
+            load_schema(nul_file)
+        self.assertNotIn("\x00", str(ctx_schema.exception))
+
+        with self.assertRaises(ManifestLoadError) as ctx_cat:
+            load_catalog_records(nul_cat)
+        self.assertNotIn("\x00", str(ctx_cat.exception))
+
+        # find_catalog_root skips NUL path cleanly without raising ValueError
+        found = find_catalog_root(nul_cat)
+        if found is not None:
+            self.assertNotIn("\x00", str(found))
+
+        errs_file = validate_manifest_file(nul_file, catalog_root=REPO_ROOT)
+        self.assertTrue(errs_file)
+        for err in errs_file:
+            self.assertNotIn("\x00", err)
+
+        errs_cat = validate_manifest(_minimal_hosted_vector_manifest(), catalog_root=nul_cat)
+        self.assertTrue(errs_cat)
+        for err in errs_cat:
+            self.assertNotIn("\x00", err)
+
+    def test_i4_5_zero_echo_semantic_errors_and_dotted_credential_keys(self) -> None:
+        secret = "ProbeSecret" + "Iter4Leak888"
+        payloads = (
+            "tok" + "en: ' " + secret + "'",
+            "sec" + "ret=" + secret,
+            "Bearer " + secret,
+            "BAD!" + secret,
+        )
+
+        # Build cases covering all 9 semantic error sites + unsupported tile template token
+        semantic_cases: list[tuple[str, dict[str, Any]]] = []
+        for idx, val in enumerate(payloads):
+            m_crs = _minimal_hosted_vector_manifest()
+            m_crs["assets"][0]["crs"] = val
+            semantic_cases.append((f"crs_{idx}", m_crs))
+
+            m_wcrs = _minimal_hosted_vector_manifest()
+            m_wcrs["assets"][0]["working_crs"] = val
+            semantic_cases.append((f"working_crs_{idx}", m_wcrs))
+
+            m_ed = _minimal_hosted_vector_manifest()
+            m_ed["edition"] = val
+            semantic_cases.append((f"manifest_edition_{idx}", m_ed))
+
+            m_sup = _minimal_hosted_vector_manifest()
+            m_sup["supersedes"] = {"manifest_id": "old-manifest", "edition": val}
+            semantic_cases.append((f"supersedes_edition_{idx}", m_sup))
+
+            m_aed = _minimal_hosted_vector_manifest()
+            m_aed["assets"][0]["edition"] = val
+            semantic_cases.append((f"asset_edition_{idx}", m_aed))
+
+            m_fmt = _minimal_hosted_vector_manifest()
+            m_fmt["assets"][0]["format"] = val
+            semantic_cases.append((f"asset_format_{idx}", m_fmt))
+
+            m_dup = _minimal_hosted_vector_manifest()
+            m_dup["assets"][0]["id"] = val
+            m_dup["assets"].append(copy.deepcopy(m_dup["assets"][0]))
+            semantic_cases.append((f"dup_asset_id_{idx}", m_dup))
+
+            m_grid = _minimal_numeric_grid_manifest()
+            m_grid["assets"][0]["grid"]["dtype"] = val
+            semantic_cases.append((f"grid_dtype_{idx}", m_grid))
+
+            m_vd = _minimal_numeric_grid_manifest()
+            m_vd["assets"][0]["vertical_datum"]["datum"] = val
+            semantic_cases.append((f"vdatum_datum_{idx}", m_vd))
+
+            m_qty = _minimal_numeric_grid_manifest()
+            m_qty["assets"][0]["quantity"] = val
+            m_qty["assets"][0]["contains_elevation_or_depth"] = False
+            semantic_cases.append((f"contains_false_qty_{idx}", m_qty))
+
+        # Also unsupported tile template placeholder with arbitrary sentinel
+        m_tpl = _minimal_direct_imagery_manifest()
+        m_tpl["assets"][0]["url"] = (
+            "https://tiles.example.org/tiles/{z}/{x}/{y}/{" + secret + "}.png"
+        )
+        semantic_cases.append(("tile_tpl_sentinel", m_tpl))
+
+        # Dotted & expanded credential keys (api.key, auth.token, client.secret, bearer.token, x.api.key, secret.key)
+        cred_keys = (
+            "api" + ".key",
+            "auth" + ".token",
+            "client" + ".secret",
+            "bearer" + ".token",
+            "x.api" + ".key",
+            "secret" + ".key",
+        )
+        for ck in cred_keys:
+            m_ck = _minimal_hosted_vector_manifest()
+            m_ck[ck] = secret
+            semantic_cases.append((f"cred_key_{ck}", m_ck))
+
+        # True 17-deep nested percent-encoding in free-text notes fails closed with exact message
+        m_notes_17x = _minimal_hosted_vector_manifest()
+        m_notes_17x["notes"] = "tok" + "en" + "%" + "25" * 17 + "3D" + secret
+        errs_17x = validate_manifest(m_notes_17x, catalog_root=REPO_ROOT)
+        self.assertTrue(any("excessive nested percent-encoding" in e for e in errs_17x), errs_17x)
+        for err in errs_17x:
+            self.assertNotIn(secret, err)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cli_sample_files: list[str] = []
+            for label, manifest in semantic_cases:
+                with self.subTest(case=label):
+                    errs = validate_manifest(manifest, catalog_root=REPO_ROOT)
+                    self.assertTrue(errs, f"Expected errors for {label}")
+                    for err in errs:
+                        self.assertNotIn(secret, err, f"Leaked in API ({label}): {err}")
+
+                    p = tmp_path / f"{label}.manifest.json"
+                    p.write_text(json.dumps(manifest), encoding="utf-8")
+                    file_errs = validate_manifest_file(p, catalog_root=REPO_ROOT)
+                    self.assertTrue(file_errs)
+                    for err in file_errs:
+                        self.assertNotIn(secret, err, f"Leaked in file ({label}): {err}")
+
+                    if label.endswith("_0") or label in ("tile_tpl_sentinel", "cred_key_api.key", "cred_key_auth.token"):
+                        cli_sample_files.append(str(p))
+
+            # Verify zero echo in both CLI human stderr and CLI --json stdout across representative files
+            proc_h = self._run_cli("--catalog-root", str(REPO_ROOT), *cli_sample_files)
+            self.assertEqual(proc_h.returncode, 1)
+            self.assertNotIn(secret, proc_h.stdout)
+            self.assertNotIn(secret, proc_h.stderr)
+
+            proc_j = self._run_cli("--catalog-root", str(REPO_ROOT), "--json", *cli_sample_files)
+            self.assertEqual(proc_j.returncode, 1)
+            self.assertEqual(proc_j.stderr, "")
+            self.assertNotIn(secret, proc_j.stdout)
+            payload_j = json.loads(proc_j.stdout)
+            self.assertFalse(payload_j["valid"])
+
+    def test_i4_6_tile_subdomain_expansion_and_matrix_param_bucket_isolation(self) -> None:
+        bypass_direct_urls = (
+            "https://map-candidate{s}.t3.storageapi.dev/{z}/{x}/{y}.png",
+            "https://map-re{s}tricted.t3.storageapi.dev/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/maps/map-candidate{s}/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/maps/map-re{s}tricted/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/maps/map-candidate%7Bs%7D/{z}/{x}/{y}.png",
+            "https://tiles.example.org/v1/map-restricted;a=b/{z}/{x}/{y}.png",
+            "https://tiles.example.org/v1/map-restricted%3Ba=b/{z}/{x}/{y}.png",
+            "https://maps.provincetown-ma.gov/v1/maps/map-restricted{r}/{z}/{x}/{y}.png",
+        )
+        for url in bypass_direct_urls:
+            with self.subTest(rejected_direct_url=url):
+                m = _minimal_direct_imagery_manifest()
+                m["assets"][0]["url"] = url
+                errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                self.assertTrue(errs, f"Expected bucket isolation rejection for {url}")
+
+        # Hosted matrix-parameterized restricted/candidate and ..;a=b traversal also rejected
+        for hosted_url in (
+            "https://maps.example.org/v1/restricted;a=b/layer.pmtiles",
+            "https://maps.example.org/v1/restricted%3Ba=b/layer.pmtiles",
+            "https://maps.example.org/v1/candidate;x=1/layer.pmtiles",
+            "https://maps.example.org/v1/..;a=b/layer.pmtiles",
+        ):
+            with self.subTest(rejected_hosted_url=hosted_url):
+                m_h = _minimal_hosted_vector_manifest()
+                m_h["assets"][0]["url"] = hosted_url
+                self.assertTrue(validate_manifest(m_h, catalog_root=REPO_ROOT))
+
+        # Legitimate {s} direct tile templates remain accepted
+        for valid_url in (
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://tiles{s}.example.org/{z}/{x}/{y}.png",
+        ):
+            with self.subTest(valid_direct_url=valid_url):
+                m_ok = _minimal_direct_imagery_manifest()
+                m_ok["assets"][0]["url"] = valid_url
+                self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+    def test_i4_7_iana_non_global_ips_and_dotted_length_unit_aliases(self) -> None:
+        # 1. IANA non-globally-reachable IPv4/IPv6 prefixes rejected
+        for ip_url in (
+            "https://192.88.99.1/v1/a.pmtiles",
+            "https://[2001:20::1]/v1/a.pmtiles",
+            "https://[2001:30::1]/v1/a.pmtiles",
+        ):
+            with self.subTest(iana_ip=ip_url):
+                m = _minimal_hosted_vector_manifest()
+                m["assets"][0]["url"] = ip_url
+                errs = validate_manifest(m, catalog_root=REPO_ROOT)
+                self.assertTrue(any("non-global IP" in e for e in errs), errs)
+
+        # 2. Dotted & short ftUS aliases match ftUS and fail m; dm/decimeters fail m
+        for ftus_alias in ("ft.us", "us.survey.ft", "us_ft", "us-ft", "usft", "sft"):
+            with self.subTest(ftus_ok=ftus_alias):
+                m_ok = _minimal_numeric_grid_manifest()
+                m_ok["assets"][0]["units"] = ftus_alias
+                m_ok["assets"][0]["vertical_datum"]["units"] = "ftUS"
+                self.assertEqual(validate_manifest(m_ok, catalog_root=REPO_ROOT), [])
+
+            with self.subTest(ftus_mismatch=ftus_alias):
+                m_bad = _minimal_numeric_grid_manifest()
+                m_bad["assets"][0]["units"] = ftus_alias
+                m_bad["assets"][0]["vertical_datum"]["units"] = "m"
+                errs = validate_manifest(m_bad, catalog_root=REPO_ROOT)
+                self.assertTrue(any("vertical_datum.units" in e for e in errs), errs)
+
+        for dm_alias in ("dm", "decimeter", "decimeters", "decimetre", "decimetres"):
+            with self.subTest(dm_mismatch=dm_alias):
+                m_dm = _minimal_numeric_grid_manifest()
+                m_dm["assets"][0]["units"] = dm_alias
+                m_dm["assets"][0]["vertical_datum"]["units"] = "m"
+                errs = validate_manifest(m_dm, catalog_root=REPO_ROOT)
+                self.assertTrue(any("vertical_datum.units" in e for e in errs), errs)
 
 
 if __name__ == "__main__":

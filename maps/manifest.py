@@ -49,6 +49,9 @@ HEIGHT_QUANTITIES: frozenset[str] = frozenset(
         "sounding",
         "surge",
         "height",
+        "sea_level",
+        "mean_sea_level",
+        "relative_sea_level",
     }
 )
 
@@ -65,11 +68,19 @@ LENGTH_UNIT_ALIASES: dict[str, str] = {
     "feet": "ft",
     "ftus": "ftUS",
     "ft_us": "ftUS",
+    "us_ft": "ftUS",
+    "usft": "ftUS",
+    "sft": "ftUS",
     "us_survey_ft": "ftUS",
     "us_survey_foot": "ftUS",
     "us_survey_feet": "ftUS",
     "survey_foot": "ftUS",
     "survey_feet": "ftUS",
+    "dm": "dm",
+    "decimeter": "dm",
+    "decimeters": "dm",
+    "decimetre": "dm",
+    "decimetres": "dm",
     "cm": "cm",
     "centimeter": "cm",
     "centimeters": "cm",
@@ -113,9 +124,7 @@ def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            if SAFE_DUP_KEY_RE.fullmatch(key) and not PRIVATE.search(key):
-                raise ManifestLoadError(f"Duplicate JSON object key: {key!r}")
-            raise ManifestLoadError("Duplicate JSON object key detected (redacted)")
+            raise ManifestLoadError("Duplicate JSON object key detected")
         result[key] = value
     return result
 
@@ -127,7 +136,7 @@ def _reject_constant(token: str) -> Any:
 def _parse_finite_float(token: str) -> float:
     value = float(token)
     if not math.isfinite(value):
-        raise ManifestLoadError(f"Non-finite JSON float is forbidden: {token!r}")
+        raise ManifestLoadError("Non-finite JSON float is forbidden")
     return value
 
 
@@ -154,8 +163,14 @@ def parse_json_strict(text: str, source: str = "<string>") -> Any:
         raise ManifestLoadError(f"{source}: invalid JSON value ({exc})") from exc
 
 
+def _has_nul_in_path(path: Path | str) -> bool:
+    return "\0" in str(path)
+
+
 def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES) -> str:
     """Read a regular, non-symlink UTF-8 file up to max_bytes without NUL bytes."""
+    if _has_nul_in_path(path):
+        raise ManifestLoadError("Invalid path: NUL byte is not allowed")
     if isinstance(path, str) and not path.strip():
         raise ManifestLoadError("<file>: file path cannot be empty")
     file_path = Path(path)
@@ -179,6 +194,8 @@ def read_utf8_file_strict(path: Path | str, max_bytes: int = MAX_MANIFEST_BYTES)
         raise ManifestLoadError(
             f"Unable to read file ({exc.strerror or type(exc).__name__})"
         ) from exc
+    except ValueError as exc:
+        raise ManifestLoadError("Invalid file path") from exc
     if len(raw) > max_bytes:
         raise ManifestLoadError(f"{label}: file size {len(raw)} exceeds limit of {max_bytes} bytes")
     if b"\x00" in raw:
@@ -222,49 +239,57 @@ def _load_schema_cached(resolved_path: Path) -> dict[str, Any]:
 
 def load_schema(schema_path: Path | str = MANIFEST_SCHEMA_PATH) -> dict[str, Any]:
     """Load the map manifest JSON Schema (cached by resolved path)."""
+    if _has_nul_in_path(schema_path):
+        raise ManifestLoadError("Invalid path: NUL byte is not allowed")
     try:
         resolved = Path(schema_path).resolve()
     except OSError as exc:
         raise ManifestLoadError(
             f"Unable to read file ({exc.strerror or type(exc).__name__})"
         ) from exc
+    except ValueError as exc:
+        raise ManifestLoadError("Invalid path: NUL byte is not allowed") from exc
     return _load_schema_cached(resolved)
 
 
 def _is_full_catalog_root(directory: Path) -> bool:
+    if _has_nul_in_path(directory):
+        return False
     try:
         return (directory / "products").is_dir() and (
             directory / "schemas" / "v1" / "record.schema.json"
         ).is_file()
-    except OSError:
+    except (OSError, ValueError):
         return False
 
 
 def _is_catalog_root(directory: Path) -> bool:
+    if _has_nul_in_path(directory):
+        return False
     try:
         return (directory / "products").is_dir() or (
             directory / "releases" / "v1" / "index.json"
         ).is_file()
-    except OSError:
+    except (OSError, ValueError):
         return False
 
 
 def find_catalog_root(start: Path | str | None = None) -> Path | None:
     """Locate the enclosing data-catalog root directory, if present."""
     seeds: list[Path] = []
-    if start is not None:
+    if start is not None and not _has_nul_in_path(start):
         try:
             resolved = Path(start).resolve()
             seeds.append(resolved if resolved.is_dir() else resolved.parent)
-        except OSError:
+        except (OSError, ValueError):
             pass
     try:
         seeds.append(Path.cwd().resolve())
-    except OSError:
+    except (OSError, ValueError):
         pass
     try:
         seeds.append(DEFAULT_CATALOG_ROOT.resolve())
-    except OSError:
+    except (OSError, ValueError):
         pass
 
     for seed in seeds:
@@ -283,6 +308,8 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
 
     Never falls back to another directory if the provided catalog_root is missing or invalid.
     """
+    if _has_nul_in_path(catalog_root):
+        raise ManifestLoadError("Invalid path: NUL byte is not allowed")
     if isinstance(catalog_root, str) and not catalog_root.strip():
         raise ManifestLoadError("Catalog root path cannot be empty or whitespace")
     root = Path(catalog_root)
@@ -293,6 +320,8 @@ def load_catalog_records(catalog_root: Path | str) -> dict[tuple[str, str], dict
         raise ManifestLoadError(
             f"Unable to read file ({exc.strerror or type(exc).__name__})"
         ) from exc
+    except ValueError as exc:
+        raise ManifestLoadError("Invalid path: NUL byte is not allowed") from exc
     if not root_is_dir:
         raise ManifestLoadError(f"Catalog root is not a directory: {root_label}")
 

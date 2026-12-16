@@ -9,6 +9,7 @@ import ipaddress
 import json
 import math
 import re
+import string
 import sys
 from pathlib import Path
 from typing import Any
@@ -55,11 +56,15 @@ TEMPLATE_TOKEN_RE = re.compile(r"\{([^{}]*)\}")
 
 MAX_PERCENT_DECODE_ROUNDS = 16
 ALLOWED_TEMPLATE_TOKENS: frozenset[str] = frozenset({"z", "x", "y", "-y", "r", "ratio", "s"})
+_SUBDOMAIN_SUBSTITUTIONS: tuple[str, ...] = ("", *string.ascii_lowercase, *string.digits)
 FORBIDDEN_HOST_SUFFIXES: tuple[str, ...] = (".localhost", ".local", ".internal", ".lan")
 FORBIDDEN_BUCKET_LABELS: frozenset[str] = frozenset({"map-candidates", "map-restricted"})
 FORBIDDEN_HOSTED_HOST_LABELS: frozenset[str] = FORBIDDEN_BUCKET_LABELS
 FORBIDDEN_HOSTED_SEGMENTS: frozenset[str] = frozenset(
     {"candidate", "candidates", "map-candidates", "restricted", "map-restricted"}
+)
+FORBIDDEN_IPV4_NETWORKS: tuple[ipaddress.IPv4Network, ...] = (
+    ipaddress.IPv4Network("192.88.99.0/24"),
 )
 IPV6_GLOBAL_UNICAST = ipaddress.IPv6Network("2000::/3")
 FORBIDDEN_IPV6_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
@@ -69,6 +74,8 @@ FORBIDDEN_IPV6_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
     ipaddress.IPv6Network("64:ff9b:1::/48"),
     ipaddress.IPv6Network("::ffff:0:0/96"),
     ipaddress.IPv6Network("::ffff:0:0:0/96"),
+    ipaddress.IPv6Network("2001:20::/28"),
+    ipaddress.IPv6Network("2001:30::/28"),
 )
 ALLOWED_FORMATS_BY_KIND: dict[str, frozenset[str]] = {
     "vector": frozenset({"pmtiles", "xyz"}),
@@ -76,6 +83,11 @@ ALLOWED_FORMATS_BY_KIND: dict[str, frozenset[str]] = {
     "numeric_grid": frozenset({"int16-grid", "uint8-grid", "float32-grid", "json", "terrarium"}),
     "geojson": frozenset({"geojson"}),
 }
+ALLOWED_KINDS: frozenset[str] = frozenset(ALLOWED_FORMATS_BY_KIND.keys())
+ALLOWED_FORMATS: frozenset[str] = frozenset().union(*ALLOWED_FORMATS_BY_KIND.values())
+ALLOWED_DTYPES: frozenset[str] = frozenset(
+    {"int8", "uint8", "int16", "uint16", "int32", "uint32", "float32", "float64"}
+)
 FORMAT_TO_DTYPE: dict[str, str] = {
     "int16-grid": "int16",
     "uint8-grid": "uint8",
@@ -87,6 +99,16 @@ MULTI_BYTE_DTYPES: frozenset[str] = frozenset(
 ALLOWED_VERTICAL_DATUMS: frozenset[str] = frozenset({"NAVD88", "MLLW", "MLW", "LMSL", "MSL"})
 ALLOWED_VERTICAL_POSITIVE: frozenset[str] = frozenset({"up", "down"})
 ALLOWED_REDISTRIBUTION: frozenset[str] = frozenset({"permitted", "prohibited", "conditional"})
+CATALOG_ACCESS_VALUES: frozenset[str] = frozenset(
+    {"public", "reference-only", "restricted", "internal", "private", "unknown"}
+)
+CATALOG_STATUS_VALUES: frozenset[str] = frozenset(
+    {"approved", "candidate", "excluded", "superseded", "draft", "deprecated", "unknown"}
+)
+CATALOG_REVIEW_VALUES: frozenset[str] = frozenset({"approved", "pending", "rejected", "unknown"})
+CATALOG_REDIST_VALUES: frozenset[str] = frozenset(
+    {"permitted", "prohibited", "conditional", "unknown"}
+)
 
 HEIGHT_ID_KEYWORDS: tuple[str, ...] = (
     "elevation",
@@ -127,10 +149,14 @@ HEIGHT_QUANTITY_SUBSTRINGS: tuple[str, ...] = (
     "water_level",
     "wave_height",
     "flood_reach",
-    "sea_level",
     "tide_height",
     "tidal_height",
-    "water_surface",
+    "sea_level_rise",
+    "sea_level_anomaly",
+    "sea_level_height",
+    "water_surface_height",
+    "water_surface_level",
+    "water_surface_elevation",
 )
 
 CREDENTIAL_KEY_NAMES: frozenset[str] = frozenset(
@@ -145,6 +171,10 @@ CREDENTIAL_KEY_NAMES: frozenset[str] = frozenset(
         "access_" + "token",
         "auth_" + "token",
         "private_" + "key",
+        "client_" + "secret",
+        "bearer_" + "token",
+        "x_api_" + "key",
+        "secret_" + "key",
     }
 )
 
@@ -220,7 +250,7 @@ def _has_private_content(text: str) -> bool:
 
 
 def _scrub(message: str) -> str:
-    if _has_private_content(message):
+    if "\0" in message or _has_private_content(message):
         return "privacy: possible private path, credential, or PII detected (redacted)"
     return message
 
@@ -235,12 +265,38 @@ def _safe_repr(value: Any) -> str:
         if _has_private_content(rendered):
             return "'<redacted>'"
         return rendered
-    rendered = repr(value)
+    if _is_strict_int(value) and value.bit_length() > 1024:
+        return "'<oversized-int>'"
+    try:
+        rendered = repr(value)
+    except (ValueError, RecursionError):
+        return "'<oversized-value>'"
     if _has_private_content(rendered):
         return "'<redacted>'"
     if len(rendered) > 128:
         return "'<truncated>'"
     return rendered
+
+
+def _normalize_credential_key(key: str) -> str:
+    return re.sub(r"[\s._-]+", "_", key.strip().lower()).strip("_")
+
+
+def _safe_sort_str(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    if _is_strict_int(value):
+        return "<oversized-int>" if value.bit_length() > 1024 else str(value)
+    try:
+        return str(value)
+    except (ValueError, RecursionError):
+        return "<oversized-value>"
+
+
+def _format_catalog_enum(value: Any, allowed: frozenset[str]) -> str:
+    if isinstance(value, str) and value in allowed:
+        return repr(value)
+    return "<invalid>"
 
 
 def _is_pii_field_name(name: Any) -> bool:
@@ -276,7 +332,10 @@ def _is_global_unicast_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address
         or getattr(address, "is_site_local", False)
     ):
         return False
-    if isinstance(address, ipaddress.IPv6Address):
+    if isinstance(address, ipaddress.IPv4Address):
+        if any(address in net for net in FORBIDDEN_IPV4_NETWORKS):
+            return False
+    elif isinstance(address, ipaddress.IPv6Address):
         if (
             address not in IPV6_GLOBAL_UNICAST
             or address.scope_id is not None
@@ -298,7 +357,7 @@ def _is_global_unicast_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address
 def _canonical_length_unit(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
-    norm = re.sub(r"[\s-]+", "_", value.strip().lower())
+    norm = re.sub(r"[\s.-]+", "_", value.strip().lower())
     return LENGTH_UNIT_ALIASES.get(norm)
 
 
@@ -324,8 +383,11 @@ def _is_height_quantity(normalized_quantity: str | None) -> bool:
 def _format_json_path(parts: list[Any] | tuple[Any, ...]) -> str:
     out = "$"
     for part in parts:
-        if isinstance(part, int):
-            out += f"[{part}]"
+        if _is_strict_int(part):
+            if part.bit_length() > 1024:
+                out += "[<oversized-int>]"
+            else:
+                out += f"[{part}]"
         elif isinstance(part, str) and (
             part in ("<redacted>", "<non-str-key>")
             or (SAFE_DUP_KEY_RE.fullmatch(part) and not _has_private_content(part))
@@ -352,7 +414,7 @@ def _format_schema_error(err: Any) -> str:
                         isinstance(k, str)
                         and SAFE_DUP_KEY_RE.fullmatch(k)
                         and not _has_private_content(k)
-                        and re.sub(r"[\s-]+", "_", k.strip().lower()) not in CREDENTIAL_KEY_NAMES
+                        and _normalize_credential_key(k) not in CREDENTIAL_KEY_NAMES
                     )
                     else "<redacted>"
                     for k in extras
@@ -457,9 +519,22 @@ def _has_path_traversal(raw_path: str, decoded_path: str | None = None) -> bool:
         if "\\" in candidate:
             return True
         segments = candidate.split("/")
-        if any(seg == ".." for seg in segments):
+        if any(seg.split(";", 1)[0] == ".." for seg in segments):
             return True
     return False
+
+
+def _expand_tile_subdomain_candidates(text: str, allow_tile_templates: bool) -> list[str]:
+    candidates = [text]
+    if allow_tile_templates:
+        if "{s}" in text:
+            for sub in _SUBDOMAIN_SUBSTITUTIONS:
+                candidates.append(text.replace("{s}", sub))
+        if "{r}" in text:
+            for existing in list(candidates):
+                if "{r}" in existing:
+                    candidates.append(existing.replace("{r}", ""))
+    return candidates
 
 
 def _validate_public_url(
@@ -539,11 +614,16 @@ def _validate_public_url(
 
     # Town-specific restricted/candidate storage bucket isolation applies to ALL URLs.
     if host_norm:
+        bucket_host_hit = False
         for lbl in (lbl for lbl in host_norm.split(".") if lbl):
-            if any(bucket in lbl for bucket in FORBIDDEN_BUCKET_LABELS):
-                errors.append(
-                    f"{path_prefix}: url: URLs cannot reference restricted or candidate storage bucket hostname"
-                )
+            for cand in _expand_tile_subdomain_candidates(lbl, allow_tile_templates):
+                if any(bucket in cand for bucket in FORBIDDEN_BUCKET_LABELS):
+                    errors.append(
+                        f"{path_prefix}: url: URLs cannot reference restricted or candidate storage bucket hostname"
+                    )
+                    bucket_host_hit = True
+                    break
+            if bucket_host_hit:
                 break
 
     decoded_path, path_converged = _decode_path_fully(parsed.path)
@@ -558,18 +638,25 @@ def _validate_public_url(
             f"{path_prefix}: url: percent-decoded control characters or NUL bytes are forbidden"
         )
 
-    raw_segments = [seg.lower() for seg in parsed.path.split("/") if seg]
-    decoded_segments = [seg.lower() for seg in decoded_path.split("/") if seg]
+    raw_segments = [seg.split(";", 1)[0].lower() for seg in parsed.path.split("/") if seg]
+    decoded_segments = [seg.split(";", 1)[0].lower() for seg in decoded_path.split("/") if seg]
     seen_bucket_seg = False
     for seg_list in (raw_segments, decoded_segments):
         if seen_bucket_seg:
             break
         for seg in seg_list:
-            if seg in FORBIDDEN_BUCKET_LABELS:
-                errors.append(
-                    f"{path_prefix}: url: URLs cannot reference restricted or candidate storage bucket segment {seg!r}"
+            for cand in _expand_tile_subdomain_candidates(seg, allow_tile_templates):
+                matched_bucket = next(
+                    (bucket for bucket in FORBIDDEN_BUCKET_LABELS if bucket in cand),
+                    None,
                 )
-                seen_bucket_seg = True
+                if matched_bucket is not None:
+                    errors.append(
+                        f"{path_prefix}: url: URLs cannot reference restricted or candidate storage bucket segment {matched_bucket!r}"
+                    )
+                    seen_bucket_seg = True
+                    break
+            if seen_bucket_seg:
                 break
 
     if _has_path_traversal(parsed.path, decoded_path):
@@ -613,10 +700,7 @@ def _validate_crs_code(code: Any, path_prefix: str, errors: list[str]) -> None:
         return
     match = CRS_RE.fullmatch(code)
     if not match:
-        if len(code) > 64:
-            errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>'")
-        else:
-            errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>', got {_safe_repr(code)}")
+        errors.append(f"{path_prefix}: crs: expected 'EPSG:<code>'")
         return
     digits = match.group(1)
     if len(digits) > 9:
@@ -626,11 +710,11 @@ def _validate_crs_code(code: Any, path_prefix: str, errors: list[str]) -> None:
         epsg_int = int(digits)
         crs = CRS.from_epsg(epsg_int)
     except (CRSError, ValueError, OverflowError):
-        errors.append(f"{path_prefix}: crs: unknown EPSG code {_safe_repr(code)}")
+        errors.append(f"{path_prefix}: crs: unknown EPSG code {code!r}")
         return
     if not (crs.is_geographic or crs.is_projected):
         errors.append(
-            f"{path_prefix}: crs: {_safe_repr(code)} must be a horizontal geographic or projected CRS"
+            f"{path_prefix}: crs: {code!r} must be a horizontal geographic or projected CRS"
         )
 
 
@@ -652,7 +736,7 @@ def _pre_schema_walk(root: Any, errors: list[str]) -> list[str]:
                     errors.append(f"{path_str}: type: object keys must be strings")
                     children.append((value, [*path, "<non-str-key>"]))
                     continue
-                norm_key = re.sub(r"[\s-]+", "_", key.strip().lower())
+                norm_key = _normalize_credential_key(key)
                 key_non_converging = "%" in key and not _decode_path_fully(key)[1]
                 if "\0" in key:
                     privacy_errors.append(f"{path_str}: privacy: NUL byte detected in object key")
@@ -801,13 +885,23 @@ def _validate_grid(asset: dict[str, Any], path_prefix: str, errors: list[str]) -
     fmt = asset.get("format")
     expected_dtype = FORMAT_TO_DTYPE.get(fmt) if isinstance(fmt, str) else None
     if expected_dtype is not None and dtype != expected_dtype:
+        if isinstance(dtype, str) and dtype in ALLOWED_DTYPES:
+            errors.append(
+                f"{path_prefix}.grid.dtype: format {fmt!r} requires dtype {expected_dtype!r}, "
+                f"got {dtype!r}"
+            )
+        else:
+            errors.append(
+                f"{path_prefix}.grid.dtype: format {fmt!r} requires dtype {expected_dtype!r}"
+            )
+    if (
+        fmt not in ("json", "terrarium")
+        and isinstance(dtype, str)
+        and dtype in MULTI_BYTE_DTYPES
+        and byte_order == "none"
+    ):
         errors.append(
-            f"{path_prefix}.grid.dtype: format {_safe_repr(fmt)} requires dtype {expected_dtype!r}, "
-            f"got {_safe_repr(dtype)}"
-        )
-    if fmt not in ("json", "terrarium") and dtype in MULTI_BYTE_DTYPES and byte_order == "none":
-        errors.append(
-            f"{path_prefix}.grid.byte_order: multi-byte binary dtype {_safe_repr(dtype)} "
+            f"{path_prefix}.grid.byte_order: multi-byte binary dtype {dtype!r} "
             f"cannot use byte_order 'none'"
         )
 
@@ -909,22 +1003,27 @@ def _validate_asset(
 
     asset_id = asset.get("id")
     if isinstance(asset_id, str):
-        if not ASSET_ID_RE.fullmatch(asset_id):
+        id_valid_format = bool(ASSET_ID_RE.fullmatch(asset_id))
+        if not id_valid_format:
             errors.append(
                 f"{prefix}.id: must match ^[a-z0-9][a-z0-9._-]{{1,80}}$ without trailing newline"
             )
         if ".." in asset_id:
             errors.append(f"{prefix}.id: '..' path traversal sequence is forbidden in asset ID")
         if asset_id in seen_ids:
-            errors.append(f"{prefix}.id: duplicate asset id {_safe_repr(asset_id)}")
+            if id_valid_format and not _has_private_content(asset_id):
+                errors.append(f"{prefix}.id: duplicate asset id {asset_id!r}")
+            else:
+                errors.append(f"{prefix}.id: duplicate asset id")
         else:
             seen_ids.add(asset_id)
 
     edition = asset.get("edition")
     if isinstance(edition, str) and not _is_valid_edition_date(edition):
-        errors.append(
-            f"{prefix}.edition: invalid calendar date or format in edition {_safe_repr(edition)}"
-        )
+        if EDITION_RE.fullmatch(edition) and len(edition) <= 32:
+            errors.append(f"{prefix}.edition: invalid calendar date in edition {edition!r}")
+        else:
+            errors.append(f"{prefix}.edition: invalid calendar date or format in edition")
 
     kind = asset.get("kind")
     fmt = asset.get("format")
@@ -934,9 +1033,14 @@ def _validate_asset(
     if isinstance(kind, str) and isinstance(fmt, str):
         allowed_formats = ALLOWED_FORMATS_BY_KIND.get(kind)
         if allowed_formats is not None and fmt not in allowed_formats:
-            errors.append(
-                f"{prefix}.format: format {_safe_repr(fmt)} is incompatible with kind {_safe_repr(kind)}"
-            )
+            if fmt in ALLOWED_FORMATS:
+                errors.append(
+                    f"{prefix}.format: format {fmt!r} is incompatible with kind {kind!r}"
+                )
+            else:
+                errors.append(
+                    f"{prefix}.format: format is incompatible with kind {kind!r}"
+                )
 
     # Bounds
     if "bounds" in asset:
@@ -947,7 +1051,15 @@ def _validate_asset(
     has_min = "minzoom" in asset
     has_max = "maxzoom" in asset
     if zoom_required and (not has_min or not has_max):
-        errors.append(f"{prefix}: zoom: minzoom and maxzoom are required for {kind}/{fmt}")
+        if (
+            isinstance(kind, str)
+            and kind in ALLOWED_KINDS
+            and isinstance(fmt, str)
+            and fmt in ALLOWED_FORMATS
+        ):
+            errors.append(f"{prefix}: zoom: minzoom and maxzoom are required for {kind}/{fmt}")
+        else:
+            errors.append(f"{prefix}: zoom: minzoom and maxzoom are required for tiled assets")
     if has_min != has_max:
         errors.append(f"{prefix}: zoom: minzoom and maxzoom must be specified together")
     if has_min and has_max:
@@ -955,9 +1067,14 @@ def _validate_asset(
         if not _is_strict_int(minz) or not _is_strict_int(maxz):
             errors.append(f"{prefix}: zoom: minzoom and maxzoom must be strict integers (not bool)")
         elif not (0 <= minz <= maxz <= 24):
-            errors.append(
-                f"{prefix}: zoom: require 0 <= minzoom ({minz}) <= maxzoom ({maxz}) <= 24"
-            )
+            if -1000 <= minz <= 1000 and -1000 <= maxz <= 1000:
+                errors.append(
+                    f"{prefix}: zoom: require 0 <= minzoom ({minz}) <= maxzoom ({maxz}) <= 24"
+                )
+            else:
+                errors.append(
+                    f"{prefix}: zoom: minzoom must be <= maxzoom and within [0, 24]"
+                )
 
     if "tile_size" in asset:
         ts = asset["tile_size"]
@@ -976,8 +1093,8 @@ def _validate_asset(
 
     if isinstance(url, str) and parsed_url is not None:
         decoded_path, _ = _decode_path_fully(parsed_url.path)
-        raw_segments = [seg.lower() for seg in parsed_url.path.split("/") if seg]
-        decoded_segments = [seg.lower() for seg in decoded_path.split("/") if seg]
+        raw_segments = [seg.split(";", 1)[0].lower() for seg in parsed_url.path.split("/") if seg]
+        decoded_segments = [seg.split(";", 1)[0].lower() for seg in decoded_path.split("/") if seg]
         if delivery_mode == "hosted":
             seen_bad_seg = False
             for seg_list in (raw_segments, decoded_segments):
@@ -1005,16 +1122,8 @@ def _validate_asset(
             if unbalanced:
                 errors.append(f"{prefix}.url: unbalanced or nested braces in tile template")
             if unknown_tokens_set:
-                safe_tokens = sorted(
-                    {
-                        t
-                        if (SAFE_TOKEN_RE.fullmatch(t) and not _has_private_content(t))
-                        else "<redacted>"
-                        for t in unknown_tokens_set
-                    }
-                )
                 errors.append(
-                    f"{prefix}.url: unsupported tile template placeholder(s): {safe_tokens}"
+                    f"{prefix}.url: unsupported tile template placeholder(s) detected"
                 )
             url_without_fragment = url.split("#", 1)[0]
             raw_token_set = set(TEMPLATE_TOKEN_RE.findall(url_without_fragment))
@@ -1024,7 +1133,7 @@ def _validate_asset(
                 and ("y" in raw_token_set or "-y" in raw_token_set)
             ):
                 errors.append(
-                    f"{prefix}.url: direct {_safe_repr(fmt)} tile URL must include {{z}}, {{x}}, and {{y}} (or {{-y}})"
+                    f"{prefix}.url: direct {fmt!r} tile URL must include {{z}}, {{x}}, and {{y}} (or {{-y}})"
                 )
 
     # Hosted & direct integrity checks
@@ -1097,7 +1206,7 @@ def _validate_asset(
         if rights.get("access") != "public":
             errors.append(f"{prefix}.rights.access: public map manifests require rights.access == 'public'")
         redistribution = rights.get("redistribution")
-        if redistribution not in ALLOWED_REDISTRIBUTION:
+        if not isinstance(redistribution, str) or redistribution not in ALLOWED_REDISTRIBUTION:
             errors.append(
                 f"{prefix}.rights.redistribution: must be one of permitted, prohibited, conditional"
             )
@@ -1147,10 +1256,10 @@ def _validate_asset(
             if not isinstance(p_id, str) or not isinstance(p_ed, str):
                 continue
             parent_format_ok = True
-            if not PARENT_ID_RE.fullmatch(p_id):
+            if len(p_id) > 128 or not PARENT_ID_RE.fullmatch(p_id):
                 errors.append(f"{prefix}.parents[{p_idx}].id: invalid catalog parent ID format")
                 parent_format_ok = False
-            if not PARENT_EDITION_RE.fullmatch(p_ed):
+            if len(p_ed) > 64 or not PARENT_EDITION_RE.fullmatch(p_ed):
                 errors.append(
                     f"{prefix}.parents[{p_idx}].edition: invalid catalog parent edition format"
                 )
@@ -1186,32 +1295,37 @@ def _validate_asset(
             if p_access != "public":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: restricted or non-public catalog parent "
-                    f"{p_id}@{p_ed} (rights.access={_safe_repr(p_access)}) is forbidden in public manifests"
+                    f"{p_id}@{p_ed} (rights.access={_format_catalog_enum(p_access, CATALOG_ACCESS_VALUES)}) "
+                    f"is forbidden in public manifests"
                 )
             if p_status != "approved":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: catalog parent {p_id}@{p_ed} has status="
-                    f"{_safe_repr(p_status)}; only 'approved' parents are allowed in public manifests"
+                    f"{_format_catalog_enum(p_status, CATALOG_STATUS_VALUES)}; "
+                    f"only 'approved' parents are allowed in public manifests"
                 )
             if p_review != "approved":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: catalog parent {p_id}@{p_ed} has rights.review="
-                    f"{_safe_repr(p_review)}; only 'approved' parents are allowed"
+                    f"{_format_catalog_enum(p_review, CATALOG_REVIEW_VALUES)}; "
+                    f"only 'approved' parents are allowed"
                 )
             if p_dist_kind == "metadata":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: metadata-only catalog parent {p_id}@{p_ed} "
                     f"cannot back a public map asset"
                 )
-            if p_redist not in ALLOWED_REDISTRIBUTION:
+            if not isinstance(p_redist, str) or p_redist not in ALLOWED_REDISTRIBUTION:
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: catalog parent {p_id}@{p_ed} has unresolved "
-                    f"rights.redistribution={_safe_repr(p_redist)}; cannot publish public map asset"
+                    f"rights.redistribution={_format_catalog_enum(p_redist, CATALOG_REDIST_VALUES)}; "
+                    f"cannot publish public map asset"
                 )
             if delivery_mode == "hosted" and p_redist != "permitted":
                 errors.append(
                     f"{prefix}.parents[{p_idx}]: delivery_mode 'hosted' is forbidden for catalog "
-                    f"parent {p_id}@{p_ed} with rights.redistribution={_safe_repr(p_redist)}"
+                    f"parent {p_id}@{p_ed} with rights.redistribution="
+                    f"{_format_catalog_enum(p_redist, CATALOG_REDIST_VALUES)}"
                 )
             if delivery_mode == "direct" and isinstance(rights, dict):
                 asset_redist = rights.get("redistribution")
@@ -1271,7 +1385,7 @@ def _validate_asset(
     ):
         errors.append(
             f"{prefix}.contains_elevation_or_depth: cannot be false on a terrarium, "
-            f"height/depth quantity ({_safe_repr(quantity)}), height/elevation numeric_grid, "
+            f"height/depth quantity, height/elevation numeric_grid, "
             f"or length-unit asset referencing a vertical catalog parent"
         )
 
@@ -1301,20 +1415,28 @@ def _validate_asset(
         )
 
     if isinstance(vdatum, dict):
-        if vdatum.get("datum") not in ALLOWED_VERTICAL_DATUMS:
+        vd_datum = vdatum.get("datum")
+        if not isinstance(vd_datum, str) or vd_datum not in ALLOWED_VERTICAL_DATUMS:
             errors.append(
-                f"{prefix}.vertical_datum.datum: unsupported datum {_safe_repr(vdatum.get('datum'))}"
+                f"{prefix}.vertical_datum.datum: unsupported datum "
+                f"(must be one of NAVD88, MLLW, MLW, LMSL, MSL)"
             )
         if not _is_known(vdatum.get("epoch")):
             errors.append(f"{prefix}.vertical_datum.epoch: epoch must be a known, non-placeholder string")
         vd_units = vdatum.get("units")
-        if vd_units not in LENGTH_UNITS:
+        if not isinstance(vd_units, str) or vd_units not in LENGTH_UNITS:
             errors.append(f"{prefix}.vertical_datum.units: must be one of m, ft, ftUS")
-        if vdatum.get("positive") not in ALLOWED_VERTICAL_POSITIVE:
+        vd_positive = vdatum.get("positive")
+        if not isinstance(vd_positive, str) or vd_positive not in ALLOWED_VERTICAL_POSITIVE:
             errors.append(f"{prefix}.vertical_datum.positive: must be 'up' or 'down'")
-        if units_is_length and vd_units in LENGTH_UNITS and canonical_unit != vd_units:
+        if (
+            units_is_length
+            and isinstance(vd_units, str)
+            and vd_units in LENGTH_UNITS
+            and canonical_unit != vd_units
+        ):
             errors.append(
-                f"{prefix}.vertical_datum.units: asset units ({_safe_repr(units)}) must match "
+                f"{prefix}.vertical_datum.units: asset units ({canonical_unit!r}) must match "
                 f"vertical_datum.units ({vd_units!r})"
             )
 
@@ -1350,10 +1472,18 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
         try:
             schema_errors = sorted(
                 validator.iter_errors(data),
-                key=lambda err: ([str(p) for p in err.path], err.validator, err.message),
+                key=lambda err: (
+                    [_safe_sort_str(p) for p in err.path],
+                    err.validator,
+                    _safe_sort_str(err.message),
+                ),
             )
         except RecursionError:
             errors.append("$: schema: manifest nesting depth exceeds safe limit")
+        except ValueError:
+            errors.append(
+                "$: schema: manifest contains numeric value exceeding safe conversion limits"
+            )
         else:
             for err in schema_errors:
                 jpath = _format_json_path(list(err.path))
@@ -1378,7 +1508,10 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
 
     edition = data.get("edition")
     if isinstance(edition, str) and not _is_valid_edition_date(edition):
-        errors.append(f"$.edition: invalid calendar date or format in edition {_safe_repr(edition)}")
+        if EDITION_RE.fullmatch(edition) and len(edition) <= 32:
+            errors.append(f"$.edition: invalid calendar date in edition {edition!r}")
+        else:
+            errors.append("$.edition: invalid calendar date or format in edition")
 
     published_at = data.get("published_at")
     if isinstance(published_at, str) and _parse_utc_timestamp(published_at) is None:
@@ -1396,9 +1529,10 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
                 errors.append("$.supersedes.manifest_id: '..' path traversal sequence is forbidden")
         sup_ed = supersedes.get("edition")
         if isinstance(sup_ed, str) and not _is_valid_edition_date(sup_ed):
-            errors.append(
-                f"$.supersedes.edition: invalid calendar date or format in edition {_safe_repr(sup_ed)}"
-            )
+            if EDITION_RE.fullmatch(sup_ed) and len(sup_ed) <= 32:
+                errors.append(f"$.supersedes.edition: invalid calendar date in edition {sup_ed!r}")
+            else:
+                errors.append("$.supersedes.edition: invalid calendar date or format in edition")
         if "sha256" in supersedes and supersedes["sha256"] is not None:
             sup_sha = supersedes["sha256"]
             if not isinstance(sup_sha, str) or not SHA256_RE.fullmatch(sup_sha):
@@ -1418,7 +1552,9 @@ def validate_manifest(data: Any, catalog_root: Path | str | None = None) -> list
     # 4. Catalog parent records loading
     catalog_records: dict[tuple[str, str], dict[str, Any]] | None = None
     if catalog_root is not None:
-        if isinstance(catalog_root, str) and not catalog_root.strip():
+        if "\0" in str(catalog_root):
+            errors.append("$: catalog: Invalid path: NUL byte is not allowed")
+        elif isinstance(catalog_root, str) and not catalog_root.strip():
             errors.append("$: catalog: Catalog root path cannot be empty or whitespace")
         else:
             try:
@@ -1457,6 +1593,8 @@ def _validate_manifest_file_with_count(
     path: Path | str, catalog_root: Path | str | None = None
 ) -> tuple[list[str], int | None]:
     """Validate a manifest file once and also return its asset count when valid."""
+    if "\0" in str(path):
+        return ["$: load: Invalid path: NUL byte is not allowed"], None
     if isinstance(path, str) and not path.strip():
         return ["$: load: <file>: file path cannot be empty"], None
     file_path = Path(path)
@@ -1477,7 +1615,7 @@ def _validate_manifest_file_with_count(
     if resolved_root is None:
         try:
             start_dir: Path | None = file_path.resolve().parent
-        except OSError:
+        except (OSError, ValueError):
             start_dir = None
         resolved_root = find_catalog_root(start=start_dir)
 

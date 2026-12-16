@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import copy
+import email.message
+import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 from maps.builders.imagery import (
     EOX_ASSET_ID,
@@ -18,8 +22,10 @@ from maps.builders.imagery import (
     build_imagery,
     build_imagery_manifest,
     resolve_imagery_source,
+    verify_imagery_endpoints,
     verify_waterfront_landmarks,
 )
+from maps.builders.imagery.builder import _probe_single_tile_url
 from maps.validate import validate_manifest, validate_manifest_file
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -198,6 +204,94 @@ class ImageryTransitionAndFallbackTests(unittest.TestCase):
             self.assertIs(policy["delivery_policy"]["railway_hosting_allowed"], False)
             self.assertIs(policy["water_plane_caveat"]["is_tide_gauge"], False)
             self.assertEqual(policy["water_plane_caveat"]["quantity"], "imagery")
+
+    def test_probe_single_tile_url_closes_http_error_and_handles_network_errors(self) -> None:
+        # 200 OK JPEG probe
+        class _FakeResp:
+            status = 200
+
+            def __init__(self) -> None:
+                self.headers = email.message.Message()
+                self.headers["Content-Type"] = "image/jpeg"
+                self.headers["Access-Control-Allow-Origin"] = "*"
+                self.headers["Cache-Control"] = "public, max-age=3600"
+
+            def read(self) -> bytes:
+                return b"\xff\xd8\xff\xe0TESTJPEG"
+
+            def __enter__(self) -> _FakeResp:
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResp()):
+            ok_probe = _probe_single_tile_url(
+                "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/10/377/312.jpg",
+                timeout=5.0,
+                origin="https://town-of-provincetown.github.io",
+            )
+        self.assertEqual(ok_probe["status"], 200)
+        self.assertEqual(ok_probe["image_format_detected"], "jpeg")
+        self.assertIs(ok_probe["tiles_stored_locally"], False)
+
+        # HTTPError (503 and 404): verify response fp is closed in finally block (zero leaked FDs)
+        for code in (404, 503):
+            fp = io.BytesIO(b"error body")
+            hdrs = email.message.Message()
+            hdrs["Content-Type"] = "text/plain"
+            err = urllib.error.HTTPError("https://example.invalid/tile.jpg", code, "Err", hdrs, fp)
+            with mock.patch("urllib.request.urlopen", side_effect=err):
+                res = _probe_single_tile_url(
+                    "https://example.invalid/tile.jpg",
+                    timeout=5.0,
+                    origin="https://town-of-provincetown.github.io",
+                )
+            self.assertEqual(res["status"], code)
+            self.assertIs(res["tiles_stored_locally"], False)
+            self.assertTrue(fp.closed, f"HTTPError({code}) response stream must be closed")
+
+        # Network errors (URLError, TimeoutError, OSError) return structured status=None dict
+        for exc_obj, expected_type in (
+            (urllib.error.URLError("DNS failure"), "URLError"),
+            (TimeoutError("timed out"), "TimeoutError"),
+            (OSError("network unreachable"), "OSError"),
+        ):
+            with mock.patch("urllib.request.urlopen", side_effect=exc_obj):
+                res = _probe_single_tile_url(
+                    "https://example.invalid/tile.jpg",
+                    timeout=5.0,
+                    origin="https://town-of-provincetown.github.io",
+                )
+            self.assertIsNone(res["status"])
+            self.assertEqual(res["error_type"], expected_type)
+            self.assertTrue(len(res["error"]) > 0)
+            self.assertIs(res["tiles_stored_locally"], False)
+
+    def test_verify_imagery_endpoints_marks_degraded_on_timeout_without_crashing(self) -> None:
+        mf = build_imagery_manifest()
+        with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("upstream timeout")):
+            report = verify_imagery_endpoints(mf, timeout=1.0)
+        self.assertEqual(report["status"], "degraded")
+        self.assertIs(report["all_expected_statuses_matched"], False)
+        self.assertIs(report["tiles_cached_or_mirrored"], False)
+        self.assertEqual(len(report["probes"]), 5)
+        for probe in report["probes"].values():
+            self.assertIsNone(probe["status"])
+            self.assertEqual(probe["error_type"], "TimeoutError")
+            self.assertIs(probe["tiles_stored_locally"], False)
+
+    def test_checked_in_imagery_policy_matches_manifest_and_prohibits_hosting(self) -> None:
+        policy = json.loads((IMAGERY_DIR / "imagery_policy.json").read_text(encoding="utf-8"))
+        mf = json.loads((IMAGERY_DIR / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIs(policy["delivery_policy"]["railway_hosting_allowed"], False)
+        self.assertIs(policy["delivery_policy"]["server_mirroring_allowed"], False)
+        self.assertIs(policy["water_plane_caveat"]["is_tide_gauge"], False)
+        self.assertIs(policy["live_endpoint_verification"]["tiles_cached_or_mirrored"], False)
+        self.assertEqual(
+            [p["asset_id"] for p in policy["providers"]],
+            [a["id"] for a in mf["assets"]],
+        )
 
 
 if __name__ == "__main__":

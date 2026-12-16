@@ -501,7 +501,3 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m maps.builders.imagery \
   --mode live \
   --out-dir /tmp/ptown-imagery-out
 ```
-
-
-
-

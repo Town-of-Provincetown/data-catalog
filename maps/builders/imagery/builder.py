@@ -502,11 +502,25 @@ def _probe_single_tile_url(url: str, *, timeout: float, origin: str) -> dict[str
                 "tiles_stored_locally": False,
             }
     except urllib.error.HTTPError as err:
+        try:
+            return {
+                "url": url,
+                "status": int(err.code),
+                "content_type": err.headers.get("Content-Type") if err.headers else None,
+                "access_control_allow_origin": (
+                    err.headers.get("Access-Control-Allow-Origin") if err.headers else None
+                ),
+                "tiles_stored_locally": False,
+            }
+        finally:
+            err.close()
+    except (urllib.error.URLError, TimeoutError, OSError) as err:
+        reason = getattr(err, "reason", err)
         return {
             "url": url,
-            "status": int(err.code),
-            "content_type": err.headers.get("Content-Type") if err.headers else None,
-            "access_control_allow_origin": err.headers.get("Access-Control-Allow-Origin") if err.headers else None,
+            "status": None,
+            "error_type": type(err).__name__,
+            "error": str(reason),
             "tiles_stored_locally": False,
         }
 

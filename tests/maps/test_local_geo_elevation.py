@@ -244,6 +244,93 @@ class RasterCodecsAndInt16NodataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode_geotiff_float32(bad_comp)
 
+        # DEF-2: zero or negative TileWidth, TileLength, and RowsPerStrip must raise ValueError
+        # (never ZeroDivisionError and never silently returning an all-NaN array)
+        bad_tile_w = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 4)),
+                (257, 4, 1, struct.pack("<I", 4)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 1)),
+                (277, 3, 1, struct.pack("<H", 1)),
+                (322, 4, 1, struct.pack("<I", 0)),
+                (323, 4, 1, struct.pack("<I", 2)),
+                (324, 4, 1, struct.pack("<I", 0)),
+                (325, 4, 1, struct.pack("<I", 0)),
+                (339, 3, 1, struct.pack("<H", 3)),
+            ],
+            b"",
+        )
+        with self.assertRaises(ValueError):
+            decode_geotiff_float32(bad_tile_w)
+
+        bad_tile_h = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 4)),
+                (257, 4, 1, struct.pack("<I", 4)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 1)),
+                (277, 3, 1, struct.pack("<H", 1)),
+                (322, 4, 1, struct.pack("<I", 2)),
+                (323, 4, 1, struct.pack("<I", 0)),
+                (324, 4, 1, struct.pack("<I", 0)),
+                (325, 4, 1, struct.pack("<I", 0)),
+                (339, 3, 1, struct.pack("<H", 3)),
+            ],
+            b"",
+        )
+        with self.assertRaises(ValueError):
+            decode_geotiff_float32(bad_tile_h)
+
+        bad_rps_zero = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 4)),
+                (257, 4, 1, struct.pack("<I", 4)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 1)),
+                (273, 4, 1, struct.pack("<I", 0)),
+                (277, 3, 1, struct.pack("<H", 1)),
+                (278, 4, 1, struct.pack("<I", 0)),
+                (279, 4, 1, struct.pack("<I", 0)),
+                (339, 3, 1, struct.pack("<H", 3)),
+            ],
+            b"",
+        )
+        with self.assertRaises(ValueError):
+            decode_geotiff_float32(bad_rps_zero)
+
+        bad_rps_neg = _build_tiff(
+            [
+                (256, 4, 1, struct.pack("<I", 4)),
+                (257, 4, 1, struct.pack("<I", 4)),
+                (258, 3, 1, struct.pack("<H", 32)),
+                (259, 3, 1, struct.pack("<H", 1)),
+                (273, 4, 1, struct.pack("<I", 0)),
+                (277, 3, 1, struct.pack("<H", 1)),
+                (278, 9, 1, struct.pack("<i", -1)),  # SLONG -1
+                (279, 4, 1, struct.pack("<I", 0)),
+                (339, 3, 1, struct.pack("<H", 3)),
+            ],
+            b"",
+        )
+        with self.assertRaises(ValueError):
+            decode_geotiff_float32(bad_rps_neg)
+
+    def test_encode_int16_grid_clamps_extreme_finite_values_without_int64_overflow(self) -> None:
+        # DEF-5: finite values exceeding int64 range must clamp to +32767/-32767 without sign inversion
+        src = np.array([1e20, -1e20, -655.36, 655.36, np.nan, np.inf, -np.inf], dtype=np.float64)
+        raw = encode_int16_grid(src)
+        self.assertEqual(
+            list(struct.unpack("<7h", raw)),
+            [32767, -32767, -32767, 32767, -32768, -32768, -32768],
+        )
+        dec = decode_int16_grid(raw)
+        self.assertAlmostEqual(float(dec[0]), 655.34, places=2)
+        self.assertAlmostEqual(float(dec[1]), -655.34, places=2)
+        self.assertAlmostEqual(float(dec[2]), -655.34, places=2)
+        self.assertAlmostEqual(float(dec[3]), 655.34, places=2)
+        self.assertTrue(all(math.isnan(float(v)) for v in dec[4:]))
+
 
 class ElevationBuilderAndCheckedInArtifactsTests(unittest.TestCase):
     """Test deterministic offline build, PMTiles v3 readback, QA reports, and #191 validator gates."""
@@ -498,6 +585,59 @@ class ElevationBuilderAndCheckedInArtifactsTests(unittest.TestCase):
         self.assertLess(float(np.nanmin(hd)), 0.0)
         self.assertGreater(float(np.nanmax(hd)), 0.0)
         self.assertLessEqual(float(np.nanmax(hd)), 100.0)
+
+    def test_partial_and_full_nodata_harbor_bathy_serializes_without_nan_json_crash(self) -> None:
+        # DEF-1: partial-nodata harbor_bathy.bin masking buoy_g3 (and all-nodata harbor_bathy.bin)
+        # must serialize cleanly via json.dumps(..., allow_nan=False) with elev_navd88_ft: None.
+        with tempfile.TemporaryDirectory(prefix="test_199_hb_nodata_") as tmp:
+            fake_mac = Path(tmp) / "fake_mac"
+            (fake_mac / "marine").mkdir(parents=True)
+            (fake_mac / "terrain" / "lod0").mkdir(parents=True)
+            (fake_mac / "terrain" / "lod0" / "lod0_r0_c0.bin").write_bytes(
+                encode_int16_grid(np.full((257, 257), -10.0, dtype=np.float64))
+            )
+
+            # (a) Partial nodata covering buoy_g3 slice [80:160, 140:220]
+            hb_partial = np.full((256, 256), -18.5, dtype=np.float64)
+            hb_partial[80:160, 140:220] = np.nan
+            (fake_mac / "marine" / "harbor_bathy.bin").write_bytes(encode_int16_grid(hb_partial))
+
+            out_partial = Path(tmp) / "out_partial"
+            build_elevation(
+                catalog_root=ROOT,
+                out_dir=out_partial,
+                mode="offline",
+                source_dir=fake_mac,
+                minzoom=12,
+                maxzoom=12,
+            )
+            qa_partial = json.loads((out_partial / "qa_report.json").read_text(encoding="utf-8"))
+            by_id = {st["id"]: st for st in qa_partial["harbor_seabed"]["seabed_samples"]}
+            self.assertIsNone(by_id["buoy_g3"]["elev_navd88_ft"])
+            self.assertEqual(qa_partial["harbor_seabed"]["nodata_count"], 80 * 80)
+            self.assertAlmostEqual(qa_partial["harbor_seabed"]["min_navd88_ft"], -18.5, places=2)
+            self.assertAlmostEqual(qa_partial["harbor_seabed"]["max_navd88_ft"], -18.5, places=2)
+
+            # (b) All-nodata harbor_bathy.bin must guard empty hb_valid cleanly
+            hb_all_nd = np.full((256, 256), np.nan, dtype=np.float64)
+            (fake_mac / "marine" / "harbor_bathy.bin").write_bytes(encode_int16_grid(hb_all_nd))
+
+            out_all = Path(tmp) / "out_all"
+            res_all = build_elevation(
+                catalog_root=ROOT,
+                out_dir=out_all,
+                mode="offline",
+                source_dir=fake_mac,
+                minzoom=12,
+                maxzoom=12,
+            )
+            qa_all = json.loads((out_all / "qa_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(qa_all["harbor_seabed"]["nodata_count"], 256 * 256)
+            self.assertIsNone(qa_all["harbor_seabed"]["min_navd88_ft"])
+            self.assertIsNone(qa_all["harbor_seabed"]["max_navd88_ft"])
+            self.assertEqual(res_all["harbor_range_navd88_ft"], [None, None])
+            for st in qa_all["harbor_seabed"]["seabed_samples"]:
+                self.assertIsNone(st["elev_navd88_ft"])
 
 
 if __name__ == "__main__":

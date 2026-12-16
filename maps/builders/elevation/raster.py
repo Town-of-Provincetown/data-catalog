@@ -294,8 +294,7 @@ def encode_int16_grid(
     arr = np.asarray(elev_ft, dtype=np.float64)
     mask = ~np.isfinite(arr)
     safe = np.where(mask, 0.0, arr)
-    quant = np.rint((safe - float(offset)) / float(scale)).astype(np.int64)
-    quant = np.clip(quant, -32767, 32767)
+    quant = np.clip(np.rint((safe - float(offset)) / float(scale)), -32767.0, 32767.0).astype(np.int64)
     out = np.where(mask, int(nodata), quant).astype("<i2")
     return out.tobytes()
 
@@ -484,6 +483,8 @@ def decode_geotiff_float32(data: bytes) -> tuple[np.ndarray, dict[int, Any]]:
             raise ValueError("Tiled GeoTIFF missing TileWidth, TileLength, or TileByteCounts")
         tw = int(tags[322])
         th = int(tags[323])
+        if tw < 1 or th < 1:
+            raise ValueError(f"Invalid GeoTIFF tile dimensions: {tw}x{th}")
         offsets = _as_int_seq(tags[324])
         counts = _as_int_seq(tags[325])
         if len(offsets) != len(counts):
@@ -519,6 +520,8 @@ def decode_geotiff_float32(data: bytes) -> tuple[np.ndarray, dict[int, Any]]:
         if 279 not in tags:
             raise ValueError("Stripped GeoTIFF missing StripByteCounts (279)")
         rps = int(tags.get(278, height))
+        if rps < 1:
+            raise ValueError(f"Invalid GeoTIFF RowsPerStrip: {rps}")
         offsets = _as_int_seq(tags[273])
         counts = _as_int_seq(tags[279])
         if len(offsets) != len(counts):

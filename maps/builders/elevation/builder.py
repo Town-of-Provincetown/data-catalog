@@ -1376,8 +1376,8 @@ def build_elevation(
         nodata=INT16_NODATA,
     )
     hb_valid = harbor_roundtrip[np.isfinite(harbor_roundtrip)]
-    hb_min_ft = round(float(np.min(hb_valid)), 2)
-    hb_max_ft = round(float(np.max(hb_valid)), 2)
+    hb_min_ft: float | None = round(float(np.min(hb_valid)), 2) if hb_valid.size > 0 else None
+    hb_max_ft: float | None = round(float(np.max(hb_valid)), 2) if hb_valid.size > 0 else None
     hb_nodata_count = int(np.sum(~np.isfinite(harbor_roundtrip)))
 
     # Bounds in WGS84 computed via verified pyproj + us_noaa_nehpgn.tif
@@ -1487,7 +1487,7 @@ def build_elevation(
                 "id": st["id"],
                 "name": st["name"],
                 "lonlat": [st["lon"], st["lat"]],
-                "elev_navd88_ft": round(hb_val, 2),
+                "elev_navd88_ft": round(hb_val, 2) if math.isfinite(hb_val) else None,
                 "expected_navd88_ft": st["expected_navd88_ft"],
                 "live_noaa_cudem_ft": round(live_noaa_ft, 2) if live_noaa_ft is not None else None,
                 "delta_vs_live_noaa_ft": diff_vs_noaa,

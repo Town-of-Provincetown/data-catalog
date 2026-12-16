@@ -148,13 +148,26 @@ function displayUnitLabel(unit) {
   return norm || String(unit || '');
 }
 
+function toStrictFiniteNumber(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    return Number.isFinite(num) ? num : null;
+  }
+  return null;
+}
+
 /**
  * Convert numeric measurements across distance (`m`, `ft`, `ftUS`), speed
  * (`kt`, `mph`, `m/s`), and pressure (`hPa`, `inHg`).
  */
 export function convertUnit(value, fromUnit, toUnit) {
-  const num = Number(value);
-  if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
+  const num = toStrictFiniteNumber(value);
+  if (num === null) {
     return null;
   }
   const from = normalizeUnit(fromUnit);
@@ -232,7 +245,7 @@ export function createLayerControlState({ layers = [], activeStyle = DEFAULT_STY
 
   function notify() {
     const snapshot = controller.getState();
-    for (const cb of listeners) {
+    for (const cb of Array.from(listeners)) {
       cb(snapshot);
     }
   }
@@ -335,8 +348,8 @@ export function createLayerControlState({ layers = [], activeStyle = DEFAULT_STY
 export const createControlsController = createLayerControlState;
 export const createLegendModel = createLayerControlState;
 
-// Dynamically assembled PII key filter mirroring EXTENDED_PII_KEY_RE without
-// embedding raw sensitive identifiers verbatim.
+// Dynamically assembled PII key & value filters mirroring maps/validate.py
+// without embedding raw sensitive identifiers verbatim.
 const PII_KEY_RE = new RegExp(
   '^(?:' +
     [
@@ -345,19 +358,36 @@ const PII_KEY_RE = new RegExp(
       'owner2',
       'owner' + '_name',
       'owner' + '_addr',
-      'mail_addr',
-      'mailing_addr',
-      'mailing_address',
+      'owner' + '_address',
+      'own_addr\\d*',
+      'own_co',
+      'own_city',
+      'own_state',
+      'own_zip',
+      'mailing_addr(?:ess)?',
+      'mail_addr\\d*',
       'mail_address',
+      'mail_city',
+      'mail_state',
+      'mail_zip',
+      'email',
+      'email_addr(?:ess)?',
+      'personal' + '_email',
+      'phone',
+      'phone_number',
+      'cell' + '_phone',
+      'home' + '_phone',
+      'mobile' + '_phone',
+      'work' + '_phone',
+      'telephone',
+      's' + 'sn',
+      'social_security' + '_number',
+      'tax' + '_id',
       'licensee',
       'holder',
       'issued_to',
       'permittee',
       'applicant_name',
-      'home' + '_phone',
-      'personal' + '_email',
-      's' + 'sn',
-      'social_security' + '_number',
       'mooring_holder',
       'vessel_owner',
     ].join('|') +
@@ -365,14 +395,38 @@ const PII_KEY_RE = new RegExp(
   'i',
 );
 
-function sanitizeDisplayValue(val, fallback = 'Not available') {
-  if (val === null || val === undefined) return fallback;
+const PII_EMAIL_VAL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+const PII_SSN_VAL_RE = /(?:^|\D)\d{3}-\d{2}-\d{4}(?:\D|$)/;
+
+function normalizePropertyKey(key) {
+  return String(key || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s.-]+/g, '_');
+}
+
+function isPiiPropertyKey(key) {
+  return PII_KEY_RE.test(normalizePropertyKey(key));
+}
+
+function containsPiiValue(val) {
+  if (typeof val !== 'string') return false;
+  return PII_EMAIL_VAL_RE.test(val) || PII_SSN_VAL_RE.test(val);
+}
+
+function trimmedStringOrNull(val) {
+  if (val === null || val === undefined) return null;
   if (typeof val === 'number') {
-    return Number.isFinite(val) ? String(val) : fallback;
+    return Number.isFinite(val) ? String(val) : null;
   }
   const str = String(val).trim();
-  if (!str || /^(?:undefined|nan)$/i.test(str)) return fallback;
+  if (!str || /^(?:undefined|nan)$/i.test(str)) return null;
   return str;
+}
+
+function sanitizeDisplayValue(val, fallback = 'Not available') {
+  const trimmed = trimmedStringOrNull(val);
+  return trimmed !== null ? trimmed : fallback;
 }
 
 function inferFeatureKind(feature, props) {
@@ -435,7 +489,7 @@ export function formatInspectorFeature(feature, options = {}) {
   const rawProps = feature.properties && typeof feature.properties === 'object' ? feature.properties : {};
   const props = {};
   for (const [k, v] of Object.entries(rawProps)) {
-    if (PII_KEY_RE.test(k)) continue;
+    if (isPiiPropertyKey(k)) continue;
     props[k] = v;
   }
 
@@ -453,20 +507,24 @@ export function formatInspectorFeature(feature, options = {}) {
   let subtitle = kind.replace(/_/g, ' ');
 
   if (kind === 'building') {
-    title = props.landmark_name
-      ? sanitizeDisplayValue(props.landmark_name)
-      : props.addr
-        ? sanitizeDisplayValue(props.addr)
+    const landmarkName = trimmedStringOrNull(props.landmark_name);
+    const addrVal = trimmedStringOrNull(props.addr);
+    const locIdVal = trimmedStringOrNull(props.loc_id);
+    const useDescVal = trimmedStringOrNull(props.use_desc);
+    title = landmarkName
+      ? landmarkName
+      : addrVal
+        ? addrVal
         : `Building ${stableId || ''}`.trim();
-    subtitle = props.use_desc ? sanitizeDisplayValue(props.use_desc) : 'Building Footprint';
+    subtitle = useDescVal || 'Building Footprint';
     fields.push({ label: 'Structure ID', value: sanitizeDisplayValue(props.struct_id ?? stableId) });
     fields.push({
       label: 'Address',
-      value: props.addr ? sanitizeDisplayValue(props.addr) : 'Unmatched (no street address linked)',
+      value: addrVal || 'Unmatched (no street address linked)',
     });
     fields.push({
       label: 'Parcel Link (LOC_ID)',
-      value: props.loc_id ? sanitizeDisplayValue(props.loc_id) : 'Unmatched (no parcel link)',
+      value: locIdVal || 'Unmatched (no parcel link)',
     });
     if (props.ground_navd88_ft !== undefined && props.ground_navd88_ft !== null) {
       fields.push({
@@ -474,14 +532,20 @@ export function formatInspectorFeature(feature, options = {}) {
         value: formatMeasurement(props.ground_navd88_ft, 'ft', unit, { decimals: 2 }),
       });
     }
-    if (props.year_built) fields.push({ label: 'Year Built', value: sanitizeDisplayValue(props.year_built) });
-    if (props.condo_units) fields.push({ label: 'Condo Units', value: sanitizeDisplayValue(props.condo_units) });
-    if (props.shared_parcel_count > 1) {
+    if (trimmedStringOrNull(props.year_built)) {
+      fields.push({ label: 'Year Built', value: sanitizeDisplayValue(props.year_built) });
+    }
+    if (trimmedStringOrNull(props.condo_units)) {
+      fields.push({ label: 'Condo Units', value: sanitizeDisplayValue(props.condo_units) });
+    }
+    if (Number(props.shared_parcel_count) > 1) {
       fields.push({ label: 'Structures on Parcel', value: sanitizeDisplayValue(props.shared_parcel_count) });
     }
   } else if (kind === 'pier') {
-    title = props.name ? sanitizeDisplayValue(props.name) : `MacMillan Pier (${stableId || 'segment'})`;
-    subtitle = props.category ? sanitizeDisplayValue(props.category) : 'MacMillan Pier Geometry';
+    const pierName = trimmedStringOrNull(props.name);
+    const pierCategory = trimmedStringOrNull(props.category);
+    title = pierName || `MacMillan Pier (${stableId || 'segment'})`;
+    subtitle = pierCategory || 'MacMillan Pier Geometry';
     fields.push({ label: 'Feature ID', value: sanitizeDisplayValue(props.id ?? stableId) });
     if (props.station_ft !== undefined && props.station_ft !== null) {
       fields.push({
@@ -496,12 +560,19 @@ export function formatInspectorFeature(feature, options = {}) {
       });
     }
   } else if (kind === 'nav_aid') {
-    title = props.name ? sanitizeDisplayValue(props.name) : `Navigation Aid ${stableId || ''}`.trim();
+    const navName = trimmedStringOrNull(props.name);
+    title = navName || `Navigation Aid ${stableId || ''}`.trim();
     subtitle = 'USCG Light List Reference';
     fields.push({ label: 'Feature ID', value: sanitizeDisplayValue(props.id ?? feature.id) });
-    if (props.uscg_ll_nr) fields.push({ label: 'USCG Light List Nr', value: sanitizeDisplayValue(props.uscg_ll_nr) });
-    if (props.characteristic) fields.push({ label: 'Characteristic', value: sanitizeDisplayValue(props.characteristic) });
-    if (props.color) fields.push({ label: 'Color', value: sanitizeDisplayValue(props.color) });
+    if (trimmedStringOrNull(props.uscg_ll_nr)) {
+      fields.push({ label: 'USCG Light List Nr', value: sanitizeDisplayValue(props.uscg_ll_nr) });
+    }
+    if (trimmedStringOrNull(props.characteristic)) {
+      fields.push({ label: 'Characteristic', value: sanitizeDisplayValue(props.characteristic) });
+    }
+    if (trimmedStringOrNull(props.color)) {
+      fields.push({ label: 'Color', value: sanitizeDisplayValue(props.color) });
+    }
     if (props.focal_navd88_ft !== undefined && props.focal_navd88_ft !== null) {
       fields.push({
         label: 'Focal Height (NAVD88)',
@@ -512,25 +583,28 @@ export function formatInspectorFeature(feature, options = {}) {
       warnings.push('Not for navigation — consult official NOAA ENC and USCG Light List.');
     }
   } else if (kind === 'shoreline') {
-    title = props.survey_year
-      ? `Historical Shoreline (${sanitizeDisplayValue(props.survey_year)})`
-      : 'Historical Shoreline';
+    const surveyYear = trimmedStringOrNull(props.survey_year);
+    title = surveyYear ? `Historical Shoreline (${surveyYear})` : 'Historical Shoreline';
     subtitle = 'Planning reference epoch';
-    if (props.survey_year) fields.push({ label: 'Survey Year', value: sanitizeDisplayValue(props.survey_year) });
-    if (props.datum_indicator) {
+    if (surveyYear) fields.push({ label: 'Survey Year', value: surveyYear });
+    if (trimmedStringOrNull(props.datum_indicator)) {
       fields.push({ label: 'Shoreline Indicator', value: sanitizeDisplayValue(props.datum_indicator) });
     }
     if (props.planning_only !== false) {
       fields.push({ label: 'Usage', value: 'Planning reference only (historical epoch)' });
     }
   } else {
-    title = sanitizeDisplayValue(props.name ?? props.title ?? stableId, 'Map Feature');
+    const genericTitle =
+      trimmedStringOrNull(props.name) ?? trimmedStringOrNull(props.title) ?? stableId ?? 'Map Feature';
+    title = genericTitle;
     if (stableId) fields.push({ label: 'ID', value: stableId });
     for (const [k, v] of Object.entries(props)) {
       if (k === 'id' || k === 'name') continue;
       if (v === null || v === undefined) continue;
       if (typeof v === 'object') continue;
-      fields.push({ label: k.replace(/_/g, ' '), value: sanitizeDisplayValue(v) });
+      const strVal = trimmedStringOrNull(v);
+      if (strVal === null || containsPiiValue(strVal)) continue;
+      fields.push({ label: k.replace(/_/g, ' '), value: strVal });
     }
   }
 
@@ -594,9 +668,23 @@ function featurePriorityRank(f) {
   return 90;
 }
 
+function compareCodepoint(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 function featureSortId(f) {
   const props = f?.properties || {};
-  return String(f?.id ?? props.struct_id ?? props.uscg_ll_nr ?? props.id ?? '');
+  return String(
+    f?.id ??
+      props.struct_id ??
+      props.uscg_ll_nr ??
+      props.id ??
+      props.name ??
+      props.title ??
+      '',
+  );
 }
 
 /**
@@ -608,9 +696,9 @@ export function rankOverlappingFeatures(features) {
   return [...valid].sort((a, b) => {
     const rankDiff = featurePriorityRank(a) - featurePriorityRank(b);
     if (rankDiff !== 0) return rankDiff;
-    const idDiff = featureSortId(a).localeCompare(featureSortId(b));
+    const idDiff = compareCodepoint(featureSortId(a), featureSortId(b));
     if (idDiff !== 0) return idDiff;
-    return featureLayerName(a).localeCompare(featureLayerName(b));
+    return compareCodepoint(featureLayerName(a), featureLayerName(b));
   });
 }
 
@@ -627,13 +715,22 @@ export const selectPrimaryFeature = selectFeatureAtPoint;
 
 const SAFE_LAYER_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const SAFE_FEATURE_ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
-const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf']);
-const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z$/;
+const DANGEROUS_SCHEME_RE = /^(?:javascript|data|vbscript|file|blob):/i;
+const FORBIDDEN_PROTO_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'toLocaleString',
+]);
+const ISO_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?Z$/;
 
 function clampNum(raw, min, max, fallback) {
-  if (raw === null || raw === undefined || raw === '') return fallback;
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return fallback;
+  const n = toStrictFiniteNumber(raw);
+  if (n === null) return fallback;
   return Math.max(min, Math.min(max, n));
 }
 
@@ -666,9 +763,29 @@ function sanitizeLayersList(raw) {
 function sanitizeIsoTime(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
-  if (!ISO_UTC_RE.test(trimmed)) return null;
-  const parsed = Date.parse(trimmed);
-  if (!Number.isFinite(parsed)) return null;
+  const match = ISO_UTC_RE.exec(trimmed);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] !== undefined ? Number(match[6]) : 0;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  if (
+    !Number.isFinite(dt.getTime()) ||
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day ||
+    dt.getUTCHours() !== hour ||
+    dt.getUTCMinutes() !== minute ||
+    dt.getUTCSeconds() !== second
+  ) {
+    return null;
+  }
   return trimmed;
 }
 
@@ -676,6 +793,7 @@ function sanitizeFeatureId(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed || FORBIDDEN_PROTO_KEYS.has(trimmed)) return null;
+  if (DANGEROUS_SCHEME_RE.test(trimmed)) return null;
   if (!SAFE_FEATURE_ID_RE.test(trimmed)) return null;
   return trimmed;
 }
@@ -689,16 +807,17 @@ function sanitizeUnit(raw) {
  * Serialize a map view state into a shareable, XSS-safe query string.
  */
 export function encodeViewState(state = {}) {
-  const lat = clampNum(state.lat ?? state.center?.[1], -85.0511, 85.0511, DEFAULT_VIEW_STATE.lat);
-  const lon = clampNum(state.lon ?? state.center?.[0], -180, 180, DEFAULT_VIEW_STATE.lon);
-  const zoom = clampNum(state.zoom ?? state.z, 0, 22, DEFAULT_VIEW_STATE.zoom);
-  const bearing = clampNum(state.bearing, -180, 180, 0);
-  const pitch = clampNum(state.pitch, 0, 85, 0);
-  const style = sanitizeStyleParam(state.style);
-  const layers = sanitizeLayersList(state.layers);
-  const time = sanitizeIsoTime(state.time ?? state.t);
-  const unit = sanitizeUnit(state.unit);
-  const featureId = sanitizeFeatureId(state.featureId ?? state.selectedId ?? state.feature);
+  const s = state && typeof state === 'object' ? state : {};
+  const lat = clampNum(s.lat ?? s.center?.[1], -85.0511, 85.0511, DEFAULT_VIEW_STATE.lat);
+  const lon = clampNum(s.lon ?? s.center?.[0], -180, 180, DEFAULT_VIEW_STATE.lon);
+  const zoom = clampNum(s.zoom ?? s.z, 0, 22, DEFAULT_VIEW_STATE.zoom);
+  const bearing = clampNum(s.bearing, -180, 180, 0);
+  const pitch = clampNum(s.pitch, 0, 85, 0);
+  const style = sanitizeStyleParam(s.style);
+  const layers = sanitizeLayersList(s.layers);
+  const time = sanitizeIsoTime(s.time ?? s.t);
+  const unit = sanitizeUnit(s.unit);
+  const featureId = sanitizeFeatureId(s.featureId ?? s.selectedId ?? s.feature);
 
   const params = new URLSearchParams();
   params.set('lat', lat.toFixed(6));
@@ -737,11 +856,15 @@ export function decodeViewState(input = '') {
       }
     } else {
       const hashIdx = trimmed.indexOf('#');
-      if (hashIdx >= 0) {
-        searchStr = trimmed.slice(0, hashIdx);
-        hashStr = trimmed.slice(hashIdx);
+      const beforeHash = hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
+      hashStr = hashIdx >= 0 ? trimmed.slice(hashIdx) : '';
+      const qIdx = beforeHash.indexOf('?');
+      if (qIdx >= 0) {
+        searchStr = beforeHash.slice(qIdx + 1);
+      } else if (beforeHash.includes('=')) {
+        searchStr = beforeHash;
       } else {
-        searchStr = trimmed;
+        searchStr = '';
       }
     }
   }
@@ -769,7 +892,10 @@ export function decodeViewState(input = '') {
   if (params.has('lat')) lat = clampNum(params.get('lat'), -85.0511, 85.0511, DEFAULT_VIEW_STATE.lat);
   if (params.has('lon')) lon = clampNum(params.get('lon'), -180, 180, DEFAULT_VIEW_STATE.lon);
   if (params.has('z') || params.has('zoom')) {
-    zoom = clampNum(params.get('zoom') ?? params.get('z'), 0, 22, DEFAULT_VIEW_STATE.zoom);
+    const zoomNum = toStrictFiniteNumber(params.get('zoom'));
+    const zNum = toStrictFiniteNumber(params.get('z'));
+    const chosen = zoomNum !== null ? zoomNum : zNum;
+    zoom = chosen !== null ? Math.max(0, Math.min(22, chosen)) : DEFAULT_VIEW_STATE.zoom;
   }
   if (params.has('bearing')) bearing = clampNum(params.get('bearing'), -180, 180, 0);
   if (params.has('pitch')) pitch = clampNum(params.get('pitch'), 0, 85, 0);

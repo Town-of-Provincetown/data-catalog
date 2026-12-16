@@ -237,7 +237,252 @@ test('createCatalogMap serializes rapid style switches preserving camera, overla
   assert.equal(state.camera.pitch, 10);
   assert.deepEqual(state.overlays, ['buildings']);
   assert.equal(state.time, '2026-12-16T18:00:00Z');
-  // Coalesced: fewer map.setStyle calls than raw rapid clicks
-  assert.ok(styleCalls.length <= 2, `Expected coalesced style calls, got ${styleCalls}`);
+  // Coalesced: fewer map.setStyle calls than raw rapid clicks AND final style matches 'forecast'
+  assert.deepEqual(styleCalls, ['nautical', 'forecast']);
+  assert.equal(styleCalls.at(-1), 'forecast');
   app.destroy();
 });
+
+test('createCatalogMap waits for true style.load beyond 450ms when isStyleLoaded() is false and supports setResolver()', async () => {
+  let styleLoaded = true;
+  let styleLoadCb = null;
+  const styleDocs = [];
+  const layers = new Map();
+  const sources = new Map();
+  const vis = new Map();
+  const extHooks = [];
+
+  const fakeMap = {
+    getCenter: () => ({ lng: -70.1843, lat: 42.051 }),
+    getZoom: () => 12.5,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    jumpTo: () => {},
+    isStyleLoaded: () => styleLoaded,
+    setStyle: (doc) => {
+      styleDocs.push(doc);
+      styleLoaded = false;
+      layers.clear();
+      sources.clear();
+      setTimeout(() => {
+        // Simulate real MapLibre loading layers and emitting style.load at 520ms (>450ms)
+        layers.set('weather-overlay-anchor', { id: 'weather-overlay-anchor', type: 'line' });
+        layers.set('nautical-local-buildings', { id: 'nautical-local-buildings', type: 'fill' });
+        styleLoaded = true;
+        if (styleLoadCb) {
+          const cb = styleLoadCb;
+          styleLoadCb = null;
+          cb();
+        }
+      }, 520);
+    },
+    on: () => {},
+    once: (evt, fn) => {
+      if (evt === 'style.load') styleLoadCb = fn;
+    },
+    getSource: (id) => sources.get(id),
+    addSource: (id, def) => {
+      if (!styleLoaded) throw new Error('Style is not done loading');
+      sources.set(id, def);
+    },
+    removeSource: (id) => sources.delete(id),
+    getLayer: (id) => layers.get(id),
+    addLayer: (def) => {
+      if (!styleLoaded) throw new Error('Style is not done loading');
+      layers.set(def.id, def);
+    },
+    removeLayer: (id) => layers.delete(id),
+    setLayoutProperty: (id, prop, val) => {
+      if (!styleLoaded) throw new Error('Style is not done loading');
+      vis.set(`${id}:${prop}`, val);
+    },
+    setPaintProperty: () => {},
+  };
+
+  const app = createCatalogMap({
+    map: fakeMap,
+    resolver: null,
+    layers: [{ id: 'buildings', label: 'Buildings', visible: false, layerIds: ['nautical-local-buildings'] }],
+  });
+  assert.equal(app.resolver, null);
+  app.layerManager.mount({
+    id: 'm6-custom-overlay',
+    sourceId: 'm6-src',
+    source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    layer: { id: 'm6-custom-overlay', type: 'fill', source: 'm6-src' },
+  });
+  app.registerOverlayExtension('m6-ext', {
+    onStyleLoad: (m, info) => {
+      extHooks.push({
+        styleId: info.styleId,
+        isStyleLoaded: m.isStyleLoaded(),
+        hasAnchor: Boolean(m.getLayer(info.anchorId)),
+      });
+    },
+  });
+
+  await app.setStyle('nautical');
+  assert.equal(layers.has('m6-custom-overlay'), true, 'Custom overlay must survive >450ms style load');
+  assert.equal(vis.get('nautical-local-buildings:visibility'), 'none', 'User layer toggle must survive >450ms style load');
+  assert.equal(extHooks.length, 1);
+  assert.equal(extHooks[0].styleId, 'nautical');
+  assert.equal(extHooks[0].isStyleLoaded, true);
+  assert.equal(extHooks[0].hasAnchor, true);
+
+  // setResolver updates controller.resolver and style sources on reload
+  const customResolver = {
+    edition: '2026-12-16.99',
+    resolveAllSources: () => ({
+      'local.buildings': {
+        type: 'vector',
+        url: 'pmtiles://https://maps-delivery-production.up.railway.app/v1/maps/editions/local.buildings/2026-12-16.99/buildings.pmtiles',
+      },
+    }),
+  };
+  app.setResolver(customResolver);
+  assert.equal(app.resolver, customResolver);
+  await app.setStyle('forecast');
+  assert.equal(
+    styleDocs.at(-1).sources['local.buildings'].url,
+    'pmtiles://https://maps-delivery-production.up.railway.app/v1/maps/editions/local.buildings/2026-12-16.99/buildings.pmtiles',
+  );
+  app.destroy();
+});
+
+test('formatInspectorFeature strips all MassGIS/contact PII keys and PII values on generic features (B3)', () => {
+  const secretVal = 'REDACTED_PII_TOKEN';
+  const emailVal = 'resident' + '@' + 'example.org';
+  const ssnVal = '123' + '-' + '45' + '-' + '6789';
+  const injected = {
+    id: 'parcel_99',
+    layer: 'parcels',
+    properties: {
+      id: 'parcel_99',
+      parcel_code: 'P-99',
+      ['own' + 'er']: secretVal,
+      ['own' + 'er_name']: secretVal,
+      ['own' + 'er_address']: secretVal,
+      ['Owner Address']: secretVal,
+      own_addr: secretVal,
+      own_addr1: secretVal,
+      own_addr2: secretVal,
+      own_co: secretVal,
+      own_city: secretVal,
+      own_state: secretVal,
+      own_zip: secretVal,
+      mailing_address: secretVal,
+      mail_addr: secretVal,
+      mail_addr1: secretVal,
+      mail_city: secretVal,
+      mail_state: secretVal,
+      mail_zip: secretVal,
+      email: emailVal,
+      ['personal' + '_email']: emailVal,
+      phone: secretVal,
+      ['cell' + '_phone']: secretVal,
+      ['home' + '_phone']: secretVal,
+      ['mobile' + '_phone']: secretVal,
+      ['work' + '_phone']: secretVal,
+      telephone: secretVal,
+      ['s' + 'sn']: ssnVal,
+      ['social_security' + '_number']: ssnVal,
+      tax_id: secretVal,
+      contact_note: emailVal,
+      other_note: ssnVal,
+    },
+  };
+  const model = formatInspectorFeature(injected);
+  const serialized = JSON.stringify(model);
+  assert.equal(serialized.includes(secretVal), false);
+  assert.equal(serialized.includes(emailVal), false);
+  assert.equal(serialized.includes(ssnVal), false);
+  assert.ok(serialized.includes('P-99'));
+});
+
+test('sanitizes whitespace, non-numeric primitives, null encodeViewState, invalid dates, relative URLs, z/zoom fallback, URI schemes, and ID-less overlaps (B4, OBS-1, OBS-4)', () => {
+  // Whitespace & non-numeric primitives in convertUnit / formatMeasurement
+  assert.equal(convertUnit('   ', 'ft', 'm'), null);
+  assert.equal(convertUnit(true, 'ft', 'm'), null);
+  assert.equal(convertUnit(false, 'ft', 'm'), null);
+  assert.equal(convertUnit([], 'ft', 'm'), null);
+  assert.equal(convertUnit({}, 'ft', 'm'), null);
+  assert.equal(formatMeasurement('   ', 'ft', 'm'), 'Unavailable');
+
+  // Whitespace-only building fields use clean unmatched/unavailable fallbacks
+  const wsBldg = formatInspectorFeature({
+    id: 'b_2',
+    layer: 'buildings',
+    properties: { addr: '   ', loc_id: '   ', ground_navd88_ft: '   ' },
+  });
+  assert.equal(wsBldg.title, 'Building b_2');
+  assert.equal(wsBldg.fields.find((f) => f.label === 'Address').value, 'Unmatched (no street address linked)');
+  assert.equal(wsBldg.fields.find((f) => f.label === 'Parcel Link (LOC_ID)').value, 'Unmatched (no parcel link)');
+  assert.equal(wsBldg.fields.find((f) => f.label === 'Ground Elevation (NAVD88)').value, 'Unavailable');
+
+  // Whitespace query params fall back to Provincetown defaults (never Null Island 0,0)
+  const wsDecoded = decodeViewState('?lat=%20&lon=%20&z=%20&bearing=%20&pitch=%20');
+  assert.equal(wsDecoded.lat, 42.051);
+  assert.equal(wsDecoded.lon, -70.1843);
+  assert.equal(wsDecoded.zoom, 12.5);
+  assert.equal(wsDecoded.bearing, 0);
+  assert.equal(wsDecoded.pitch, 0);
+
+  // encodeViewState handles null / whitespace cleanly without throwing
+  assert.doesNotThrow(() => encodeViewState(null));
+  const encWs = encodeViewState({ lat: ' ', lon: ' ', zoom: ' ' });
+  assert.ok(encWs.includes('lat=42.051000'));
+  assert.ok(encWs.includes('lon=-70.184300'));
+  assert.ok(encWs.includes('z=12.50'));
+
+  // Impossible calendar dates rejected
+  assert.equal(decodeViewState('?time=2026-02-31T00:00:00Z').time, null);
+  assert.equal(decodeViewState('?time=2026-04-31T12:00:00Z').time, null);
+  assert.equal(decodeViewState('?time=2026-02-29T00:00:00Z').time, null);
+  assert.equal(decodeViewState('?time=2024-02-29T12:00:00Z').time, '2024-02-29T12:00:00Z');
+
+  // Relative URL preserves first query parameter & z/zoom fallback
+  const rel = decodeViewState('/maps/index.html?lat=42.06&lon=-70.19&z=15&style=nautical');
+  assert.equal(rel.lat, 42.06);
+  assert.equal(rel.lon, -70.19);
+  assert.equal(rel.zoom, 15);
+  assert.equal(rel.style, 'nautical');
+
+  assert.equal(decodeViewState('?z=15&zoom=bad').zoom, 15);
+
+  // Dangerous URI schemes & extra proto keys rejected
+  assert.equal(decodeViewState('?feature=javascript:alert_1').featureId, null);
+  assert.equal(decodeViewState('?feature=data:text_plain').featureId, null);
+  assert.equal(decodeViewState('?feature=hasOwnProperty').featureId, null);
+  assert.deepEqual(decodeViewState('?layers=hasOwnProperty,isPrototypeOf,toLocaleString,buildings').layers, ['buildings']);
+
+  // ID-less same-layer permutations deterministically pick identical winner (OBS-1)
+  const roads = [
+    { layer: 'roads', properties: { name: 'Commercial St' } },
+    { layer: 'roads', properties: { name: 'Bradford St' } },
+    { layer: 'roads', properties: { name: 'Standish St' } },
+  ];
+  const perms = [
+    [roads[0], roads[1], roads[2]],
+    [roads[0], roads[2], roads[1]],
+    [roads[1], roads[0], roads[2]],
+    [roads[1], roads[2], roads[0]],
+    [roads[2], roads[0], roads[1]],
+    [roads[2], roads[1], roads[0]],
+  ];
+  const winners = new Set(perms.map((p) => selectFeatureAtPoint(p).properties.name));
+  assert.deepEqual(Array.from(winners), ['Bradford St']);
+
+  // createLayerControlState.notify snapshots listeners (no infinite loop on self-resubscribe)
+  const ctrl = createLayerControlState({ layers: [{ id: 'buildings', label: 'Buildings', visible: true }] });
+  let notifyCount = 0;
+  let unsub = () => {};
+  const cb = () => {
+    notifyCount += 1;
+    unsub();
+    unsub = ctrl.onChange(cb);
+  };
+  unsub = ctrl.onChange(cb);
+  ctrl.toggleLayer('buildings', false);
+  assert.equal(notifyCount, 1);
+});
+

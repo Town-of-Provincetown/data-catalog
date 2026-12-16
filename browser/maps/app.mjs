@@ -198,7 +198,7 @@ function createOfflineCanvasFallbackMap(container, initialCamera, initialStyle) 
   canvas.height = Math.max(container.clientHeight || 420, 320);
   canvas.style.width = '100%';
   canvas.style.height = '100%';
-  container.innerHTML = '';
+  container.textContent = '';
   container.appendChild(canvas);
 
   const listeners = new Map();
@@ -341,16 +341,36 @@ function safeReplaceUrl(queryStr) {
   }
 }
 
+const ALLOWED_MANIFEST_HOSTS = new Set([
+  'maps-delivery-production.up.railway.app',
+  'town-of-provincetown.github.io',
+]);
+
 function sanitizeManifestParam(raw) {
   if (typeof raw !== 'string') return './manifest.json';
   const trimmed = raw.trim();
   if (!trimmed) return './manifest.json';
-  if (/^\.\/[A-Za-z0-9._/-]+\.json$/i.test(trimmed) && !trimmed.includes('..')) {
+  if (
+    /[\x00-\x1f\x7f\s]/.test(trimmed) ||
+    trimmed.includes('..') ||
+    /%2e/i.test(trimmed) ||
+    trimmed.includes('\\') ||
+    trimmed.startsWith('//')
+  ) {
+    return './manifest.json';
+  }
+  if (/^\.\/[A-Za-z0-9._/-]+\.json$/i.test(trimmed)) {
     return trimmed;
   }
   try {
     const u = new URL(trimmed, window.location.href);
-    if (u.protocol === 'https:' || u.origin === window.location.origin) {
+    if (u.username || u.password) return './manifest.json';
+    if (u.origin === 'null') return './manifest.json';
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return './manifest.json';
+    const isSameOrigin = window.location.origin !== 'null' && u.origin === window.location.origin;
+    const isAllowlistedTownHost =
+      u.protocol === 'https:' && ALLOWED_MANIFEST_HOSTS.has(u.hostname.toLowerCase());
+    if (isSameOrigin || isAllowlistedTownHost) {
       return u.href;
     }
   } catch {
@@ -523,6 +543,12 @@ async function boot() {
       onDegraded(info) {
         if (info && info.message) showDegraded(info.message);
       },
+      onContextLost() {
+        showDegraded('WebGL rendering context interrupted — awaiting automatic recovery.');
+      },
+      onContextRestored() {
+        showDegraded('');
+      },
       onSelect(feature) {
         renderInspector(feature);
       },
@@ -538,15 +564,19 @@ async function boot() {
       const isActive = btn.getAttribute('data-style') === meta.id;
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
-    if (meta.id !== 'satellite' && meta.id !== 'terrain') {
-      showDegraded('');
-    }
-    if (meta.id === 'satellite' && (navigator.onLine === false || catalogApp.getState().imageryUnavailable)) {
+    const state = catalogApp ? catalogApp.getState() : null;
+    if (state && state.contextLost) {
+      showDegraded('WebGL rendering context interrupted — awaiting automatic recovery.');
+    } else if (meta.id === 'satellite' && (navigator.onLine === false || (state && state.imageryUnavailable))) {
       showDegraded(
         navigator.onLine === false
           ? 'Imagery unavailable (offline) — showing vector fallback'
           : 'Imagery unavailable — showing vector fallback',
       );
+    } else if (meta.id === 'terrain' && state && state.reliefUnavailable) {
+      showDegraded('Terrain relief unavailable — showing vector coastline and labels');
+    } else {
+      showDegraded('');
     }
     renderLegendsAndMeta();
   }
@@ -682,11 +712,28 @@ async function boot() {
         const hits = catalogApp.map.queryRenderedFeatures(ev.point);
         const primary = selectFeatureAtPoint(hits);
         if (primary) {
+          let assetMeta = null;
+          const activeRes = catalogApp.resolver || loadedCatalog?.resolver || null;
+          if (activeRes && primary.source && typeof activeRes.hasAsset === 'function' && activeRes.hasAsset(primary.source)) {
+            try {
+              assetMeta = activeRes.resolveAsset(primary.source);
+            } catch {
+              assetMeta = null;
+            }
+          }
+          const manifestDoc = activeRes?.manifest || loadedCatalog?.manifest || null;
+          const boundsCoverage =
+            Array.isArray(assetMeta?.bounds) && assetMeta.bounds.length === 4
+              ? `Bounds [${assetMeta.bounds.map((n) => Number(n).toFixed(3)).join(', ')}]`
+              : null;
           catalogApp.selector.select({
-            id: primary.id ?? primary.properties?.struct_id ?? primary.properties?.id,
+            id: primary.id ?? primary.properties?.struct_id ?? primary.properties?.uscg_ll_nr ?? primary.properties?.id,
             layer: primary.layer?.id || primary.sourceLayer || 'feature',
             source: primary.source,
             sourceLayer: primary.sourceLayer,
+            edition: assetMeta?.edition || manifestDoc?.edition || null,
+            published_at: assetMeta?.published_at || manifestDoc?.published_at || null,
+            coverage: assetMeta?.coverage || assetMeta?.extent || boundsCoverage || null,
             properties: primary.properties || {},
           });
         } else {
@@ -731,6 +778,7 @@ async function boot() {
     retryBtn.addEventListener('click', async () => {
       const reloaded = await fetchCatalogManifest();
       if (reloaded && catalogApp) {
+        catalogApp.setResolver(reloaded.resolver);
         catalogApp.setStyle(catalogApp.getState().style);
       }
     });
@@ -750,11 +798,17 @@ async function boot() {
   window.map = catalogApp.map;
 
   updateStyleUi(initialView.style);
-  renderInspector(
-    initialView.featureId
-      ? { id: initialView.featureId, kind: 'feature', properties: { id: initialView.featureId } }
-      : null,
-  );
+  if (initialView.featureId) {
+    catalogApp.selector.select({
+      id: initialView.featureId,
+      kind: 'feature',
+      edition: loadedCatalog?.manifest?.edition || null,
+      published_at: loadedCatalog?.manifest?.published_at || null,
+      properties: { id: initialView.featureId },
+    });
+  } else {
+    renderInspector(null);
+  }
   // If initialized on a known preset query or default harbor, align active preset button.
   if (initialView.style === 'satellite' && navigator.onLine === false) {
     catalogApp.triggerImageryFallback('offline');

@@ -112,7 +112,9 @@ export function createCatalogMap(options = {}) {
     registerPmtilesProtocol(maplibregl, pmtiles);
   }
 
+  let activeResolver = resolver;
   let currentStyleId = getStyleMetadata(initialStyle).id;
+  let appliedStyleId = currentStyleId;
   let depthUnit = String(initialDepthUnit || 'ft').toLowerCase() === 'm' ? 'm' : 'ft';
   let currentTime = initialTime || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   let imageryUnavailable = currentStyleId === 'satellite' && isOfflineNow();
@@ -129,7 +131,7 @@ export function createCatalogMap(options = {}) {
 
   function makeStyleDoc(styleId) {
     return buildStyle(styleId, {
-      resolver,
+      resolver: activeResolver,
       sources,
       depthUnit,
       imageryUnavailable,
@@ -149,6 +151,7 @@ export function createCatalogMap(options = {}) {
           pitch: trackedCamera.pitch,
           attributionControl: false,
           preserveDrawingBuffer: true,
+          canvasContextAttributes: { preserveDrawingBuffer: true },
         })
       : null);
 
@@ -235,6 +238,15 @@ export function createCatalogMap(options = {}) {
   let styleApplying = false;
   let pendingStyleId = null;
   let pendingResolvers = [];
+  let transitionToken = 0;
+  let fallbackTimer = null;
+
+  function clearFallbackTimer() {
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+  }
 
   function resolvePending(styleId) {
     const toResolve = pendingResolvers;
@@ -244,7 +256,7 @@ export function createCatalogMap(options = {}) {
     }
   }
 
-  function reapplyPostStyleLoad(savedCamera) {
+  function reapplyPostStyleLoad(savedCamera, completedStyleId) {
     if (map && typeof map.jumpTo === 'function') {
       try {
         map.jumpTo({
@@ -263,23 +275,23 @@ export function createCatalogMap(options = {}) {
       // Ignore transient replay errors.
     }
     syncControlLayerVisibility();
-    if (currentStyleId === 'nautical') {
+    if (completedStyleId === 'nautical') {
       try {
         applyDepthUnit(map, depthUnit);
       } catch {
         // Ignore transient style state.
       }
     }
-    if (currentStyleId === 'satellite' && (imageryUnavailable || isOfflineNow())) {
+    if (completedStyleId === 'satellite' && (imageryUnavailable || isOfflineNow())) {
       triggerImageryFallback(isOfflineNow() ? 'offline' : 'cached_outage');
     }
-    if (currentStyleId === 'terrain' && reliefUnavailable) {
+    if (completedStyleId === 'terrain' && reliefUnavailable) {
       applyTerrainFallbackPaint();
     }
     for (const ext of extensions.values()) {
       if (ext && typeof ext.onStyleLoad === 'function') {
         try {
-          ext.onStyleLoad(map, { styleId: currentStyleId, anchorId: WEATHER_OVERLAY_ANCHOR_ID });
+          ext.onStyleLoad(map, { styleId: completedStyleId, anchorId: WEATHER_OVERLAY_ANCHOR_ID });
         } catch {
           // Isolate extension hooks.
         }
@@ -291,17 +303,21 @@ export function createCatalogMap(options = {}) {
     const normalized = getStyleMetadata(targetId).id;
     const savedCamera = readCamera(map, trackedCamera);
     trackedCamera = savedCamera;
-    currentStyleId = normalized;
-    controls.setStyle(normalized);
+    appliedStyleId = normalized;
+    currentStyleId = pendingStyleId || normalized;
+    controls.setStyle(currentStyleId);
 
     if (normalized === 'satellite' && isOfflineNow()) {
       imageryUnavailable = true;
     } else if (normalized !== 'satellite') {
       imageryUnavailable = false;
     }
+    if (normalized !== 'terrain') {
+      reliefUnavailable = false;
+    }
 
     if (typeof onStyleChange === 'function') {
-      onStyleChange(normalized, getStyleMetadata(normalized));
+      onStyleChange(currentStyleId, getStyleMetadata(currentStyleId));
     }
     emitState();
 
@@ -310,27 +326,33 @@ export function createCatalogMap(options = {}) {
         triggerImageryFallback('offline');
       }
       styleApplying = false;
+      pendingStyleId = null;
       resolvePending(normalized);
       return;
     }
 
     styleApplying = true;
+    clearFallbackTimer();
+    const token = ++transitionToken;
     let settled = false;
 
     const finishTransition = () => {
-      if (settled) return;
+      if (settled || token !== transitionToken) return;
       settled = true;
-      reapplyPostStyleLoad(savedCamera);
-      styleApplying = false;
+      clearFallbackTimer();
 
-      if (pendingStyleId && pendingStyleId !== currentStyleId) {
+      if (pendingStyleId && pendingStyleId !== appliedStyleId) {
         const nextId = pendingStyleId;
         pendingStyleId = null;
         executeStyleTransition(nextId);
-      } else {
-        pendingStyleId = null;
-        resolvePending(currentStyleId);
+        return;
       }
+
+      pendingStyleId = null;
+      currentStyleId = appliedStyleId;
+      reapplyPostStyleLoad(savedCamera, appliedStyleId);
+      styleApplying = false;
+      resolvePending(appliedStyleId);
     };
 
     try {
@@ -338,20 +360,34 @@ export function createCatalogMap(options = {}) {
         map.once('style.load', finishTransition);
       }
       map.setStyle(makeStyleDoc(normalized), { diff: false });
-      // Safety fallback if a test mock or synchronous style load does not emit style.load.
+      // Only allow fallback settlement if map lacks `once` or explicitly reports
+      // isStyleLoaded() === true (test mocks that do not emit style.load).
+      // NEVER fire finishTransition while map.isStyleLoaded() is false.
       if (typeof map.once !== 'function') {
         finishTransition();
       } else {
-        setTimeout(() => {
-          if (!settled && typeof map.isStyleLoaded === 'function' && map.isStyleLoaded()) {
-            finishTransition();
-          } else if (!settled) {
+        fallbackTimer = setTimeout(() => {
+          fallbackTimer = null;
+          if (
+            !settled &&
+            token === transitionToken &&
+            typeof map.isStyleLoaded === 'function' &&
+            map.isStyleLoaded()
+          ) {
             finishTransition();
           }
         }, 450);
       }
     } catch {
-      finishTransition();
+      clearFallbackTimer();
+      styleApplying = false;
+      const nextId = pendingStyleId && pendingStyleId !== appliedStyleId ? pendingStyleId : null;
+      pendingStyleId = null;
+      if (nextId) {
+        executeStyleTransition(nextId);
+      } else {
+        resolvePending(appliedStyleId);
+      }
     }
   }
 
@@ -480,9 +516,20 @@ export function createCatalogMap(options = {}) {
     return extension;
   }
 
+  function setResolver(nextResolver) {
+    activeResolver = nextResolver || null;
+    emitState();
+    return activeResolver;
+  }
+
   // Wire MapLibre runtime event handlers (style load, errors, moveend, WebGL context loss).
   if (map && typeof map.on === 'function') {
     map.on('load', () => {
+      try {
+        layerManager.reapplyAll();
+      } catch {
+        // Ignore transient replay errors.
+      }
       syncControlLayerVisibility();
       if (currentStyleId === 'nautical') applyDepthUnit(map, depthUnit);
       if (currentStyleId === 'satellite' && isOfflineNow()) {
@@ -584,7 +631,10 @@ export function createCatalogMap(options = {}) {
 
   const controller = {
     map,
-    resolver,
+    get resolver() {
+      return activeResolver;
+    },
+    setResolver,
     layerManager,
     selector,
     controls,
@@ -603,6 +653,8 @@ export function createCatalogMap(options = {}) {
     triggerTerrainFallback,
     registerOverlayExtension,
     destroy() {
+      transitionToken += 1;
+      clearFallbackTimer();
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('offline', handleOffline);
         window.removeEventListener('online', handleOnline);

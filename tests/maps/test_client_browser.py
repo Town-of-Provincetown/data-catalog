@@ -115,11 +115,69 @@ class StandaloneMapsBrowserTests(unittest.TestCase):
                 self.assertEqual(before["overlays"], after["overlays"])
                 self.assertEqual(before["time"], after["time"])
 
-                # Rapid 40ms clicking must produce zero MapLibre race errors.
-                for sid in ("nautical", "satellite", "terrain", "forecast", "nautical", "terrain", "forecast"):
+                # Rapid 40ms clicking must produce zero MapLibre race errors AND converge to final clicked style.
+                for sid in ("nautical", "satellite", "terrain", "forecast", "nautical", "terrain", "satellite"):
                     page.locator(f'[data-style="{sid}"]').click()
                     page.wait_for_timeout(40)
-                page.wait_for_timeout(900)
+                page.wait_for_function(
+                    """() => {
+                        const s = window.__mapsApp.getState();
+                        const m = window.__mapsApp.map;
+                        const ms = m && typeof m.getStyle === 'function' ? m.getStyle() : null;
+                        return Boolean(s.style === 'satellite' && ms && ms.metadata && ms.metadata.styleId === 'satellite');
+                    }""",
+                    timeout=15000,
+                )
+
+                # LayerManager custom overlay, user layer toggles, and M6 extension hooks survive style switches
+                # under live PMTiles load (verifying BLOCKER-2).
+                page.evaluate(
+                    """() => {
+                        window.__extHooks = [];
+                        window.__mapsApp.layerManager.mount({
+                            id: 'test-custom-overlay',
+                            sourceId: 'test-custom-src',
+                            source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+                            layer: { id: 'test-custom-overlay', type: 'fill', source: 'test-custom-src' },
+                        });
+                        window.__mapsApp.registerOverlayExtension('test-ext', {
+                            onStyleLoad(m, info) {
+                                window.__extHooks.push({
+                                    styleId: info.styleId,
+                                    hasAnchor: Boolean(m.getLayer(info.anchorId)),
+                                });
+                            },
+                        });
+                    }"""
+                )
+                page.locator('input[data-layer="buildings"]').uncheck()
+                page.locator('input[data-layer="eelgrass"]').check()
+                page.locator('[data-style="nautical"]').click()
+                page.wait_for_function(
+                    """() => {
+                        const m = window.__mapsApp.map;
+                        const st = m && typeof m.getStyle === 'function' ? m.getStyle() : null;
+                        return Boolean(
+                            st && st.metadata && st.metadata.styleId === 'nautical' && m.getLayer('test-custom-overlay')
+                        );
+                    }""",
+                    timeout=15000,
+                )
+                overlay_check = page.evaluate(
+                    """() => {
+                        const m = window.__mapsApp.map;
+                        return {
+                            hasCustom: Boolean(m.getLayer('test-custom-overlay')),
+                            bldgVis: m.getLayoutProperty('nautical-local-buildings', 'visibility'),
+                            eelVis: m.getLayoutProperty('nautical-eelgrass', 'visibility'),
+                            extHooks: window.__extHooks,
+                        };
+                    }"""
+                )
+                self.assertTrue(overlay_check["hasCustom"])
+                self.assertEqual(overlay_check["bldgVis"], "none")
+                self.assertEqual(overlay_check["eelVis"], "visible")
+                self.assertTrue(any(h["styleId"] == "nautical" and h["hasAnchor"] for h in overlay_check["extHooks"]))
 
                 self.assertEqual(pageerrors, [])
                 race_errs = [
@@ -199,17 +257,27 @@ class StandaloneMapsBrowserTests(unittest.TestCase):
 
     def test_manifest_error_webgl_loss_xss_url_aria_mobile_and_reduced_motion(self) -> None:
         with _StaticServer(BROWSER_ROOT) as srv:
-            # 1. Manifest HTTP 500 + malformed JSON -> clean visible error, zero pageerrors
+            # 1. Manifest HTTP 500 + malformed JSON -> clean visible error, and Retry updates catalogApp.resolver
             for status, body in ((500, "Internal Server Error"), (200, "{corrupt_json")):
                 ctx = self._new_context(viewport={"width": 1370, "height": 940})
                 try:
                     pageerrors: list[str] = []
-                    def _make_handler(st: int, bd: str):
-                        return lambda r: r.fulfill(status=st, content_type="application/json", body=bd)
+                    fail_mode = {"active": True}
+                    manifest_doc = (BROWSER_ROOT / "maps" / "manifest.json").read_text(encoding="utf-8")
+                    retried_manifest = manifest_doc.replace('"2026-12-16.5"', '"2026-12-16.99-retried"')
+
+                    def _make_handler(st: int, bd: str, flag: dict[str, bool], ok_body: str):
+                        def _handle(route):
+                            if flag["active"]:
+                                route.fulfill(status=st, content_type="application/json", body=bd)
+                            else:
+                                route.fulfill(status=200, content_type="application/json", body=ok_body)
+
+                        return _handle
 
                     ctx.route(
                         re.compile(r"(manifest[^/]*\.json|current\.json)"),
-                        _make_handler(status, body),
+                        _make_handler(status, body, fail_mode, retried_manifest),
                     )
                     page = ctx.new_page()
                     page.on("pageerror", lambda e: pageerrors.append(str(e)))
@@ -218,6 +286,18 @@ class StandaloneMapsBrowserTests(unittest.TestCase):
                     txt = page.locator("body").inner_text().lower()
                     self.assertTrue("error" in txt or "unavailable" in txt)
                     self.assertIn("retry", txt)
+                    self.assertTrue(page.evaluate("() => window.__mapsApp.resolver === null"))
+
+                    fail_mode["active"] = False
+                    page.locator("#retry-manifest-btn").click()
+                    page.wait_for_function(
+                        "() => window.__mapsApp.resolver !== null && document.getElementById('error-panel').hidden === true",
+                        timeout=8000,
+                    )
+                    self.assertEqual(
+                        page.evaluate("() => window.__mapsApp.resolver.edition"),
+                        "2026-12-16.99-retried",
+                    )
                     self.assertEqual(pageerrors, [])
                 finally:
                     ctx.close()
@@ -269,7 +349,7 @@ class StandaloneMapsBrowserTests(unittest.TestCase):
             finally:
                 ctx.close()
 
-            # 3. Mobile 390x844 touch viewport zero horizontal overflow
+            # 3. Mobile 390x844 touch viewport zero horizontal overflow AND zero vertical overlap across all 4 styles
             ctx_mob = self._new_context(
                 viewport={"width": 390, "height": 844},
                 is_mobile=True,
@@ -281,7 +361,42 @@ class StandaloneMapsBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda e: pageerrors_mob.append(str(e)))
                 page.goto(srv.url("maps/index.html"), wait_until="networkidle")
                 page.wait_for_selector("canvas", state="visible")
-                self.assertTrue(page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth"))
+                for sid in ("forecast", "nautical", "satellite", "terrain"):
+                    page.locator(f'[data-style="{sid}"]').click()
+                    page.wait_for_timeout(350)
+                    geom = page.evaluate(
+                        """() => {
+                            const host = document.querySelector('.map-canvas-host').getBoundingClientRect();
+                            const attr = document.getElementById('attribution-bar').getBoundingClientRect();
+                            const sidebar = document.querySelector('.sidebar').getBoundingClientRect();
+                            const firstPreset = document.querySelector('[data-preset="north-atlantic"]');
+                            const btnRect = firstPreset.getBoundingClientRect();
+                            const topHit = document.elementFromPoint(
+                                btnRect.left + btnRect.width / 2,
+                                btnRect.top + btnRect.height / 2,
+                            );
+                            return {
+                                horizOk: document.documentElement.scrollWidth <= window.innerWidth,
+                                hostBottom: host.bottom,
+                                attrTop: attr.top,
+                                attrBottom: attr.bottom,
+                                sidebarTop: sidebar.top,
+                                hitIsPresetBtn: topHit === firstPreset || firstPreset.contains(topHit),
+                            };
+                        }"""
+                    )
+                    self.assertTrue(geom["horizOk"], f"{sid}: horizontal overflow on mobile 390x844")
+                    self.assertLessEqual(
+                        geom["hostBottom"],
+                        geom["attrTop"] + 1.0,
+                        f"{sid}: map-canvas-host overlaps attribution bar ({geom})",
+                    )
+                    self.assertLessEqual(
+                        geom["attrBottom"],
+                        geom["sidebarTop"] + 1.0,
+                        f"{sid}: attribution bar overlaps sidebar ({geom})",
+                    )
+                    self.assertTrue(geom["hitIsPresetBtn"], f"{sid}: first preset button occluded ({geom})")
                 self.assertEqual(pageerrors_mob, [])
             finally:
                 ctx_mob.close()
@@ -289,3 +404,4 @@ class StandaloneMapsBrowserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

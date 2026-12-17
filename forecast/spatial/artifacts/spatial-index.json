@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "edition": "2026-12-16.7",
+  "views": [
+    "harbor",
+    "cape-cod-bay",
+    "new-england",
+    "northeast",
+    "north-atlantic"
+  ],
+  "assets": {
+    "weather.wind-10m": {
+      "asset_id": "weather.wind-10m",
+      "edition": "2026-12-16.7",
+      "layer": "wind",
+      "filename": "weather-wind-10m.json",
+      "sha256": "9fd29cec321aa27489073ffc0142a0532786ef42466a006b61c6278083f10f22",
+      "size_bytes": 1499830,
+      "gzip_bytes": 486659,
+      "models": [
+        "dwd-icon",
+        "ecmwf-ifs",
+        "gfs",
+        "hrrr"
+      ],
+      "parents": [
+        {
+          "id": "forecast.wind.hrrr",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.wind.gfs",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.wind.ecmwf-ifs",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.wind.dwd-icon",
+          "edition": "2026-12-15.1"
+        }
+      ]
+    },
+    "weather.waves": {
+      "asset_id": "weather.waves",
+      "edition": "2026-12-16.7",
+      "layer": "waves",
+      "filename": "weather-waves.json",
+      "sha256": "a72ff05d7c2f79c89d98f24d31bbc8b4912d09641d72c1468a6488550050beb2",
+      "size_bytes": 1836886,
+      "gzip_bytes": 366399,
+      "models": [
+        "dwd-gwam",
+        "ecmwf-wam",
+        "gfswave"
+      ],
+      "parents": [
+        {
+          "id": "forecast.waves.gfswave",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.waves.ecmwf-wam",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.waves.dwd-gwam",
+          "edition": "2026-12-15.1"
+        }
+      ]
+    },
+    "weather.mslp": {
+      "asset_id": "weather.mslp",
+      "edition": "2026-12-16.7",
+      "layer": "pressure",
+      "filename": "weather-mslp.json",
+      "sha256": "c15d9f0328e84dcbf1bdf1c42d1eabeca8ffb4fccc662959117e90a5f476eba7",
+      "size_bytes": 1521093,
+      "gzip_bytes": 283934,
+      "models": [
+        "dwd-icon",
+        "ecmwf-ifs",
+        "gfs",
+        "hrrr"
+      ],
+      "parents": [
+        {
+          "id": "forecast.pressure.hrrr",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.pressure.gfs",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.pressure.ecmwf-ifs",
+          "edition": "2026-12-15.1"
+        },
+        {
+          "id": "forecast.pressure.dwd-icon",
+          "edition": "2026-12-15.1"
+        }
+      ]
+    }
+  },
+  "v3_preserved": true,
+  "allow_station_to_grid_extrapolation": false
+}

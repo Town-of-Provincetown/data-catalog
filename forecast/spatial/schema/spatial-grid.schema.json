@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Provincetown Time-Indexed Spatial Forecast Pack",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "asset_id",
+    "edition",
+    "layer",
+    "quantity",
+    "data_kind",
+    "synthetic",
+    "units",
+    "models",
+    "rights",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "asset_id": { "type": "string", "minLength": 1 },
+    "edition": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\.[0-9]+$" },
+    "layer": { "type": "string", "enum": ["wind", "waves", "pressure"] },
+    "quantity": { "type": "string", "minLength": 1 },
+    "data_kind": { "type": "string", "const": "forecast" },
+    "synthetic": { "type": "boolean", "const": false },
+    "vertical_datum": {
+      "type": "object",
+      "required": ["datum", "epoch", "units", "positive"],
+      "properties": {
+        "datum": { "type": "string" },
+        "epoch": { "type": "string" },
+        "units": { "type": "string" },
+        "positive": { "type": "string", "enum": ["up", "down"] },
+        "uncertainty": { "type": "string" }
+      }
+    },
+    "units": { "type": "object" },
+    "rights": { "type": "object" },
+    "provenance": { "type": "object" },
+    "models": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "dataset",
+          "model_id",
+          "model",
+          "provider",
+          "run_id",
+          "run_time",
+          "issued_at",
+          "expires_at",
+          "native_step_seconds",
+          "valid_times",
+          "conventions",
+          "limitations",
+          "views"
+        ],
+        "properties": {
+          "dataset": { "type": "string" },
+          "model_id": { "type": "string" },
+          "model": { "type": "string" },
+          "provider": { "type": "string" },
+          "run_id": { "type": "string" },
+          "run_time": { "type": "string" },
+          "issued_at": { "type": "string" },
+          "expires_at": { "type": "string" },
+          "native_step_seconds": { "type": "integer", "minimum": 1 },
+          "valid_times": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "conventions": { "type": "object" },
+          "limitations": { "type": "array", "items": { "type": "string" } },
+          "views": {
+            "type": "object",
+            "required": ["harbor", "cape-cod-bay", "new-england", "northeast", "north-atlantic"],
+            "additionalProperties": {
+              "type": "object",
+              "required": ["region", "grid", "coverage", "fields", "data", "stations"],
+              "properties": {
+                "region": { "type": "string" },
+                "grid": {
+                  "type": "object",
+                  "required": ["crs", "longitudes", "latitudes", "shape"],
+                  "properties": {
+                    "crs": { "type": "string" },
+                    "longitudes": { "type": "array", "items": { "type": "number" }, "minItems": 2 },
+                    "latitudes": { "type": "array", "items": { "type": "number" }, "minItems": 2 },
+                    "shape": { "type": "array", "items": { "type": "integer", "minimum": 2 }, "minItems": 2, "maxItems": 2 }
+                  }
+                },
+                "coverage": { "type": "object" },
+                "fields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                "data": { "type": "object" },
+                "stations": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

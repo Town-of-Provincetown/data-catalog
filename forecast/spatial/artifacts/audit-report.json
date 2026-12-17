@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "audit_scope": "#119-#123 V3 forecast runs, station products, licensing, and #206 spatial grid eligibility",
+  "allow_station_to_grid_extrapolation": false,
+  "preserve_missing_and_boundaries": true,
+  "ecmwf_mirror_policy": {
+    "primary": "https://storage.googleapis.com/ecmwf-open-data/",
+    "fallback": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/",
+    "blocked_url": "https://data.ecmwf.int/forecasts/",
+    "reason": "Direct data.ecmwf.int returns HTTP 401; GCP Open Data mirror verified 200/206 with CORS *."
+  },
+  "excluded_sources": [
+    {
+      "id": "wind.model",
+      "provider": "Open-Meteo",
+      "redistribution": "prohibited",
+      "reason": "Non-commercial / redistribution prohibited in #122; excluded from hosted V5.3 spatial grids."
+    },
+    {
+      "id": "water.waves",
+      "provider": "Open-Meteo",
+      "redistribution": "prohibited",
+      "reason": "Redistribution prohibited in #122; replaced by direct NOAA GFS-Wave, ECMWF WAM, and DWD GWAM GRIB2 subsets."
+    }
+  ],
+  "views": {
+    "harbor": {
+      "id": "harbor",
+      "label": "Harbor",
+      "bbox_wgs84": [
+        -70.26,
+        42.01,
+        -70.13,
+        42.09
+      ],
+      "step_deg": 0.02,
+      "description": "Provincetown Harbor, Long Point, and MacMillan Pier waterfront"
+    },
+    "cape-cod-bay": {
+      "id": "cape-cod-bay",
+      "label": "Cape Cod Bay",
+      "bbox_wgs84": [
+        -70.75,
+        41.68,
+        -69.95,
+        42.15
+      ],
+      "step_deg": 0.1,
+      "description": "Cape Cod Bay fetch and approaches to Provincetown Harbor"
+    },
+    "new-england": {
+      "id": "new-england",
+      "label": "New England",
+      "bbox_wgs84": [
+        -71.5,
+        40.75,
+        -66.5,
+        44.5
+      ],
+      "step_deg": 0.5,
+      "description": "Southern New England, Cape Cod, and Gulf of Maine coastal waters"
+    },
+    "northeast": {
+      "id": "northeast",
+      "label": "Northeast",
+      "bbox_wgs84": [
+        -77.0,
+        36.0,
+        -64.0,
+        45.5
+      ],
+      "step_deg": 1.0,
+      "description": "US Northeast and Mid-Atlantic continental shelf storm track"
+    },
+    "north-atlantic": {
+      "id": "north-atlantic",
+      "label": "North Atlantic",
+      "bbox_wgs84": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "step_deg": 4.0,
+      "description": "Basin-scale North Atlantic synoptic storm and swell generation area"
+    }
+  },
+  "audited_dataset_count": 11,
+  "audited_datasets": [
+    {
+      "dataset": "forecast.pressure.dwd-icon",
+      "layer": "pressure",
+      "model_id": "dwd-icon",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:30:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "CC BY 4.0 / GeoNutzV (DWD Open Data)",
+      "primary_endpoint": "https://opendata.dwd.de/weather/nwp/icon/",
+      "fallback_endpoint": null,
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.pressure.ecmwf-ifs",
+      "layer": "pressure",
+      "model_id": "ecmwf-ifs",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:00:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "CC BY 4.0 (ECMWF Open Data)",
+      "primary_endpoint": "https://storage.googleapis.com/ecmwf-open-data/",
+      "fallback_endpoint": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.pressure.gfs",
+      "layer": "pressure",
+      "model_id": "gfs",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:15:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "U.S. Government public domain (17 U.S.C. 105)",
+      "primary_endpoint": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/",
+      "fallback_endpoint": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.pressure.hrrr",
+      "layer": "pressure",
+      "model_id": "hrrr",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T20:15:00Z",
+      "expires_at": "2026-12-15T04:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "U.S. Government public domain (17 U.S.C. 105)",
+      "primary_endpoint": "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/",
+      "fallback_endpoint": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/hrrr/prod/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.waves.dwd-gwam",
+      "layer": "waves",
+      "model_id": "dwd-gwam",
+      "run_id": "20261214T1200Z",
+      "run_time": "2026-12-14T12:00:00Z",
+      "issued_at": "2026-12-14T17:00:00Z",
+      "expires_at": "2026-12-15T06:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "CC BY 4.0 / GeoNutzV (DWD Open Data)",
+      "primary_endpoint": "https://opendata.dwd.de/weather/maritime/wave_models/gwam/",
+      "fallback_endpoint": null,
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.waves.ecmwf-wam",
+      "layer": "waves",
+      "model_id": "ecmwf-wam",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:30:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "CC BY 4.0 (ECMWF Open Data)",
+      "primary_endpoint": "https://storage.googleapis.com/ecmwf-open-data/",
+      "fallback_endpoint": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.waves.gfswave",
+      "layer": "waves",
+      "model_id": "gfswave",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T23:00:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "U.S. Government public domain (17 U.S.C. 105)",
+      "primary_endpoint": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/",
+      "fallback_endpoint": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.wind.dwd-icon",
+      "layer": "wind",
+      "model_id": "dwd-icon",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:30:00Z",
+      "expires_at": "2026-12-15T05:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "CC BY 4.0 / GeoNutzV (DWD Open Data)",
+      "primary_endpoint": "https://opendata.dwd.de/weather/nwp/icon/",
+      "fallback_endpoint": null,
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.wind.ecmwf-ifs",
+      "layer": "wind",
+      "model_id": "ecmwf-ifs",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-15T00:00:00Z",
+      "expires_at": "2026-12-15T08:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "CC BY 4.0 (ECMWF Open Data)",
+      "primary_endpoint": "https://storage.googleapis.com/ecmwf-open-data/",
+      "fallback_endpoint": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "layer": "wind",
+      "model_id": "gfs",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T22:15:00Z",
+      "expires_at": "2026-12-15T07:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "U.S. Government public domain (17 U.S.C. 105)",
+      "primary_endpoint": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/",
+      "fallback_endpoint": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/",
+      "synthetic": false
+    },
+    {
+      "dataset": "forecast.wind.hrrr",
+      "layer": "wind",
+      "model_id": "hrrr",
+      "run_id": "20261214T1800Z",
+      "run_time": "2026-12-14T18:00:00Z",
+      "issued_at": "2026-12-14T20:15:00Z",
+      "expires_at": "2026-12-15T04:00:00Z",
+      "native_step_seconds": 10800,
+      "views": [
+        "harbor",
+        "cape-cod-bay",
+        "new-england",
+        "northeast",
+        "north-atlantic"
+      ],
+      "redistribution": "permitted",
+      "license": "U.S. Government public domain (17 U.S.C. 105)",
+      "primary_endpoint": "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/",
+      "fallback_endpoint": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/hrrr/prod/",
+      "synthetic": false
+    }
+  ]
+}

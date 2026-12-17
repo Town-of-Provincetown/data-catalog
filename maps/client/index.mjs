@@ -12,6 +12,7 @@ export * from './coords.mjs';
 export * from './resolver.mjs';
 export * from './styles.mjs';
 export * from './controls.mjs';
+export * from './weather.mjs';
 
 import {
   DEFAULT_VIEW_STATE,

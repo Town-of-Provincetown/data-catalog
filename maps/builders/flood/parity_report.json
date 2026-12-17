@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "edition": "2026-12-16.8",
+  "macmillan_source_commit": "06fc8133",
+  "resolutions": {
+    "town": {
+      "total_cells": 196608,
+      "matching_cells": 196608,
+      "parity_pct": 100.0,
+      "exact_bytes": true,
+      "max_abs_diff_ft": 0.0,
+      "disconnected_depressions": 47599,
+      "dem_sha256": "1459e581091f82b89017e5dade1da1eaf73b57a96a8c0a6b0c3385c9db0cb94b",
+      "reach_sha256": "d3ba4d71a6bb7d6d0a31028a6d7071e48074f92c6c7e01e4da125433a3a3151e"
+    },
+    "core": {
+      "total_cells": 196608,
+      "matching_cells": 196608,
+      "parity_pct": 100.0,
+      "exact_bytes": true,
+      "max_abs_diff_ft": 0.0,
+      "disconnected_depressions": 61526,
+      "dem_sha256": "9c9434fc9c65c2909b7c27e562fd836c46458475b12ba23044ff129cf760dcdb",
+      "reach_sha256": "5f7a0c7221976a7cfa9ca7f60b95b5b75f384f2369ad302375e457c28d02bd1a"
+    }
+  },
+  "datum_audit": {
+    "benchmark_station": "NOAA NWPS PVHM3 / CO-OPS 8446121",
+    "tidal_epoch": "1983-2001",
+    "orthometric_datum": "NAVD88 (1988)",
+    "verified_offsets_ft": {
+      "NAVD88_MINUS_MLLW": 5.462,
+      "MLW_MINUS_MLLW": 0.328,
+      "NAVD88_MINUS_MLW": 5.134
+    },
+    "legacy_quarantined_deltas_ft": {
+      "vs_5.28_ft": 0.182,
+      "vs_4.95_ft": 0.512
+    },
+    "sample_12ft_mllw_to_navd88_ft": 6.538,
+    "dem_vertical_rmse_ft": 0.33
+  },
+  "macmillan_exposure_benchmarks_navd88_ft": {
+    "8.5": {
+      "flooded_buildings": 23
+    },
+    "10.5": {
+      "flooded_buildings": 622
+    },
+    "14.0": {
+      "flooded_buildings": 1080
+    }
+  }
+}

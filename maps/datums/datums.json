@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "station": {
+    "id": "8446121",
+    "nwps_id": "PVHM3",
+    "name": "Provincetown Harbor / MacMillan Pier, MA",
+    "lon": -70.1822,
+    "lat": 42.0497
+  },
+  "tidal_epoch": "1983-2001",
+  "orthometric_datum": "NAVD88",
+  "orthometric_epoch": "1988",
+  "domain_bbox_wgs84": [-70.26, 42.02, -70.13, 42.10],
+  "offsets_ft": {
+    "NAVD88_MINUS_MLLW": 5.462,
+    "MLW_MINUS_MLLW": 0.328,
+    "NAVD88_MINUS_MLW": 5.134
+  },
+  "legacy_quarantined_offsets_ft": {
+    "5.28": {
+      "value_ft": 5.28,
+      "delta_vs_verified_ft": -0.182,
+      "status": "quarantined",
+      "reason": "Legacy unverified local offset; never apply silently in operational calculations."
+    },
+    "4.95": {
+      "value_ft": 4.95,
+      "delta_vs_verified_ft": -0.512,
+      "status": "quarantined",
+      "reason": "Legacy MLW/MLLW unverified offset in MacMillan; never apply silently in operational calculations."
+    }
+  },
+  "uncertainty_ft": {
+    "datum_transformation_rmse": 0.05,
+    "dem_vertical_rmse": 0.33,
+    "combined_rmse": 0.334
+  },
+  "notes": "Q3b binding policy: elev_NAVD88 = elev_MLLW - 5.462; elev_MLLW = elev_NAVD88 + 5.462; MLW - MLLW = 0.328 ft (0.100 m); NAVD88 - MLW = 5.134 ft."
+}

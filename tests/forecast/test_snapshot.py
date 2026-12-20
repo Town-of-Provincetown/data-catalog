@@ -484,6 +484,13 @@ class ForecastSnapshotTests(unittest.TestCase):
                     handler_cls.root_dir = str(workdir / "candidate")
                     subprocess.run(["bash", script, "verify"], cwd=workdir, env=env, check=True)
 
+                    # Lost deployment response. The same approved bytes can finish in place.
+                    env["DIGEST"] = pages_snapshot.digest(workdir / "candidate")
+                    subprocess.run(["bash", script, "confirm"], cwd=workdir, env=env, check=True)
+                    wrong = dict(env, DIGEST="0" * 64)
+                    self.assertNotEqual(subprocess.call(["bash", script, "confirm"], cwd=workdir, env=wrong), 0)
+                    self.assertFalse(subprocess.check_output(["git", "ls-remote", str(remote), "refs/tags/production-hold"]))
+
                     # 4. Simulate post-deploy failure -> tags production-hold, requests restore, blocks new guard
                     out_file.write_text("", encoding="utf-8")
                     subprocess.run(["bash", script, "failed"], cwd=workdir, env=env, check=True)
@@ -495,6 +502,12 @@ class ForecastSnapshotTests(unittest.TestCase):
                     self.assertTrue(hold_ref.startswith(sha))
                     blocked = subprocess.run(["bash", script, "guard"], cwd=workdir, env=env)
                     self.assertNotEqual(blocked.returncode, 0)
+
+                    # A newer publication can never be replaced by this run.
+                    out_file.write_text("", encoding="utf-8")
+                    (workdir / "candidate/publication.txt").write_text("99-1-production\n", encoding="utf-8")
+                    self.assertNotEqual(subprocess.call(["bash", script, "failed"], cwd=workdir, env=env), 0)
+                    self.assertNotIn("restore=true", out_file.read_text(encoding="utf-8"))
 
                     # 5. Simulate restoring verified-preview -> restored passes
                     handler_cls.root_dir = str(workdir / "preview")

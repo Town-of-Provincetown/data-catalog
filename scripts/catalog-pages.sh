@@ -207,6 +207,22 @@ case "${1:-}" in
     test "$current_marker" = "$run-preview"
     ;;
 
+  confirm)
+    # Stay inside the job that checked the approved preview and downloaded digest.
+    # Retry only verification, never the deployment or data import.
+    for pass in 1 2; do
+      check_head_and_hold
+      test "$(python -B -m scripts.pages_snapshot digest candidate)" = "${DIGEST:?Missing approved digest}"
+      validate_release_bundle candidate prior
+      if bash "$0" verify; then
+        check_head_and_hold
+        test "$(marker)" = "$run-production"
+        echo "Verified approved live catalog $sha on pass $pass"
+        exit 0
+      fi
+    done
+    exit 1 ;;
+
   verify)
     wait_for "$run-production"
     python -B -m scripts.pages_snapshot verify candidate
@@ -226,13 +242,14 @@ case "${1:-}" in
     fi
     python -B -m scripts.release_catalog --allow-expired-baseline prior
     live_marker="$(marker 2>/dev/null || true)"
-    if [[ "$live_marker" == "$run-preview" ]] && python -B -m scripts.pages_snapshot verify preview; then
-      echo "Live Pages still serves verified preview; production-hold recorded."
-    else
-      if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-        echo "restore=true" >> "$GITHUB_OUTPUT"
-      fi
-    fi
+    case "$live_marker" in
+      "$run-preview") python -B -m scripts.pages_snapshot verify preview ;;
+      "$run-production")
+        test "$(tip refs/heads/production)" = "$sha"
+        test "$(marker)" = "$run-production"
+        echo "restore=true" >> "$GITHUB_OUTPUT" ;;
+      *) echo "Unknown or newer publication. Keep the hold." >&2; exit 1 ;;
+    esac
     ;;
 
   restored)
@@ -243,7 +260,7 @@ case "${1:-}" in
     ;;
 
   *)
-    echo "Usage: $0 {wait-artifact <name>|preview|staged|guard|verify|failed|restored}" >&2
+    echo "Usage: $0 {wait-artifact <name>|preview|staged|guard|confirm|verify|failed|restored}" >&2
     exit 2
     ;;
 esac

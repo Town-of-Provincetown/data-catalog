@@ -156,11 +156,13 @@ jobs:
         run: bash scripts/catalog-pages.sh guard
       - name: Deploy selected catalog to GitHub Pages
         id: deploy
+        # A lost deployment response must still pass the full live package check.
+        continue-on-error: true
         uses: actions/deploy-pages@v4
         with:
           artifact_name: selected-${{ github.run_attempt }}
       - name: Verify live production publication
-        run: bash scripts/catalog-pages.sh verify
+        run: bash scripts/catalog-pages.sh confirm
       - name: Hold production and prepare rollback on failure
         id: recovery
         if: failure() && steps.guard.outcome == 'success' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure')

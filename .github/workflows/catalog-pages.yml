@@ -3,8 +3,6 @@ name: Catalog Pages
 on:
   push:
     branches: [production]
-  schedule:
-    - cron: '54 * * * *'
   workflow_dispatch:
     inputs:
       rolling:
@@ -13,13 +11,13 @@ on:
         default: false
 
 env:
-  ROLLING_FORECAST: ${{ github.event_name == 'schedule' || inputs.rolling == true }}
+  ROLLING_FORECAST: ${{ inputs.rolling == true }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'schedule' && vars.FORECAST_PUBLICATION != 'enabled' && 'disabled-forecast' || 'pages' }}
+  group: pages
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +25,7 @@ jobs:
     environment: catalog-publisher
     if: >-
       github.ref == 'refs/heads/production' &&
-      ((github.event_name != 'schedule' && inputs.rolling != true) || vars.FORECAST_PUBLICATION == 'enabled')
+      (inputs.rolling != true || vars.FORECAST_PUBLICATION == 'enabled')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

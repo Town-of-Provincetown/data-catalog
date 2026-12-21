@@ -85,6 +85,26 @@ def _init_git_repo_with_remote(workdir: Path, remote: Path) -> str:
 
 
 class ForecastSnapshotTests(unittest.TestCase):
+    def test_snapshot_read_retries_only_temporary_gateway_errors(self):
+        from io import BytesIO
+
+        def failure(code):
+            return HTTPError('https://example.org/index.json', code, 'unavailable', {}, None)
+
+        with patch.object(pages_snapshot.time, 'sleep') as sleep, patch.object(pages_snapshot, 'urlopen') as get:
+            get.side_effect = [failure(503), failure(502), failure(504), BytesIO(b'complete')]
+            self.assertEqual(pages_snapshot.fetch('index.json'), b'complete')
+            self.assertEqual(sleep.call_count, 3)
+            self.assertEqual(len({call.args[0] for call in get.call_args_list}), 4)
+            for code, expected in [(503, 4), (404, 1), (403, 1)]:
+                get.reset_mock()
+                get.side_effect = [failure(code) for _ in range(expected)]
+                with self.assertRaises(HTTPError) as caught:
+                    pages_snapshot.fetch('index.json')
+                self.assertEqual(caught.exception.code, code)
+                caught.exception.close()
+                self.assertEqual(get.call_count, expected)
+
     def test_restore_and_reject_corruption(self):
         with tempfile.TemporaryDirectory() as tmp:
             slim_browser = _copy_slim_browser(Path(tmp) / "browser", keep=("forecast.wind.gfs",))

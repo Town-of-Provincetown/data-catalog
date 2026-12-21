@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Fixture deployments exercise their own release modes. Keep the caller's
+# model-only selection in the later Pages steps, outside this preview process.
+unset ROLLING_FORECAST
 export PYTHONDONTWRITEBYTECODE=1
 TMP_BASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 REV="${GITHUB_SHA:-$(git rev-parse HEAD)}"

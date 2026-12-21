@@ -43,7 +43,9 @@ check_head_and_hold() {
 validate_release_bundle() {
   local target="$1"
   local prior_dir="${2:-}"
-  if [[ -f forecast/release-candidate.json ]]; then
+  if [[ "${ROLLING_FORECAST:-false}" == true ]]; then
+    python -B -m scripts.rolling_forecast verify "$target" "${prior_dir:?Missing prior release}"
+  elif [[ -f forecast/release-candidate.json ]]; then
     if [[ -n "$prior_dir" ]]; then
       python -B -m scripts.release_catalog "$target" "$prior_dir"
     else
@@ -148,26 +150,40 @@ case "${1:-}" in
     exit 1
     ;;
 
+  capture-models)
+    check_head_and_hold
+    test ! -f forecast/release-candidate.json
+    python -B -m scripts.pages_snapshot capture prior
+    test "$(cat prior/revision.txt)" = "$sha"
+    ;;
+
   preview)
     check_head_and_hold
-    rm -rf prior preview candidate
-    python -B -m scripts.pages_snapshot capture prior
-    if [[ ! -f forecast/release-candidate.json ]]; then
-      preserve_live_baseline
+    rm -rf preview candidate
+    source_dir=browser
+    if [[ "${ROLLING_FORECAST:-false}" == true ]]; then
+      source_dir=rolling
+      test "$(cat prior/revision.txt)" = "$sha"
+    else
+      rm -rf prior
+      python -B -m scripts.pages_snapshot capture prior
+      if [[ ! -f forecast/release-candidate.json ]]; then
+        preserve_live_baseline
+      fi
     fi
-    validate_release_bundle browser prior
+    validate_release_bundle "$source_dir" prior
     cp -R prior preview
     rm -rf preview/staging
     mkdir -p preview/staging
-    cp -R browser/. preview/staging/
+    cp -R "$source_dir"/. preview/staging/
     rm -rf preview/staging/__pycache__
     printf '%s\n' "$sha" > preview/staging/revision.txt
     printf '%s-staging\n' "$sha" > preview/staging/publication.txt
     printf '%s-preview\n' "$run" > preview/publication.txt
-    cp -R browser candidate
+    cp -R "$source_dir" candidate
     rm -rf candidate/staging candidate/__pycache__
     mkdir -p candidate/staging
-    cp -R browser/. candidate/staging/
+    cp -R "$source_dir"/. candidate/staging/
     rm -rf candidate/staging/__pycache__
     printf '%s\n' "$sha" > candidate/revision.txt
     printf '%s-production\n' "$run" > candidate/publication.txt
@@ -260,7 +276,7 @@ case "${1:-}" in
     ;;
 
   *)
-    echo "Usage: $0 {wait-artifact <name>|preview|staged|guard|confirm|verify|failed|restored}" >&2
+    echo "Usage: $0 {wait-artifact <name>|capture-models|preview|staged|guard|confirm|verify|failed|restored}" >&2
     exit 2
     ;;
 esac

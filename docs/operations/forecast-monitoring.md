@@ -93,3 +93,15 @@ Before staging a release, `.github/workflows/catalog-pages.yml` captures and ver
 
 Environmental observation collectors (`water.observed-usgs-macmillan` and `weather.observed-harbor`) are monitored via persisted collector health events under [`observations/monitoring_policy.json`](../../observations/monitoring_policy.json) and documented in [`docs/operations/observations-monitoring.md`](./observations-monitoring.md).
 
+
+## V6 rolling model release (#234)
+
+The release owner can enable a model-only path in **Catalog Pages**. The hourly Railway producer stays private. Only the Pages workflow can stage and publish the public model subsets. The existing pinned artifact path keeps its all-feed gate.
+
+1. After review and normal production rollout, provision a dedicated read-only reader for just `forecasts.zip` and `operational-health.json` in the private candidate bucket. Configure Actions secrets `FORECAST_READ_KEY_ID`, `FORECAST_READ_SECRET`, `FORECAST_REGION`, `FORECAST_ENDPOINT` (HTTPS) and `FORECAST_BUCKET`. Do not reuse the producer's write credentials. If scoped read access is unavailable, leave the switch off.
+2. Set the repository variable `FORECAST_PUBLICATION=enabled` to allow the hourly check at :54 UTC and the manual `rolling` option on production. Disable by clearing the variable and canceling any pending rolling runs. A production hold or active release pin blocks rolling updates. The public revision must already match production.
+3. The job clones the verified public root and imports only reachable model files and the validated public health report. It strips diagnostic text. All 11 models must be fresh, paired where applicable, checksum-verified and consistent with the report. The four independent feeds retain their health status. A stale station stays unavailable to consumers. The check skips deployment when no model advances.
+4. Inspect the staged index, health, expiry and digest. The existing `catalog-production` approval remains mandatory for each changed package. The guard and confirmation recheck model expiry and the 30-minute monitor window. Reject a pending stale package and rerun against a new monitor report. Never extend timestamps by hand.
+5. For two successive releases record UTC, workflow ID, digest, approved run IDs and the signed-out [model page](https://town-of-provincetown.github.io/tools/harbormaster-forecast/models.html) count. Compare each public pointer with its manifest and harbor checksum. Check independent station expiry. The three spatial map packs advance separately under #236.
+
+A post-deploy failure triggers the normal hold and restoration of the prior verified root. Follow the existing Catalog Pages recovery procedure. Verify the restored public pointers and marker before clearing any hold. A hold or failed deployment is never a reason to disable freshness or integrity checks.

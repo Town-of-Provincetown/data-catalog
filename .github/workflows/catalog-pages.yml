@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   build:
+    environment: catalog-publisher
     if: >-
       github.ref == 'refs/heads/production' &&
       ((github.event_name != 'schedule' && inputs.rolling != true) || vars.FORECAST_PUBLICATION == 'enabled')

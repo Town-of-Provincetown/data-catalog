@@ -2,6 +2,8 @@
 
 This specification defines the shared JSON contract for operational wind, wave, and mean sea level pressure forecasts delivered to [Harbormaster Forecast](https://github.com/Town-of-Provincetown/tools/issues/3) and the [reference forecast client](../../browser/forecast/index.html).
 
+For live gauges, airport wind and historical coverage, see [Public station readings and playback coverage](stations.md).
+
 ## Core principles
 
 1. **Keep observations, forecasts, astronomical predictions, and simulations distinct.** Every manifest and subset records `data_kind` (`observation`, `forecast`, `astronomical`, or `simulation`) and `synthetic` (`false` for operational feeds; `true` only for simulations). The validator rejects operational catalogs that contain `synthetic: true` entries.

@@ -94,20 +94,36 @@ def indexed(index, dataset, now):
     return cycle(entry, dataset, now, 'current_run')
 
 
-def harbor(get, dataset, entry):
-    layer = dataset.split('.')[1]
+def subsets(get, dataset, entry, pack):
+    layer, model = dataset.split('.')[1:]
     base = ROOT + 'runs/' + dataset + '/' + entry['current_run'] + '/'
     manifest = read(get, base + 'manifest.json')
-    file = manifest['subsets']['harbor']
-    check(file['path'] == layer + '/harbor.json' and isinstance(file['sha256'], str))
-    subset = read(get, base + file['path'], file['sha256'])
-    check(subset['region'] == 'harbor')
-    for doc in (manifest, subset):
-        forecast(doc)
-        check(doc['run_id'] == entry['current_run'] and doc['layer'] == layer)
-        for field in ('dataset', 'model_id', 'run_time', 'issued_at', 'expires_at'):
-            check(doc[field] == entry[field])
-    return {}
+    forecast(manifest)
+    check(manifest['run_id'] == entry['current_run'] and manifest['layer'] == layer)
+    fields = ('dataset', 'model_id', 'run_time', 'issued_at', 'expires_at')
+    check(all(manifest[k] == entry[k] for k in fields))
+    if 'units' in pack:
+        latest = read(get, ROOT + 'latest/' + dataset + '.json')
+        check(latest['dataset'] == dataset and latest['current_run'] == entry['current_run']
+              and latest['manifest_path'] == entry['manifest_path'] == base[len(ROOT):] + 'manifest.json')
+        check(set(manifest['subsets']) == set(REGION_ORDER))
+        item = pack['models'][model]
+        if manifest['units'] != pack['units'] or manifest['valid_times'] != item['valid_times']:
+            raise Failure('spatial_mismatch')
+    for region in REGION_ORDER if 'units' in pack else ('harbor',):
+        file = manifest['subsets'][region]
+        check(file['path'] == layer + '/' + region + '.json' and isinstance(file['sha256'], str))
+        subset = read(get, base + file['path'], file['sha256'])
+        forecast(subset)
+        check(subset['region'] == region and subset['layer'] == layer
+              and subset['run_id'] == entry['current_run'] and all(subset[k] == entry[k] for k in fields))
+        if 'units' in pack:
+            view = item['views'][region]
+            if (subset['units'] != pack['units'] or subset['coverage']['status'] != file['status']
+                    or any(subset[k] != item[k] for k in ('valid_times', 'conventions'))
+                    or any(subset[k] != view[k] for k in ('region', 'fields', 'stations', 'grid', 'data', 'coverage'))):
+                raise Failure('spatial_mismatch')
+    return {'verified_views': len(REGION_ORDER)} if 'units' in pack else {}
 
 
 def spatial(get, manifest, cfg):
@@ -160,14 +176,14 @@ def rolling_pack(get, manifest, layer, cfg, public):
             entry = public['doc']['datasets'][key]
             check(item['run_id'] == entry['current_run']
                   and all(item[k] == entry[k] for k in ('run_time', 'issued_at', 'expires_at')))
-    return {'models': pack['models']}
+    return {'models': pack['models'], 'units': pack['units']}
 
 
 def compare(dataset, candidate, public, pack, now, get):
     producer = attempt(lambda: indexed(candidate, dataset, now))
     point = attempt(lambda: indexed(public, dataset, now))
     if 'error' not in point:
-        point.update(attempt(lambda: harbor(get, dataset, public['doc']['datasets'][dataset])))
+        point.update(attempt(lambda: subsets(get, dataset, public['doc']['datasets'][dataset], pack)))
     model = dataset.split('.')[2]
     grid = pack if 'error' in pack else attempt(
         lambda: cycle(pack['models'][model], dataset, now, 'run_id'))
@@ -212,6 +228,11 @@ def run(candidate_index, *, last_promotion=None, hold=False, rolling=False, now=
         if final.get('pointer') != manifest['pointer']:
             for row in datasets.values():
                 row['alerts'].append('spatial_' + final.get('error', 'pointer_changed'))
+                row['status'] = 'critical'
+        final_index = attempt(lambda: index_snapshot(get))
+        if final_index.get('digest') != public.get('digest'):
+            for row in datasets.values():
+                row['alerts'].append('public_' + final_index.get('error', 'index_changed'))
                 row['status'] = 'critical'
     statuses = {row['status'] for row in datasets.values()}
     return dict(checked_at=format_utc(now), hold=bool(hold),

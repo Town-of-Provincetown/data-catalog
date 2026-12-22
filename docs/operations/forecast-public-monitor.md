@@ -24,10 +24,11 @@ python -B -m forecast.public_monitor "$review_dir/data/forecasts/index.json" \
   --rolling --last-promotion "$verified_promotion_utc"
 ```
 
-The rolling probe reads `data/forecasts/spatial/latest.json`, verifies its manifest and three SHA-256-bound packs, and compares all eleven model runs and five view keys with the release contract. It verifies the exact public index digest before comparing models. It never falls back to pinned grids. Check the following when investigating a critical report.
+The rolling probe reads `data/forecasts/spatial/latest.json`, verifies its manifest and three SHA-256-bound packs, and compares each model with its public latest pointer. It reads all 55 checksum-bound subsets, comparing grid coordinates, values (including nulls), stations, coverage, fields, units, times and conventions with the spatial packs. Require five verified views per dataset under `public.verified_views`. It verifies the exact public index digest before comparing models and checks the index and pointer again at the end. It never falls back to pinned grids. Check the following when investigating a critical report.
 
 - `spatial_delivery` can mean the rolling pointer has never been published. Confirm the deployment marker before investigating producer health.
-- `spatial_index_mismatch` or `spatial_pointer_changed` can occur during release. Check whether the live publication marker changed and repeat the full signed-out check. Keep mixed cycles unavailable and investigate persistent divergence with the release owner.
+- `spatial_index_mismatch`, `public_index_changed` or `spatial_pointer_changed` can occur during release. Check whether the live publication marker changed and repeat the full signed-out check. Keep mixed cycles unavailable and investigate persistent divergence with the release owner.
+- A critical `public_spatial_mismatch` indicates divergent source and grid content. Keep the affected grid unavailable even if both files individually pass their checksums. Compare the model and extent against the approved archive.
 - `spatial_checksum` or `spatial_invalid` requires comparison with the approved immutable edition. Restore the index and pointer together under the protected recovery procedure if authorized.
 
 ## Route and recover

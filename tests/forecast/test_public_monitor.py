@@ -118,8 +118,28 @@ class PublicMonitorTests(unittest.TestCase):
             url = DELIVERY + cfg['asset_id'] + '/1/' + cfg['filename']
             pack = json.loads(self.data[url])
             pack['schema_version'] = 1
+            pack['units'] = {'field': 'unit'}
             for item in pack['models'].values():
-                item['views'] = {region: {} for region in REGION_ORDER}
+                key = item['dataset']
+                base = ROOT + 'runs/' + key + '/' + item['run_id'] + '/'
+                index = json.loads(self.data[ROOT + 'index.json'])
+                entry = index['datasets'][key]
+                entry['manifest_path'] = base[len(ROOT):] + 'manifest.json'
+                self.data[ROOT + 'latest/' + key + '.json'] = encode(entry)
+                self.data[ROOT + 'index.json'] = encode(index)
+                item.update(valid_times=[item['run_time']], conventions={})
+                sources = {}
+                views = {}
+                for region in REGION_ORDER:
+                    view = dict(region=region, grid={}, coverage={'status': 'ok'},
+                                data={'field': [[1]]}, fields=['field'], stations=[])
+                    views[region] = view
+                    path = pack['layer'] + '/' + region + '.json'
+                    payload = encode(dict(item, **view, units=pack['units']))
+                    self.data[base + path] = payload
+                    sources[region] = dict(path=path, sha256=digest(payload), status='ok')
+                self.data[base + 'manifest.json'] = encode(dict(item, subsets=sources, units=pack['units']))
+                item['views'] = views
             if damage and pack['layer'] == 'wind':
                 damage(pack)
             body = encode(pack)
@@ -190,3 +210,35 @@ class PublicMonitorTests(unittest.TestCase):
         report = run(self.candidate, get=switch, rolling=True, now=NOW)
         self.assertEqual(report['status'], 'critical')
         self.assertTrue(all('spatial_pointer_changed' in r['alerts'] for r in report['datasets'].values()))
+
+    def test_grid_values_must_match_all_verified_source_views(self):
+        self.stage(lambda pack: pack['models']['gfs']['views']['north-atlantic']['data'].update(field=[[9]]))
+        result = self.probe(rolling=True)
+        self.assertEqual(result['status'], 'critical')
+        self.assertEqual(result['datasets'][KEY]['alerts'], ['public_spatial_mismatch'])
+        self.assertEqual(result['datasets']['forecast.pressure.gfs']['public']['verified_views'], 5)
+
+    def test_reject_stale_latest_and_unchecked_regional_bytes(self):
+        self.stage()
+        self.data[ROOT + 'latest/' + KEY + '.json'] = encode(dict(dataset=KEY, current_run='old'))
+        url = ROOT + 'runs/forecast.pressure.gfs/20261220T1200Z/pressure/northeast.json'
+        self.data[url] += b' '
+        result = self.probe(rolling=True)
+        self.assertEqual(result['datasets'][KEY]['alerts'], ['public_invalid'])
+        self.assertEqual(result['datasets']['forecast.pressure.gfs']['alerts'], ['public_checksum'])
+
+    def test_index_changes_during_probe(self):
+        self.stage()
+        reads = 0
+
+        def switch(url):
+            nonlocal reads
+            if url == ROOT + 'index.json':
+                reads += 1
+                if reads == 2:
+                    return self.data[url] + b' '
+            return self.data[url]
+
+        result = run(self.candidate, get=switch, rolling=True, now=NOW)
+        self.assertEqual(result['status'], 'critical')
+        self.assertTrue(all('public_index_changed' in r['alerts'] for r in result['datasets'].values()))

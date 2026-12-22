@@ -4,6 +4,14 @@ on:
   push:
     branches: [production]
   workflow_dispatch:
+    inputs:
+      rolling:
+        description: Stage verified Railway model cycles only
+        type: boolean
+        default: false
+
+env:
+  ROLLING_FORECAST: ${{ inputs.rolling == true }}
 
 permissions:
   contents: read
@@ -14,7 +22,10 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/production'
+    environment: catalog-publisher
+    if: >-
+      github.ref == 'refs/heads/production' &&
+      (inputs.rolling != true || vars.FORECAST_PUBLICATION == 'enabled')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -22,6 +33,7 @@ jobs:
       contents: read
     outputs:
       digest: ${{ steps.stage.outputs.digest }}
+      changed: ${{ steps.models.outputs.changed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -37,10 +49,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/verify-preview.sh
+      - name: Capture current release for a model-only update
+        if: env.ROLLING_FORECAST == 'true'
+        run: |
+          python -m pip install --only-binary=:all: boto3==1.45.0
+          bash scripts/catalog-pages.sh capture-models
+      - name: Read and verify private forecast candidate
+        id: models
+        if: env.ROLLING_FORECAST == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.FORECAST_READ_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FORECAST_READ_SECRET }}
+          AWS_DEFAULT_REGION: ${{ secrets.FORECAST_REGION }}
+          AWS_ENDPOINT_URL_S3: ${{ secrets.FORECAST_ENDPOINT }}
+          CATALOG_BUCKET: ${{ secrets.FORECAST_BUCKET }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: python -B -m scripts.rolling_forecast prepare rolling prior
       - name: Stage verified preview and candidate packages
+        if: steps.models.outputs.changed != 'false'
         id: stage
         run: bash scripts/catalog-pages.sh preview
       - name: Upload release bundle
+        if: steps.models.outputs.changed != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: release-${{ github.run_attempt }}
@@ -51,11 +81,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Upload verified preview Pages artifact
+        if: steps.models.outputs.changed != 'false'
         uses: actions/upload-pages-artifact@v3
         with:
           name: verified-preview-${{ github.run_attempt }}
           path: preview
       - name: Upload selected candidate Pages artifact
+        if: steps.models.outputs.changed != 'false'
         uses: actions/upload-pages-artifact@v3
         with:
           name: selected-${{ github.run_attempt }}
@@ -63,6 +95,7 @@ jobs:
 
   preview:
     needs: build
+    if: needs.build.outputs.changed != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:

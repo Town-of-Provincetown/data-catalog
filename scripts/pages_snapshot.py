@@ -58,9 +58,18 @@ def _validate_relpath(name, *, allow_staging=False):
 
 def fetch(name, *, allow_staging=True):
     _validate_relpath(name, allow_staging=allow_staging)
-    nonce = f'{time.time_ns()}-{secrets.token_hex(4)}'
-    with urlopen(_base_url() + quote(name) + f'?v={nonce}', timeout=30) as r:
-        return r.read()
+    # A rolling snapshot can span hundreds of immutable files. Retry the
+    # failed GET only. Leave 404 handling, checksums and release guards intact.
+    for attempt in range(4):
+        nonce = f'{time.time_ns()}-{secrets.token_hex(4)}'
+        try:
+            with urlopen(_base_url() + quote(name) + f'?v={nonce}', timeout=30) as r:
+                return r.read()
+        except HTTPError as exc:
+            if exc.code not in (502, 503, 504) or attempt == 3:
+                raise
+            exc.close()
+        time.sleep(2 ** attempt + secrets.randbelow(1000) / 1000)
 
 
 def files(root):

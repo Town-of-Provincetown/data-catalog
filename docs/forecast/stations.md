@@ -41,6 +41,12 @@ range and never interpolate across a missing report. For current observations
 use only the last point. An older point in the series does not inherit the
 freshness of the latest one. Format UTC with `formatEasternTime` for display.
 
+Group reports by their UTC instant. Identical observations collapse to one
+point. Conflicting values or quality flags leave a gap. If that gap is the
+newest observation the feed is missing. A live USGS response with a next
+page is incomplete, so the adapter withholds the series. Historical backfill
+must follow validated agency pagination separately.
+
 Each point has `valid_at`, `value` and `quality`. Synthetic samples, missing inputs and sentinel
 values such as −999 and −9999 map to null. NOAA stage and tide points have
 no per-value quality flag here. USGS keeps the approval and qualifier and
@@ -96,6 +102,26 @@ relative to that manifest. Verify the identities and checksums above before
 display. Recheck the publication marker at the end and repeat discovery if
 it changed. Slots rotate independently by dataset. Never infer a common
 history window, rely on expired links or offer retired guidance as current.
+
+### Rolling spatial history
+
+The [spatial pointer](https://town-of-provincetown.github.io/data-catalog/data/forecasts/spatial/latest.json)
+retains the current edition and its immediate predecessor. Each edition
+contains three packs for 11 models and layers combined. A change in one
+model can rotate the entire edition. This window differs from the five
+predecessor slots per point dataset. For historical review, resolve
+`editions/<previous_sha256>/manifest.json` beneath the pointer directory.
+Verify that digest and every referenced asset hash. Match as-issued runs to
+the selected historical time and display its issue date. Keep expired
+editions out of current guidance. If the predecessor is absent or rotates
+during the read, report unavailable history until discovery is repeated.
+
+At 17:35 UTC on Dec 22, 2026, signed-out Chrome verified both manifests and
+all six pack hashes under [publication 51115775944](https://github.com/Town-of-Provincetown/data-catalog/actions/runs/51115775944).
+Current edition `c81b0c21` spanned 06Z–12Z model cycles and predecessor
+`0304ff93` spanned 00Z–12Z on Dec 22. In the same session the local station
+adapter received HTTP 200 from all four agencies. CO-OPS, USGS and KPVC
+were fresh. Both PVHM3 series were stale and returned no points.
 
 ### Access and limitations
 

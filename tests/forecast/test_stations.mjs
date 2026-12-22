@@ -142,3 +142,28 @@ test('synthetic samples and missing KPVC speed stay unavailable even in a real r
   const windSpeed = { unitCode: 'wmoUnit:km_h-1', value: null, qualityControl: 'Z' };
   assert.equal(read({ kpvc: { properties: { ...kpvc.properties, windSpeed } } })['wind.observed'].status, 'missing');
 });
+
+test('conflicting reports at the same UTC instant cannot win by response order', () => {
+  const observed = stage(1);
+  observed.data.push({ validTime: '2026-11-01T01:30:00-04:00', primary: 2 });
+  for (const data of [observed.data, [...observed.data].reverse()]) {
+    const result = read({ pvhm3: { observed: { ...observed, data } } });
+    assert.equal(result['water.observed'].status, 'missing');
+    assert.deepEqual(result['water.observed'].points, []);
+  }
+  observed.data.push({ validTime: at(6), primary: 3 });
+  const result = read({ pvhm3: { observed } }, 6)['water.observed'];
+  assert.deepEqual(result.points.map(p => p.value), [null, 3]);
+});
+
+test('duplicate observations preserve quality and refuse incomplete USGS pages', () => {
+  const reports = usgs();
+  reports.features.push(...usgs().features);
+  const station = () => read({ usgs: reports })['water.observed-usgs-macmillan'];
+  assert.equal(station().points.length, 1);
+  reports.links = [{ rel: 'next', href: 'https://example.test/?offset=500' }];
+  assert.equal(station().status, 'missing');
+  reports.links = [];
+  reports.features[1].properties.approval_status = 'Approved';
+  assert.equal(station().status, 'missing');
+});

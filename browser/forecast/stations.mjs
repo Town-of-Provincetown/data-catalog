@@ -44,8 +44,12 @@ function stage(section) {
   return section.data.map(row => point(row?.validTime, row?.synthetic ? null : row?.primary, null));
 }
 
-function pier(features) {
-  if (!Array.isArray(features)) return [];
+function pier(response) {
+  const features = response?.features;
+  // A partial page cannot establish the latest reading. Never follow an
+  // arbitrary provider link from this bounded, signed-out live query.
+  if (!Array.isArray(features) ||
+      (Array.isArray(response.links) && response.links.some(link => link?.rel === 'next'))) return [];
   return features.map(feature => {
     const p = feature?.properties;
     if (p?.monitoring_location_id !== site || p.time_series_id !== series ||
@@ -84,7 +88,16 @@ export function stationReadings({ pvhm3, coops, usgs, kpvc }, fetchedAt, now = D
     if (!rows.length || rows.some(row => !Number.isFinite(row.time))) {
       return { ...base, status: 'missing', points: [] };
     }
-    const samples = rows.sort((a, b) => a.time - b.time);
+    // Compare UTC instants, including equivalent timestamps with different
+    // offsets. Conflicting values or flags leave a gap regardless of order.
+    const samples = [];
+    for (const row of rows.sort((a, b) => a.time - b.time)) {
+      const prior = samples.at(-1);
+      if (prior?.time !== row.time) samples.push(row);
+      else if (prior.value !== row.value || JSON.stringify(prior.quality) !== JSON.stringify(row.quality)) {
+        samples[samples.length - 1] = { time: row.time, value: null, quality: null };
+      }
+    }
     const last = samples.at(-1);
     const stamp = kind === 'observation' ? last?.time : reference;
     if (!Number.isFinite(stamp)) return { ...base, status: 'missing', points: [] };
@@ -106,7 +119,7 @@ export function stationReadings({ pvhm3, coops, usgs, kpvc }, fetchedAt, now = D
       utc(pvhm3?.forecast?.issuedTime)),
     'water.astronomical': result('8446121', 'astronomical', mllw, tides, 86400, fetchedAt),
     'water.observed-usgs-macmillan': result(site, 'observation',
-      { units: 'ft', datum: 'NAVD88', epoch: '1988' }, pier(usgs?.features), 1200),
+      { units: 'ft', datum: 'NAVD88', epoch: '1988' }, pier(usgs), 1200),
     'wind.observed': result('KPVC', 'observation',
       { units: 'km/h', direction_units: 'degrees', datum: null }, wind(kpvc?.properties), 5400),
   };

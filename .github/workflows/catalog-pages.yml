@@ -11,6 +11,7 @@ on:
         default: false
 
 env:
+  SPATIAL_FORECAST: 'true'
   ROLLING_FORECAST: ${{ inputs.rolling == true }}
 
 permissions:

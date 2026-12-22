@@ -16,6 +16,22 @@ tip() { git ls-remote "$remote" "$1" | cut -f1; }
 
 marker() { curl -fsS --max-time 15 "$url/publication.txt?run=$run-$RANDOM"; }
 
+# A Pages edge may still serve this deployment's preview after the byte check.
+# Never wait through a different publication or accept an unreadable marker.
+confirm_marker() {
+  local attempt current
+  for attempt in 1 2 3; do
+    current="$(marker)" || { echo "Production marker fetch failed" >&2; return 1; }
+    case "$current" in
+      "$run-production") return 0 ;;
+      "$run-preview") echo "Still seeing this run's preview after verification ($attempt/3)" >&2 ;;
+      *) echo "Unexpected publication marker after verification" >&2; return 1 ;;
+    esac
+    if ((attempt < 3)); then sleep "$wait_interval"; fi
+  done
+  return 1
+}
+
 wait_for() {
   local expected="$1"
   local attempt current=""
@@ -232,7 +248,8 @@ case "${1:-}" in
       validate_release_bundle candidate prior
       if bash "$0" verify; then
         check_head_and_hold
-        test "$(marker)" = "$run-production"
+        confirm_marker
+        check_head_and_hold
         echo "Verified approved live catalog $sha on pass $pass"
         exit 0
       fi
@@ -242,8 +259,7 @@ case "${1:-}" in
   verify)
     wait_for "$run-production"
     python -B -m scripts.pages_snapshot verify candidate
-    current_marker="$(marker)"
-    test "$current_marker" = "$run-production"
+    confirm_marker
     ;;
 
   failed)

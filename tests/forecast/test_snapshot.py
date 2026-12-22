@@ -507,6 +507,33 @@ class ForecastSnapshotTests(unittest.TestCase):
                     # Lost deployment response. The same approved bytes can finish in place.
                     env["DIGEST"] = pages_snapshot.digest(workdir / "candidate")
                     subprocess.run(["bash", script, "confirm"], cwd=workdir, env=env, check=True)
+                    # Only this run's preview may briefly lag after the live byte check.
+                    curl = workdir / "curl"
+                    curl.write_text(
+                        '#!/bin/bash\n'
+                        'if [[ "$*" == *"publication.txt?run="* ]]; then\n'
+                        '  count=$(cat marker-count 2>/dev/null || echo 0)\n'
+                        '  echo $((count+1)) > marker-count\n'
+                        '  if [[ $count == 1 || "$MODE" == persistent && $count -gt 1 ]]; then\n'
+                        '    echo "$INJECT"; exit 0\n'
+                        '  fi\n'
+                        'fi\n'
+                        'exec "$REAL_CURL" "$@"\n'
+                    )
+                    curl.chmod(0o755)
+                    probe = dict(env, PATH=str(workdir) + os.pathsep + env["PATH"],
+                                 REAL_CURL=shutil.which("curl"), INJECT="42-1-preview", MODE="once")
+                    for marker, mode, success, reads in [
+                        ("42-1-preview", "once", True, 3),
+                        ("42-1-preview", "persistent", False, 4),
+                        ("43-1-production", "once", False, 2),
+                    ]:
+                        counter = workdir / "marker-count"
+                        counter.write_text("0")
+                        result = subprocess.run(["bash", script, "verify"], cwd=workdir,
+                                                env=dict(probe, INJECT=marker, MODE=mode))
+                        self.assertEqual(result.returncode == 0, success)
+                        self.assertEqual(int(counter.read_text()), reads)
                     wrong = dict(env, DIGEST="0" * 64)
                     self.assertNotEqual(subprocess.call(["bash", script, "confirm"], cwd=workdir, env=wrong), 0)
                     self.assertFalse(subprocess.check_output(["git", "ls-remote", str(remote), "refs/tags/production-hold"]))

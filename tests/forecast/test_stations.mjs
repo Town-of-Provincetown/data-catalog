@@ -110,3 +110,35 @@ test('unusable latest reports never resurrect earlier samples', () => {
   forecast.data.push({ validTime: at(30), primary: null });
   assert.equal(read({ pvhm3: { forecast } })['water.forecast'].status, 'missing');
 });
+
+test('calendar overflow cannot produce a fresh reading and explicit offsets survive spring DST', () => {
+  const time = Date.parse('2026-03-01T00:00:00Z');
+  const result = stationReadings({ pvhm3: { observed: stage(1, '2026-02-29T00:00:00Z') } }, time, time);
+  assert.equal(result['water.observed'].status, 'missing');
+  const observed = stage(1, '2026-03-08T01:54:00-05:00');
+  observed.data.push({ validTime: '2026-03-08T03:00:00-04:00', primary: 2 });
+  const start = Date.parse('2026-03-08T07:00:00Z');
+  const points = stationReadings({ pvhm3: { observed } }, start, start)['water.observed'].points;
+  assert.deepEqual(points.map(p => p.valid_at), ['2026-03-08T06:54:00.000Z', '2026-03-08T07:00:00.000Z']);
+});
+
+test('a rejected latest pier report cannot expose a previous reading as current', () => {
+  for (const mismatch of [{ unit_of_measure: 'm' }, { synthetic: true }, { time_series_id: 'other' }]) {
+    const reports = usgs();
+    reports.features.push(...usgs({ time: at(1), ...mismatch }).features);
+    assert.equal(read({ usgs: reports }, 1)['water.observed-usgs-macmillan'].status, 'missing');
+  }
+});
+
+test('synthetic samples and missing KPVC speed stay unavailable even in a real response', () => {
+  const observed = stage(2);
+  observed.data[0].synthetic = true;
+  const predictions = coops.predictions.map(p => ({ ...p, synthetic: true }));
+  const states = read({ pvhm3: { observed }, coops: { predictions },
+    kpvc: { properties: { ...kpvc.properties, synthetic: true } } });
+  for (const key of ['water.observed', 'water.astronomical', 'wind.observed']) {
+    assert.equal(states[key].status, 'missing');
+  }
+  const windSpeed = { unitCode: 'wmoUnit:km_h-1', value: null, qualityControl: 'Z' };
+  assert.equal(read({ kpvc: { properties: { ...kpvc.properties, windSpeed } } })['wind.observed'].status, 'missing');
+});

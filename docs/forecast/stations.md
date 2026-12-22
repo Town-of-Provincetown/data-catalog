@@ -41,7 +41,7 @@ range and never interpolate across a missing report. For current observations
 use only the last point. An older point in the series does not inherit the
 freshness of the latest one. Format UTC with `formatEasternTime` for display.
 
-Each point has `valid_at`, `value` and `quality`. Missing inputs and sentinel
+Each point has `valid_at`, `value` and `quality`. Synthetic samples, missing inputs and sentinel
 values such as −999 and −9999 map to null. NOAA stage and tide points have
 no per-value quality flag here. USGS keeps the approval and qualifier and
 accepts only Approved or Provisional values from series
@@ -66,6 +66,38 @@ point-in-time checks, not retention guarantees.
 | [USGS Jan 1, 2015](https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?monitoring_location_id=USGS-420259070105600&parameter_code=00065&statistic_id=00011&limit=500&f=json&datetime=2015-01-01T00:00:00Z/2015-01-01T23:59:59Z) | 96 samples. The same query for Dec 21, 2026 returned 201 through 20:00 UTC. The [backfill report](../observations/usgs-backfill.md) documents coverage from Dec 31, 2014 and gaps including a 15-to-6-minute cadence change. Follow provider next links for bounded windows. Provisional history can change. |
 | [KPVC latest](https://api.weather.gov/stations/KPVC/observations/latest) and [Dec 20 history](https://api.weather.gov/stations/KPVC/observations?start=2026-12-20T00:00:00Z&end=2026-12-21T00:00:00Z) | Latest speed and direction verified, gust missing. History returned 121 reports. Treat airport wind as a point observation. No permanent archive verified. |
 | [Forecast index](https://town-of-provincetown.github.io/data-catalog/data/forecasts/index.json) | All 11 models listed Dec 14 runs, all expired, with empty previous_runs. The [publisher](../../forecast/publisher.py) defaults to five predecessor slots per dataset. Only offer as-issued playback for verified, retrievable runs. Never reconstruct missing runs from observations. |
+
+### Dec 22 verification after automatic publication resumed
+
+At 15:15 UTC, signed-out Chrome on the Tools origin loaded the draft modules
+locally and read all four providers directly. Each returned HTTP 200. Only
+USGS MacMillan (nine samples) and CO-OPS (960 predictions) passed the checks.
+Both PVHM3 series had expired. The latest KPVC wind speed was null with quality
+code `Z`. All three unavailable series returned zero points. The historical
+USGS request again returned 96 samples. The KPVC request with start and end
+advanced one day returned 118 reports for Dec 21 UTC.
+
+Under [publication 51088480418](https://github.com/Town-of-Provincetown/data-catalog/actions/runs/51088480418),
+the public [index](https://town-of-provincetown.github.io/data-catalog/data/forecasts/index.json)
+listed five previous runs for each of 11 datasets. All 55 predecessor
+manifests matched their dataset and run IDs. All 55 harbor files matched
+the manifest byte counts and SHA-256 hashes. The public marker was unchanged
+across the check.
+
+| Dataset family | Earliest predecessor UTC | Latest predecessor UTC |
+| --- | --- | --- |
+| HRRR pressure and wind | Dec 21 06Z | Dec 22 06Z |
+| DWD GWAM waves | Dec 19 12Z | Dec 21 12Z |
+| All other models and layers | Dec 21 00Z | Dec 22 00Z |
+
+For replay, read `datasets[id].previous_runs` from the index, then resolve
+each `manifest_path` relative to the index URL. Resolve `subsets.harbor.path`
+relative to that manifest. Verify the identities and checksums above before
+display. Recheck the publication marker at the end and repeat discovery if
+it changed. Slots rotate independently by dataset. Never infer a common
+history window, rely on expired links or offer retired guidance as current.
+
+### Access and limitations
 
 Historical queries above are separate from the live adapter. Preserve source
 timestamps and gaps in review mode. Keep station data separate from simulations.

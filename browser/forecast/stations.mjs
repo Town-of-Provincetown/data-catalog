@@ -4,9 +4,15 @@ import { buildCoopsUrl, PVHM3_STAGEFLOW_URL } from './forecast-client.mjs';
 const site = 'USGS-420259070105600';
 const series = '5a8911f1ef0b473dbbb3e5f0ea5618b5';
 const iso = ms => new Date(ms).toISOString();
-const utc = s => typeof s === 'string' &&
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(s)
-  ? Date.parse(s) : NaN;
+function utc(s) {
+  if (typeof s !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(s)) return NaN;
+  // Date.parse normalizes e.g. February 30 into March. Check the provider's
+  // calendar day before applying its offset.
+  const day = s.slice(0, 10);
+  const midnight = Date.parse(day + 'T00:00:00Z');
+  return Number.isFinite(midnight) && iso(midnight).startsWith(day) ? Date.parse(s) : NaN;
+}
 const mllw = { units: 'ft', datum: 'MLLW', epoch: '1983-2001' };
 
 export function stationUrls(now = Date.now()) {
@@ -35,27 +41,27 @@ function point(time, raw, quality) {
 function stage(section) {
   if (section?.synthetic || section?.primaryUnits !== 'ft' || section.primaryName !== 'Tide Height' ||
       !Array.isArray(section.data)) return [];
-  return section.data.map(row => point(row?.validTime, row?.primary, null));
+  return section.data.map(row => point(row?.validTime, row?.synthetic ? null : row?.primary, null));
 }
 
 function pier(features) {
   if (!Array.isArray(features)) return [];
-  return features.flatMap(feature => {
+  return features.map(feature => {
     const p = feature?.properties;
     if (p?.monitoring_location_id !== site || p.time_series_id !== series ||
         p.parameter_code !== '00065' || p.statistic_id !== '00011' ||
-        p.unit_of_measure !== 'ft' || p.synthetic || feature.synthetic) return [];
+        p.unit_of_measure !== 'ft' || p.synthetic || feature.synthetic) return point(p?.time, null, null);
     const valid = ['Approved', 'Provisional'].includes(p.approval_status);
-    return [point(p.time, valid ? p.value : null,
-      { approval: p.approval_status, qualifier: p.qualifier ?? null })];
+    return point(p.time, valid ? p.value : null,
+      { approval: p.approval_status, qualifier: p.qualifier ?? null });
   });
 }
 
 function wind(p) {
-  if (p?.station !== 'https://api.weather.gov/stations/KPVC') return [];
+  if (p?.synthetic || p?.station !== 'https://api.weather.gov/stations/KPVC') return [];
   const read = (field, unit, max = Infinity) => {
     const value = number(field?.value);
-    return field?.unitCode === unit && field.qualityControl === 'V' &&
+    return !field?.synthetic && field?.unitCode === unit && field.qualityControl === 'V' &&
       value !== null && value >= 0 && value <= max ? value : null;
   };
   const speed = read(p.windSpeed, 'wmoUnit:km_h-1');
@@ -93,7 +99,7 @@ export function stationReadings({ pvhm3, coops, usgs, kpvc }, fetchedAt, now = D
   }
 
   const tides = Array.isArray(coops?.predictions) ? coops.predictions.map(p =>
-    point(typeof p?.t === 'string' ? p.t.replace(' ', 'T') + ':00Z' : null, p?.v, null)) : [];
+    point(typeof p?.t === 'string' ? p.t.replace(' ', 'T') + ':00Z' : null, p?.synthetic ? null : p?.v, null)) : [];
   return {
     'water.observed': result('PVHM3', 'observation', mllw, stage(pvhm3?.observed), 1200),
     'water.forecast': result('PVHM3', 'forecast', mllw, stage(pvhm3?.forecast), 21600,

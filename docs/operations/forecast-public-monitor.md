@@ -15,6 +15,21 @@ python -B -m forecast.public_monitor "$review_dir/data/forecasts/index.json" \
 
 This checks the signed-out Pages index, each run manifest and harbor subset, and the three weather packs referenced by the deployed Tools manifest. It uses no browser session. For each of 11 datasets inspect the candidate, public and spatial run identifiers, age since run time, expiration and alerts. SHA-256 checks use the consumer's manifest digests. A checksum mismatch is distinct from a delivery failure or malformed metadata. A reported hold comes from the operator. A hold cannot suppress critical alerts. Never publish the report or include private URLs, logs or credentials in tickets.
 
+## Check the rolling spatial edition
+
+For #236, run a second probe with the same private candidate, promotion timestamp and hold state. Track the reports separately using `spatial_source` (`rolling` or `tools`). Until Tools switches sources, a successful rolling check alone cannot demonstrate that the user sees current grids.
+
+```sh
+python -B -m forecast.public_monitor "$review_dir/data/forecasts/index.json" \
+  --rolling --last-promotion "$verified_promotion_utc"
+```
+
+The rolling probe reads `data/forecasts/spatial/latest.json`, verifies its manifest and three SHA-256-bound packs, and compares all eleven model runs and five view keys with the release contract. It verifies the exact public index digest before comparing models. It never falls back to pinned grids. Check the following when investigating a critical report.
+
+- `spatial_delivery` can mean the rolling pointer has never been published. Confirm the deployment marker before investigating producer health.
+- `spatial_index_mismatch` or `spatial_pointer_changed` can occur during release. Check whether the live publication marker changed and repeat the full signed-out check. Keep mixed cycles unavailable and investigate persistent divergence with the release owner.
+- `spatial_checksum` or `spatial_invalid` requires comparison with the approved immutable edition. Restore the index and pointer together under the protected recovery procedure if authorized.
+
 ## Route and recover
 
 - **0, ok.** All three surfaces agree and remain fresh. Confirm recovery on the next poll and verify the [signed-out model view](https://town-of-provincetown.github.io/tools/harbormaster-forecast/models.html) before closing an incident.
@@ -23,7 +38,7 @@ This checks the signed-out Pages index, each run manifest and harbor subset, and
 
 ## Promotion failure or stale water
 
-1. Compare the candidate with public runs. If the candidate is stale, check Railway refresh and provider status. If only public pointers lag, inspect holds, selected artifact, pin and release checks. If only spatial packs lag, check the deployed Tools manifest and the [map release](maps-automation.md) independently. A Pages rebuild alone cannot update pinned weather grids.
+1. Compare the candidate with public runs. If the candidate is stale, check Railway refresh and provider status. If only public pointers lag, inspect holds, selected artifact, pin and release checks. If only fixed spatial packs lag, check the deployed Tools manifest and the [map release](maps-automation.md) independently. A Pages rebuild alone cannot update pinned weather grids.
 2. Inspect water feeds in the separate 15-feed report. PVHM3 observations expire after 20 minutes and forecasts after six hours. Check measurement and issuance separately, keep gaps visible and rerun monitoring. A fresh model comparison cannot override a failed release gate. Follow the approved release policy before promoting any independent set of feeds.
 3. On staging failure stop promotion. On live failure verify the [Catalog Pages workflow](../../.github/workflows/catalog-pages.yml) recovery results and compare restored pointers and checksums with the prior verified snapshot. Keep holds in place until the release owner confirms recovery. Use the [rollback procedure](forecast-monitoring.md) in an isolated copy for a bad cycle. Never overwrite immutable runs, force an older pointer, or extend expiry. If no valid rollback exists, keep the affected values unavailable and prepare a corrected forward release.
 4. After owner-authorized recovery rerun this probe and the private checks. Record the selected immutable revision, verification UTC, outcome and remaining exclusions in the release record. Recheck through another provider cycle.

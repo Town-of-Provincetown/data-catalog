@@ -5,7 +5,7 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from forecast.public_monitor import DELIVERY, LAYER_CONFIG, MAPS, ROOT, run
+from forecast.public_monitor import DELIVERY, LAYER_CONFIG, MAPS, ROOT, SPATIAL, REGION_ORDER, run
 
 NOW = datetime(2026, 12, 20, 15, tzinfo=timezone.utc)
 KEY = 'forecast.wind.gfs'
@@ -111,3 +111,82 @@ class PublicMonitorTests(unittest.TestCase):
         report = self.probe()
         self.assertEqual(report['status'], 'critical')
         self.assertCountEqual(report['datasets'][KEY]['alerts'], ['candidate_invalid', 'public_invalid'])
+
+    def stage(self, damage=None):
+        assets, files = [], {}
+        for cfg in LAYER_CONFIG.values():
+            url = DELIVERY + cfg['asset_id'] + '/1/' + cfg['filename']
+            pack = json.loads(self.data[url])
+            pack['schema_version'] = 1
+            for item in pack['models'].values():
+                item['views'] = {region: {} for region in REGION_ORDER}
+            if damage and pack['layer'] == 'wind':
+                damage(pack)
+            body = encode(pack)
+            files[cfg['filename']] = body
+            assets.append(dict(id=cfg['asset_id'], path=cfg['filename'], sha256=digest(body)))
+        index = self.data[ROOT + 'index.json']
+        runs = {k: v['current_run'] for k, v in json.loads(index)['datasets'].items()}
+        manifest = encode(dict(schema_version=1, index_sha256=digest(index),
+                               runs=runs, assets=assets, edition='1'))
+        base = SPATIAL + 'editions/' + digest(manifest) + '/'
+        self.data[SPATIAL + 'latest.json'] = encode(dict(schema_version=1, sha256=digest(manifest)))
+        self.data[base + 'manifest.json'] = manifest
+        self.data.update({base + k: v for k, v in files.items()})
+        return base
+
+    def test_rolling_frozen_and_recovered_independently_of_tools(self):
+        self.data = responses(6)
+        self.stage()
+        del self.data[MAPS]
+        report = self.probe(rolling=True)
+        self.assertIn('spatial_expired', report['datasets'][KEY]['alerts'])
+        self.assertIn('spatial_behind', report['datasets'][KEY]['alerts'])
+        self.data = responses(12)
+        self.stage()
+        del self.data[MAPS]
+        report = self.probe(rolling=True)
+        self.assertEqual(report['status'], 'ok')
+        self.assertEqual(report['spatial_source'], 'rolling')
+
+    def test_rolling_checks_index_manifest_and_asset_bytes(self):
+        base = self.stage()
+        for url, reason in [(ROOT + 'index.json', 'spatial_index_mismatch'),
+                            (base + 'manifest.json', 'spatial_checksum'),
+                            (base + LAYER_CONFIG['wind']['filename'], 'spatial_checksum')]:
+            raw = self.data[url]
+            self.data[url] += b' '
+            report = self.probe(rolling=True)
+            self.assertEqual(report['status'], 'critical')
+            self.assertEqual(report['datasets'][KEY]['alerts'], [reason])
+            self.data[url] = raw
+
+    def test_rehashed_wrong_run_or_incomplete_extent_rejected(self):
+        for damage in (lambda pack: pack['models']['gfs'].update(run_id='20261220T0900Z'),
+                       lambda pack: pack['models']['gfs']['views'].pop('harbor')):
+            self.stage(damage)
+            result = self.probe(rolling=True)
+            self.assertEqual(result['datasets'][KEY]['alerts'], ['spatial_invalid'])
+            self.assertEqual(result['datasets']['forecast.pressure.gfs']['status'], 'ok')
+
+    def test_untrusted_pointer_cannot_redirect_requests_or_use_fixed_fallback(self):
+        self.data[SPATIAL + 'latest.json'] = encode(dict(schema_version=1, sha256='../private-secret'))
+        report = self.probe(rolling=True)
+        self.assertEqual(report['datasets'][KEY]['alerts'], ['spatial_invalid'])
+        self.assertNotIn('private-secret', json.dumps(report))
+
+    def test_rolling_pointer_changes_mid_probe(self):
+        self.stage()
+        reads = 0
+
+        def switch(url):
+            nonlocal reads
+            if url == SPATIAL + 'latest.json':
+                reads += 1
+                if reads == 2:
+                    return encode(dict(schema_version=1, sha256='0' * 64))
+            return self.data[url]
+
+        report = run(self.candidate, get=switch, rolling=True, now=NOW)
+        self.assertEqual(report['status'], 'critical')
+        self.assertTrue(all('spatial_pointer_changed' in r['alerts'] for r in report['datasets'].values()))

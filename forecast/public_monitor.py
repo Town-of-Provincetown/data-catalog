@@ -10,11 +10,13 @@ from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
 
+from .regions import REGION_ORDER
 from .spatial.builder import LAYER_CONFIG
 from .timegrid import format_utc, parse_utc
 
 PAGES = 'https://town-of-provincetown.github.io/'
 ROOT = PAGES + 'data-catalog/data/forecasts/'
+SPATIAL = ROOT + 'spatial/'
 MAPS = PAGES + 'tools/harbormaster-forecast/maps/manifest.json'
 DELIVERY = 'https://maps-delivery-production.up.railway.app/v1/maps/editions/'
 MAX_BYTES = 8 * 1024 * 1024
@@ -35,7 +37,7 @@ class Failure(Exception):
     """Only fixed reason codes may leave the probe."""
 
 
-def read(get, url, digest=None):
+def download(get, url, digest=None):
     try:
         raw = get(url)
     except (OSError, HTTPException, ValueError):
@@ -44,7 +46,16 @@ def read(get, url, digest=None):
         raise Failure('oversize')
     if digest is not None and hashlib.sha256(raw).hexdigest() != digest:
         raise Failure('checksum')
-    return json.loads(raw)
+    return raw
+
+
+def read(get, url, digest=None):
+    return json.loads(download(get, url, digest))
+
+
+def index_snapshot(get):
+    raw = download(get, ROOT + 'index.json')
+    return {'doc': json.loads(raw), 'digest': hashlib.sha256(raw).hexdigest()}
 
 
 def check(condition):
@@ -112,6 +123,46 @@ def spatial(get, manifest, cfg):
     return {'models': pack['models']}
 
 
+def rolling_manifest(get, public):
+    pointer = read(get, SPATIAL + 'latest.json')
+    digest = pointer['sha256']
+    check(pointer['schema_version'] == 1 and re.fullmatch('[a-f0-9]{64}', digest))
+    base = SPATIAL + 'editions/' + digest + '/'
+    manifest = read(get, base + 'manifest.json', digest)
+    check(manifest['schema_version'] == 1)
+    assets = manifest['assets']
+    check(len(assets) == len(LAYER_CONFIG) and
+          {a['id'] for a in assets} == {cfg['asset_id'] for cfg in LAYER_CONFIG.values()})
+    expected = {cfg['dataset_prefix'] + '.' + m for cfg in LAYER_CONFIG.values() for m in cfg['models']}
+    check(set(manifest['runs']) == expected)
+    for model in LAYER_CONFIG['wind']['models']:
+        check(manifest['runs']['forecast.wind.' + model] == manifest['runs']['forecast.pressure.' + model])
+    if 'digest' in public and manifest['index_sha256'] != public['digest']:
+        raise Failure('index_mismatch')
+    return {'doc': manifest, 'base': base, 'pointer': pointer}
+
+
+def rolling_pack(get, manifest, layer, cfg, public):
+    if 'error' in manifest:
+        raise Failure(manifest['error'])
+    doc = manifest['doc']
+    asset, = [a for a in doc['assets'] if a['id'] == cfg['asset_id']]
+    check(asset['path'] == cfg['filename'] and isinstance(asset['sha256'], str))
+    pack = read(get, manifest['base'] + cfg['filename'], asset['sha256'])
+    forecast(pack)
+    check(pack['schema_version'] == 1 and pack['asset_id'] == cfg['asset_id']
+          and pack['layer'] == layer and pack['edition'] == doc['edition']
+          and set(pack['models']) == set(cfg['models']))
+    for model, item in pack['models'].items():
+        key = cfg['dataset_prefix'] + '.' + model
+        check(item['run_id'] == doc['runs'][key] and set(item['views']) == set(REGION_ORDER))
+        if 'doc' in public:
+            entry = public['doc']['datasets'][key]
+            check(item['run_id'] == entry['current_run']
+                  and all(item[k] == entry[k] for k in ('run_time', 'issued_at', 'expires_at')))
+    return {'models': pack['models']}
+
+
 def compare(dataset, candidate, public, pack, now, get):
     producer = attempt(lambda: indexed(candidate, dataset, now))
     point = attempt(lambda: indexed(public, dataset, now))
@@ -140,22 +191,31 @@ def compare(dataset, candidate, public, pack, now, get):
                 status='critical' if critical else 'warning' if alerts else 'ok')
 
 
-def run(candidate_index, *, last_promotion=None, hold=False, now=None, get=fetch):
+def run(candidate_index, *, last_promotion=None, hold=False, rolling=False, now=None, get=fetch):
     """Return a private report. Promotion time comes only from verified release evidence."""
     now = now or datetime.now(timezone.utc)
-    public = attempt(lambda: {'doc': read(get, ROOT + 'index.json')})
-    manifest = attempt(lambda: {'doc': read(get, MAPS)})
+    public = attempt(lambda: index_snapshot(get))
+    manifest = (attempt(lambda: rolling_manifest(get, public)) if rolling else
+                attempt(lambda: {'doc': read(get, MAPS)}))
     candidate = {'doc': candidate_index}
     rows = {}
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for cfg in LAYER_CONFIG.values():
-            pack = attempt(lambda: spatial(get, manifest, cfg))
+        for layer, cfg in LAYER_CONFIG.items():
+            pack = (attempt(lambda: rolling_pack(get, manifest, layer, cfg, public)) if rolling else
+                    attempt(lambda: spatial(get, manifest, cfg)))
             for model in cfg['models']:
                 key = cfg['dataset_prefix'] + '.' + model
                 rows[key] = pool.submit(compare, key, candidate, public, pack, now, get)
     datasets = {key: task.result() for key, task in rows.items()}
+    if rolling and 'pointer' in manifest:
+        final = attempt(lambda: {'pointer': read(get, SPATIAL + 'latest.json')})
+        if final.get('pointer') != manifest['pointer']:
+            for row in datasets.values():
+                row['alerts'].append('spatial_' + final.get('error', 'pointer_changed'))
+                row['status'] = 'critical'
     statuses = {row['status'] for row in datasets.values()}
     return dict(checked_at=format_utc(now), hold=bool(hold),
+                spatial_source='rolling' if rolling else 'tools',
                 last_promotion=format_utc(parse_utc(last_promotion)) if last_promotion else None,
                 status='critical' if 'critical' in statuses else
                        'warning' if 'warning' in statuses or hold else 'ok',
@@ -167,10 +227,11 @@ def main():
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--last-promotion')
     parser.add_argument('--hold', action='store_true')
+    parser.add_argument('--rolling', action='store_true', help='Check the rolling Pages spatial edition')
     args = parser.parse_args()
     try:
         result = run(json.loads(args.candidate.read_bytes()),
-                     last_promotion=args.last_promotion, hold=args.hold)
+                     last_promotion=args.last_promotion, hold=args.hold, rolling=args.rolling)
     except (OSError, ValueError, RecursionError):
         result = {'status': 'critical', 'error': 'invalid_input'}
     print(json.dumps(result, sort_keys=True))

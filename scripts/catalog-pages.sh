@@ -78,6 +78,13 @@ validate_release_bundle() {
   fi
 }
 
+capture_prior() {
+  python -B -m scripts.pages_snapshot capture prior
+  if [[ "${SPATIAL_FORECAST:-false}" == true ]]; then
+    python -B -m forecast.spatial.pages retain prior
+  fi
+}
+
 preserve_live_baseline() {
   python -B - <<'PY'
 import json
@@ -169,7 +176,7 @@ case "${1:-}" in
   capture-models)
     check_head_and_hold
     test ! -f forecast/release-candidate.json
-    python -B -m scripts.pages_snapshot capture prior
+    capture_prior
     test "$(cat prior/revision.txt)" = "$sha"
     ;;
 
@@ -182,12 +189,15 @@ case "${1:-}" in
       test "$(cat prior/revision.txt)" = "$sha"
     else
       rm -rf prior
-      python -B -m scripts.pages_snapshot capture prior
+      capture_prior
       if [[ ! -f forecast/release-candidate.json ]]; then
         preserve_live_baseline
       fi
     fi
     validate_release_bundle "$source_dir" prior
+    if [[ "${SPATIAL_FORECAST:-false}" == true ]]; then
+      python -B -m forecast.spatial.pages attach "$source_dir" prior
+    fi
     cp -R prior preview
     rm -rf preview/staging
     mkdir -p preview/staging
@@ -232,6 +242,9 @@ case "${1:-}" in
   guard)
     check_head_and_hold
     validate_release_bundle candidate prior
+    if [[ "${SPATIAL_FORECAST:-false}" == true ]]; then
+      python -B -m forecast.spatial.pages check candidate prior
+    fi
     current_marker="$(marker)"
     test "$current_marker" = "$run-preview"
     python -B -m scripts.pages_snapshot verify preview

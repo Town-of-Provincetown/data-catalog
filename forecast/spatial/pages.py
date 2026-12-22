@@ -1,5 +1,6 @@
-"""Local rehearsal of a complete Pages capture, model release and recovery."""
+"""Publish spatial editions together with their approved Pages forecast tree."""
 
+import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -43,14 +44,30 @@ def copy_editions(get, output, index):
     (output / "latest.json").write_bytes(raw)
 
 
+# Only this deployed revision predates the rolling spatial pointer. A missing
+# pointer on a later deployment must never silently reset the rollback chain.
+LEGACY_REVISION = "36674e30c84b085f7f5c08795796b01b54b59e34"
+
+
+def legacy(root):
+    return (root / "revision.txt").read_text().strip() == LEGACY_REVISION
+
+
+def retain(root):
+    """Supplement the standard Pages snapshot before replacing any forecasts."""
+    if legacy(root):
+        return
+    index = (root / FORECAST / "index.json").read_bytes()
+    copy_editions(lambda path: pages_snapshot.fetch(f"{SPATIAL}/{path}", allow_staging=False),
+                  root / SPATIAL, index)
+
+
 def capture(output):
     """Capture a spatial-enabled site. A missing or inconsistent pointer is fatal."""
     with TemporaryDirectory(dir=output.parent) as tmp:
         root = Path(tmp) / "site"
         pages_snapshot.snapshot(root)
-        index = (root / FORECAST / "index.json").read_bytes()
-        copy_editions(lambda path: pages_snapshot.fetch(f"{SPATIAL}/{path}", allow_staging=False),
-                      root / SPATIAL, index)
+        retain(root)
         pages_snapshot.verify(root, retries=1)
         if output.exists():
             raise FileExistsError(output)
@@ -85,3 +102,51 @@ def assemble(browser, output, *, prior=None, now=None):
         # may advance the model pointer. Never ship private locks or older files.
         copy_editions(lambda path: (staging / path).read_bytes(), spatial, index)
         root.rename(output)
+
+
+def attach(root, prior, *, now=None):
+    """Attach only the validated spatial folder to the clean release tree."""
+    if (root / SPATIAL).exists():
+        raise ValueError("Unexpected spatial directory before assembly")
+    with TemporaryDirectory(dir=root.parent) as tmp:
+        output = Path(tmp) / "assembled"
+        assemble(root, output, prior=None if legacy(prior) else prior, now=now)
+        (output / SPATIAL).rename(root / SPATIAL)
+
+
+def check(root, prior):
+    """Require the reviewed index, retained pointer and exact file set."""
+    spatial = root / SPATIAL
+    raw = (root / FORECAST / "index.json").read_bytes()
+    with TemporaryDirectory() as tmp:
+        clean = Path(tmp) / "validated"
+        copy_editions(lambda path: (spatial / path).read_bytes(), clean, raw)
+        if pages_snapshot.digest(spatial) != pages_snapshot.digest(clean):
+            raise ValueError("Unexpected spatial files")
+    pointer = read(spatial / "latest.json")
+    expected = None
+    if not legacy(prior):
+        old = read(prior / SPATIAL / "latest.json")
+        if raw == (prior / FORECAST / "index.json").read_bytes():
+            if pointer != old:
+                raise ValueError("Changed spatial pointer on unchanged forecast")
+            return
+        expected = old["sha256"]
+    if pointer["previous_sha256"] != expected:
+        raise ValueError("Missing spatial rollback edition")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["retain", "attach", "check"])
+    parser.add_argument("root", type=Path)
+    parser.add_argument("prior", type=Path, nargs="?")
+    args = parser.parse_args()
+    if args.action == "retain":
+        retain(args.root)
+    elif args.prior is None:
+        parser.error("Prior release required")
+    elif args.action == "attach":
+        attach(args.root, args.prior)
+    else:
+        check(args.root, args.prior)

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from forecast.snapshot import read, restore
-from forecast.spatial.pages import FORECAST, SPATIAL, assemble, capture
+from forecast.spatial.pages import FORECAST, SPATIAL, LEGACY_REVISION, assemble, attach, capture, check, retain
 from forecast.spatial.rolling import encode, parse_utc
 from scripts import pages_snapshot
 
@@ -93,3 +93,28 @@ class SpatialPagesTests(unittest.TestCase):
             with patch.object(pages_snapshot, "fetch", self.fetch), self.assertRaises(ValueError):
                 capture(self.out)
             self.assertFalse(self.out.exists())
+
+    def test_bootstrap_and_require_subsequent_capture(self):
+        prior = self.base / "legacy"
+        prior.mkdir()
+        revision = prior / "revision.txt"
+        revision.write_text(LEGACY_REVISION + "\n")
+        retain(prior)
+        shutil.copytree(ROOT / "browser", self.out)
+        attach(self.out, prior, now=NOW)
+        check(self.out, prior)
+        self.assertEqual(read(self.first / SPATIAL / "latest.json"), read(self.out / SPATIAL / "latest.json"))
+        revision.write_text("b" * 40)
+        with self.assertRaises(FileNotFoundError):
+            retain(prior)
+
+    def test_advance_and_reject_dropped_rollback(self):
+        (self.first / "revision.txt").write_text("b" * 40)
+        shutil.copytree(self.base / "source", self.out)
+        attach(self.out, self.first, now=NOW)
+        check(self.out, self.first)
+        self.assertEqual(read(self.out / SPATIAL / "latest.json"), self.latest)
+        (self.out / SPATIAL / "latest.json").write_bytes(encode(dict(self.latest, previous_sha256=None)))
+        shutil.rmtree(self.out / SPATIAL / "editions" / self.latest["previous_sha256"])
+        with self.assertRaisesRegex(ValueError, "rollback"):
+            check(self.out, self.first)

@@ -129,13 +129,34 @@ def verify_edition(folder, digest):
     raw = (folder / "manifest.json").read_bytes()
     verify_checksum(raw, digest)
     doc = json.loads(raw)
-    expected = {cfg["asset_id"]: cfg["filename"] for cfg in LAYER_CONFIG.values()}
+    if doc["schema_version"] != 1:
+        raise ValueError("Unsupported spatial manifest")
+    expected = {cfg["asset_id"]: layer for layer, cfg in LAYER_CONFIG.items()}
+    runs = {}
     for asset in doc["assets"]:
-        if asset["path"] != expected.pop(asset["id"]):
+        layer = expected.pop(asset["id"], None)
+        if layer is None or asset["path"] != LAYER_CONFIG[layer]["filename"]:
             raise ValueError("Unexpected pack path")
-        verify_checksum((folder / asset["path"]).read_bytes(), asset["sha256"])
-    if expected:
-        raise ValueError("Incomplete pack set")
+        body = (folder / asset["path"]).read_bytes()
+        verify_checksum(body, asset["sha256"])
+        pack = json.loads(body)
+        if (pack["edition"] != doc["edition"] or pack["asset_id"] != asset["id"]
+                or pack["synthetic"] is not False or pack["data_kind"] != "forecast"
+                or pack["layer"] != layer or pack["units"] != UNITS[layer]
+                or set(pack["models"]) != set(LAYER_CONFIG[layer]["models"])):
+            raise ValueError("Pack metadata mismatch")
+        for model, item in pack["models"].items():
+            key = f"forecast.{layer}.{model}"
+            if (item["dataset"] != key or item["model_id"] != model
+                    or parse_utc(item["run_time"]).strftime("%Y%m%dT%H%MZ") != item["run_id"]
+                    or set(item["views"]) != set(REGION_ORDER)):
+                raise ValueError("Pack model mismatch")
+            runs[key] = item["run_id"]
+    if expected or runs != doc["runs"]:
+        raise ValueError("Incomplete or mismatched pack set")
+    for model in LAYER_CONFIG["wind"]["models"]:
+        if runs[f"forecast.wind.{model}"] != runs[f"forecast.pressure.{model}"]:
+            raise ValueError("Unpaired archived wind and pressure cycles")
     return doc
 
 

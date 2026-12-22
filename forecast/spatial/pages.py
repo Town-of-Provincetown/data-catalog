@@ -64,7 +64,9 @@ def assemble(browser, output, *, prior=None, now=None):
     with TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)
         root = work / "browser"
-        shutil.copytree(browser, root)
+        # Archives may include the independent staging site. Never carry its
+        # previous forecast tree into the reconstructed public root.
+        shutil.copytree(browser, root, ignore=lambda path, names: ["staging"] if Path(path) == browser else [])
         spatial = root / SPATIAL
         if spatial.exists():
             raise ValueError("Expected a clean restored forecast tree")

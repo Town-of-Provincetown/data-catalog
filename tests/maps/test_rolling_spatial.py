@@ -1,5 +1,6 @@
 """Use the recorded Dec 15 source window. No private candidates or external reads."""
 from copy import deepcopy
+from hashlib import sha256
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -47,6 +48,23 @@ class RollingSpatialTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
             stage(self.root, self.output, now=NOW)
         self.assertEqual(read(latest)["sha256"], second)
+
+    def test_reject_internally_mixed_archive_even_with_updated_checksums(self):
+        digest = stage(self.root, self.output, now=NOW)
+        folder = self.output / "editions" / digest
+        manifest = read(folder / "manifest.json")
+        asset = next(a for a in manifest["assets"] if a["id"] == "weather.mslp")
+        path = folder / asset["path"]
+        pack = read(path)
+        for field, value in (("edition", "2026-11-01.2"), ("synthetic", True), ("models", {})):
+            with self.subTest(field=field):
+                body = encode({**pack, field: value})
+                path.write_bytes(body)
+                asset["sha256"] = sha256(body).hexdigest()
+                doc = encode(manifest)
+                (folder / "manifest.json").write_bytes(doc)
+                with self.assertRaisesRegex(ValueError, "Pack metadata mismatch"):
+                    verify_edition(folder, sha256(doc).hexdigest())
 
     def test_failed_build_never_sets_pointer(self):
         with self.assertRaisesRegex(ValueError, "Expired"):

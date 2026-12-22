@@ -27,7 +27,10 @@ class SpatialPagesTests(unittest.TestCase):
         shutil.copytree(ROOT / "browser", source)
         index = source / FORECAST / "index.json"
         index.write_bytes(encode(read(index)))
+        (source / "staging").mkdir()
+        (source / "staging/index.html").write_text("previous preview")
         assemble(source, self.current, prior=self.first, now=NOW)
+        self.assertFalse((self.current / "staging").exists())
         (self.current / "revision.txt").write_text("a" * 40)
         (self.current / "publication.txt").write_text("test-release")
         (self.current / "data/observations.json").write_text("{}")

@@ -26,9 +26,11 @@ def api(path, *args):
 
 def missing(now):
     data = api(WORKFLOW + '?branch=production&event=workflow_dispatch&status=success&per_page=20')
-    return not any(run['display_title'] in {'Forecast delivery ' + s for s in LIVE}
-                   and now - timedelta(minutes=30) <= datetime.fromisoformat(run['created_at']) <= now
-                   for run in data['workflow_runs'])
+    # Arm after commissioning. A drill cannot start or reset the deadline.
+    titles = {'Forecast delivery ' + s for s in LIVE}
+    beats = [datetime.fromisoformat(run['created_at']) for run in data['workflow_runs']
+             if run['display_title'] in titles]
+    return bool(beats) and max(beats) < now - timedelta(minutes=30)
 
 
 def relay(state, now):

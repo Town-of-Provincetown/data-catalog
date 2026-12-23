@@ -61,9 +61,10 @@ class WatchTests(unittest.TestCase):
     def test_watchdog_ignores_drills_and_old_heartbeats(self):
         event = dict(display_title='Forecast delivery healthy', created_at='2026-12-23T19:40:00Z')
         with patch.object(alert, 'api') as api:
-            for entry, expected in [(event, False), (dict(event, display_title='Forecast delivery drill'), True),
-                                    (dict(event, created_at='2026-12-23T19:17:00Z'), True)]:
-                api.return_value = dict(workflow_runs=[entry])
+            old = dict(event, created_at='2026-12-23T19:17:00Z')
+            drill = dict(event, display_title='Forecast delivery drill')
+            for events, expected in [([event], False), ([drill], False), ([drill, old], True), ([old], True)]:
+                api.return_value = dict(workflow_runs=events)
                 self.assertEqual(alert.missing(NOW), expected)
 
     def test_probe_only_never_dispatches(self):

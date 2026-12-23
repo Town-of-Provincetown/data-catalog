@@ -19,6 +19,8 @@ ROOT = PAGES + 'data-catalog/data/forecasts/'
 SPATIAL = ROOT + 'spatial/'
 MAPS = PAGES + 'tools/harbormaster-forecast/maps/manifest.json'
 DELIVERY = 'https://maps-delivery-production.up.railway.app/v1/maps/editions/'
+HOLD_REF = 'refs/tags/production-hold'
+HOLD_URL = 'https://api.github.com/repos/Town-of-Provincetown/data-catalog/git/matching-refs/tags/production-hold'
 MAX_BYTES = 8 * 1024 * 1024
 
 
@@ -207,9 +209,29 @@ def compare(dataset, candidate, public, pack, now, get):
                 status='critical' if critical else 'warning' if alerts else 'ok')
 
 
-def run(candidate_index, *, last_promotion=None, hold=False, rolling=False, now=None, get=fetch):
+def hold_snapshot(get):
+    # matching-refs returns [] for an absent tag. HTTP errors are never evidence of clearance.
+    refs = read(get, HOLD_URL)
+    check(isinstance(refs, list))
+    revision = None
+    for item in refs:
+        ref = item['ref']
+        check(isinstance(ref, str) and ref.startswith(HOLD_REF))
+        if ref == HOLD_REF:
+            check(revision is None and item['object']['type'] == 'commit')
+            revision = item['object']['sha']
+            check(re.fullmatch('[0-9a-f]{40}', revision))
+    return {'revision': revision}
+
+
+def run(candidate_index, *, last_promotion=None, hold=False, check_hold=False,
+        rolling=False, now=None, get=fetch):
     """Return a private report. Promotion time comes only from verified release evidence."""
     now = now or datetime.now(timezone.utc)
+    promotion = parse_utc(last_promotion) if last_promotion else None
+    if promotion and promotion > now:
+        raise ValueError('Future promotion')
+    first_hold = attempt(lambda: hold_snapshot(get)) if check_hold else None
     public = attempt(lambda: index_snapshot(get))
     manifest = (attempt(lambda: rolling_manifest(get, public)) if rolling else
                 attempt(lambda: {'doc': read(get, MAPS)}))
@@ -235,9 +257,27 @@ def run(candidate_index, *, last_promotion=None, hold=False, rolling=False, now=
                 row['alerts'].append('public_' + final_index.get('error', 'index_changed'))
                 row['status'] = 'critical'
     statuses = {row['status'] for row in datasets.values()}
-    return dict(checked_at=format_utc(now), hold=bool(hold),
+    publication_alerts = []
+    revision = None
+    if check_hold:
+        final_hold = attempt(lambda: hold_snapshot(get))
+        error = first_hold.get('error') or final_hold.get('error')
+        if error or first_hold != final_hold:
+            publication_alerts.append('hold_' + (error or 'changed'))
+            hold = True if hold else None
+            statuses.add('critical')
+        else:
+            revision = first_hold['revision']
+            hold = hold or revision is not None
+        if not last_promotion:
+            publication_alerts.append('promotion_unknown')
+            statuses.add('warning')
+    if hold:
+        publication_alerts.append('production_hold')
+    return dict(checked_at=format_utc(now), hold=hold, hold_revision=revision,
+                publication_alerts=publication_alerts,
                 spatial_source='rolling' if rolling else 'tools',
-                last_promotion=format_utc(parse_utc(last_promotion)) if last_promotion else None,
+                last_promotion=format_utc(promotion) if promotion else None,
                 status='critical' if 'critical' in statuses else
                        'warning' if 'warning' in statuses or hold else 'ok',
                 datasets=datasets)
@@ -248,11 +288,14 @@ def main():
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--last-promotion')
     parser.add_argument('--hold', action='store_true')
+    parser.add_argument('--check-hold', action='store_true',
+                        help='Check the public production-hold tag before and after delivery')
     parser.add_argument('--rolling', action='store_true', help='Check the rolling Pages spatial edition')
     args = parser.parse_args()
     try:
         result = run(json.loads(args.candidate.read_bytes()),
-                     last_promotion=args.last_promotion, hold=args.hold, rolling=args.rolling)
+                     last_promotion=args.last_promotion, hold=args.hold, check_hold=args.check_hold,
+                     rolling=args.rolling)
     except (OSError, ValueError, RecursionError):
         result = {'status': 'critical', 'error': 'invalid_input'}
     print(json.dumps(result, sort_keys=True))

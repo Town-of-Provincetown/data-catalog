@@ -6,23 +6,26 @@ Run the probe after a refresh and after each promotion or rollback. For continui
 
 1. Follow the [Railway review instructions](../../deploy/railway/catalog/README.md) to verify a private candidate in a temporary directory. Avoid substituting the checked-in baseline for a private candidate when diagnosing ingestion.
 2. Check the production hold tag and any operational pause with the release owner. Get the UTC completion time of the last **verified forecast promotion** from release evidence. A successful code deployment, candidate creation time or model run time cannot establish this.
-3. Run from the repository root using the catalog environment. Add `--hold` for an active hold. Omit `--last-promotion` when unknown and investigate the missing evidence. The JSON field will be null.
+3. Run from the repository root using the catalog environment. Add `--hold` for an operator pause even if the production tag is absent. Omit `--last-promotion` when unknown and investigate the missing evidence. The JSON field will be null.
 
 ```sh
 python -B -m forecast.public_monitor "$review_dir/data/forecasts/index.json" \
-  --last-promotion "$verified_promotion_utc"
+  --rolling --check-hold --last-promotion "$verified_promotion_utc"
 ```
 
-This checks the signed-out Pages index, each run manifest and harbor subset, and the three weather packs referenced by the deployed Tools manifest. It uses no browser session. For each of 11 datasets inspect the candidate, public and spatial run identifiers, age since run time, expiration and alerts. SHA-256 checks use the consumer's manifest digests. A checksum mismatch is distinct from a delivery failure or malformed metadata. A reported hold comes from the operator. A hold cannot suppress critical alerts. Never publish the report or include private URLs, logs or credentials in tickets.
+This checks the signed-out Pages index, each run manifest and harbor subset, and the three rolling weather packs used by the live Forecast map since Town-of-Provincetown/tools#64. It uses no browser session. For each of 11 datasets inspect the candidate, public and spatial run identifiers, age since run time, expiration and alerts. SHA-256 checks use the consumer's manifest digests. A checksum mismatch is distinct from a delivery failure or malformed metadata. A hold cannot suppress critical alerts. Never publish the report or include private URLs, logs or credentials in tickets.
+
+## Check publication state
+
+With `--check-hold`, the probe reads the public Catalog GitHub matching refs endpoint before and after checking Pages. It requires a stable exact `refs/tags/production-hold` tag or a successful response without that tag. No token is used. The probe never changes a tag.
+
+- `publication_alerts` includes `production_hold` for an active tag or an explicit pause. Check `hold_revision` against the failed workflow and recovery evidence. A healthy rollback with a remaining hold still warrants a warning.
+- `hold_delivery`, `hold_invalid`, `hold_oversize` or `hold_changed` is critical. Never infer clearance from unavailable or inconsistent evidence. Retry after a transition and check the API rate limit on delivery failures.
+- `promotion_unknown` warns that the last verified promotion time is missing. Confirm the approved release and completed verification before providing a timestamp. A fresh index cannot establish that a release was approved.
 
 ## Check the rolling spatial edition
 
-For #236, run a second probe with the same private candidate, promotion timestamp and hold state. Track the reports separately using `spatial_source` (`rolling` or `tools`). Until Tools switches sources, a successful rolling check alone cannot demonstrate that the user sees current grids.
-
-```sh
-python -B -m forecast.public_monitor "$review_dir/data/forecasts/index.json" \
-  --rolling --last-promotion "$verified_promotion_utc"
-```
+Use `--rolling` for the operational monitor. Omitting it probes older pinned Tools assets for diagnostics only. Keep the reports separate using `spatial_source` (`rolling` or `tools`).
 
 The rolling probe reads `data/forecasts/spatial/latest.json`, verifies its manifest and three SHA-256-bound packs, and compares each model with its public latest pointer. It reads all 55 checksum-bound subsets, comparing grid coordinates, values (including nulls), stations, coverage, fields, units, times and conventions with the spatial packs. Require five verified views per dataset under `public.verified_views`. It verifies the exact public index digest before comparing models and checks the index and pointer again at the end. It never falls back to pinned grids. Check the following when investigating a critical report.
 
@@ -34,7 +37,7 @@ The rolling probe reads `data/forecasts/spatial/latest.json`, verifies its manif
 ## Route and recover
 
 - **0, ok.** All three surfaces agree and remain fresh. Confirm recovery on the next poll and verify the [signed-out model view](https://town-of-provincetown.github.io/tools/harbormaster-forecast/models.html) before closing an incident.
-- **1, warning.** A hold is active or fresh cycles differ. Notify the GIS / Catalog maintainer at the first mismatch. Escalate to the Harbormaster Office after two consecutive mismatches or 30 minutes without a completed probe. A public run ahead of the candidate calls for checking producer restoration before any further promotion.
+- **1, warning.** A hold is active, promotion evidence is missing or fresh cycles differ. Notify the GIS / Catalog maintainer at the first mismatch. Escalate to the Harbormaster Office after two consecutive mismatches or 30 minutes without a completed probe. A public run ahead of the candidate calls for checking producer restoration before any further promotion.
 - **2, critical.** Notify both owners immediately on expiry, invalid or missing inputs, failed downloads, checksum failures or conflicting expiry for one run. Preserve evidence. Verify the public bytes independently before attributing a fault to a provider. Keep stale and invalid values unavailable.
 
 ## Promotion failure or stale water
@@ -45,3 +48,5 @@ The rolling probe reads `data/forecasts/spatial/latest.json`, verifies its manif
 4. After owner-authorized recovery rerun this probe and the private checks. Record the selected immutable revision, verification UTC, outcome and remaining exclusions in the release record. Recheck through another provider cycle.
 
 Rehearse frozen pointers, an expired public cycle with a fresh producer, delivery faults, corruption, hold handling and recovery offline with `python -B -m unittest discover -s tests/forecast -p test_public_monitor.py`.
+
+The #249 rehearsal in `test_held_publication_delivery_failure_and_recovery` freezes both public surfaces against a fresh producer, then exercises a spatial pointer outage, restored delivery with the tag still present, and verified release after clearance. Expect critical, critical, warning and ok in that order. The fixture uses an in-memory tag and does not contact GitHub, send notifications or clear a real hold.

@@ -5,7 +5,8 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from forecast.public_monitor import DELIVERY, LAYER_CONFIG, MAPS, ROOT, SPATIAL, REGION_ORDER, run
+from forecast.public_monitor import (DELIVERY, HOLD_REF, HOLD_URL, LAYER_CONFIG, MAPS,
+                                     REGION_ORDER, ROOT, SPATIAL, run)
 
 NOW = datetime(2026, 12, 20, 15, tzinfo=timezone.utc)
 KEY = 'forecast.wind.gfs'
@@ -83,6 +84,8 @@ class PublicMonitorTests(unittest.TestCase):
         self.assertTrue(result['hold'])
         self.assertEqual(result['last_promotion'], stamp)
         self.assertIsNone(self.probe()['last_promotion'])
+        with self.assertRaises(ValueError):
+            self.probe(last_promotion='2026-12-21T14:00:00Z')
 
     def test_checksum_errors(self):
         for url in self.data:
@@ -168,6 +171,60 @@ class PublicMonitorTests(unittest.TestCase):
         report = self.probe(rolling=True)
         self.assertEqual(report['status'], 'ok')
         self.assertEqual(report['spatial_source'], 'rolling')
+
+    def test_held_publication_delivery_failure_and_recovery(self):
+        options = dict(rolling=True, check_hold=True, last_promotion='2026-12-20T14:00:00Z')
+        tag = encode([{'ref': HOLD_REF, 'object': {'type': 'commit', 'sha': 'a' * 40}}])
+        self.data = responses(6)
+        self.stage()
+        self.data[HOLD_URL] = tag
+        frozen = self.probe(**options)
+        self.assertEqual(frozen['status'], 'critical')
+        self.assertEqual(frozen['hold_revision'], 'a' * 40)
+        self.assertEqual(frozen['publication_alerts'], ['production_hold'])
+        for row in frozen['datasets'].values():
+            self.assertFalse(row['candidate']['expired'])
+            self.assertIn('public_expired', row['alerts'])
+            self.assertIn('spatial_behind', row['alerts'])
+
+        self.data = responses(12)
+        self.stage()
+        self.data[HOLD_URL] = tag
+        def outage(url):
+            if url == SPATIAL + 'latest.json':
+                raise OSError('private details')
+            return self.data[url]
+        failed = run(self.candidate, get=outage, now=NOW, **options)
+        self.assertEqual(failed['status'], 'critical')
+        self.assertIn('spatial_delivery', failed['datasets'][KEY]['alerts'])
+        self.assertTrue(failed['hold'])
+        self.assertNotIn('private details', json.dumps(failed))
+        self.assertEqual(self.probe(**options)['status'], 'warning')
+        self.data[HOLD_URL] = encode([{'ref': HOLD_REF + '-old'}])
+        recovered = self.probe(**options)
+        self.assertEqual(recovered['status'], 'ok')
+        self.assertFalse(recovered['hold'])
+        self.assertEqual(recovered['publication_alerts'], [])
+
+    def test_unknown_or_changing_hold_never_reports_clear(self):
+        for payload, code in [(encode({}), 'invalid'), (None, 'delivery'), (encode([]), 'changed')]:
+            snapshots = iter([payload, encode([{'ref': HOLD_REF, 'object': {
+                'type': 'commit', 'sha': 'b' * 40}}])])
+            def get(url):
+                if url != HOLD_URL:
+                    return self.data[url]
+                raw = next(snapshots)
+                if raw is None:
+                    raise OSError('private details')
+                return raw
+            report = run(self.candidate, get=get, now=NOW, check_hold=True)
+            self.assertIsNone(report['hold'])
+            self.assertEqual(report['status'], 'critical')
+            self.assertIn('hold_' + code, report['publication_alerts'])
+            self.assertNotIn('private details', json.dumps(report))
+        self.data[HOLD_URL] = encode([])
+        self.assertEqual(self.probe(check_hold=True)['publication_alerts'], ['promotion_unknown'])
+        self.assertTrue(self.probe(check_hold=True, hold=True)['hold'])
 
     def test_rolling_checks_index_manifest_and_asset_bytes(self):
         base = self.stage()

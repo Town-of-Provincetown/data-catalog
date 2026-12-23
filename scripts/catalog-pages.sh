@@ -271,7 +271,7 @@ case "${1:-}" in
 
   verify)
     wait_for "$run-production"
-    python -B -m scripts.pages_snapshot verify candidate
+    python -B -m scripts.pages_snapshot verify-production candidate
     confirm_marker
     ;;
 

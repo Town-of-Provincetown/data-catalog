@@ -836,12 +836,17 @@ class ProductionHealthTests(unittest.TestCase):
         (self.root / 'publication.txt').write_bytes(b'42-production')
         (self.root / 'index.html').write_bytes(b'index')
 
-    def run_probe(self, reports, markers=None, indexes=None):
+    def run_probe(self, reports, markers=None, indexes=None, pointers=None):
         replies = {
             pages_snapshot.HEALTH: iter(reports),
             'publication.txt': iter(markers or [b'42-production'] * 20),
             'index.html': iter(indexes or [b'index'] * 2),
         }
+        for name, values in (pointers or {}).items():
+            for root, value in [(self.root, b'new'), (self.preview, b'old')]:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(value)
+            replies[name] = iter(values)
         with patch.dict(os.environ, PAGES_VERIFY_RETRIES='1'), \
                 patch.object(pages_snapshot.time, 'sleep'), \
                 patch.object(pages_snapshot, 'fetch', side_effect=lambda n: next(replies[n])):
@@ -857,9 +862,27 @@ class ProductionHealthTests(unittest.TestCase):
             self.run_probe([b'old'] * 19)
         with self.assertRaisesRegex(ValueError, 'observed=' + hashlib.sha256(b'bad').hexdigest()):
             self.run_probe([b'bad'])
-        with self.assertRaisesRegex(ValueError, 'Unexpected health'):
+        with self.assertRaisesRegex(ValueError, 'Unexpected bytes'):
             self.run_probe([b'old', b'bad'])
         with self.assertRaisesRegex(ValueError, 'Publication changed'):
             self.run_probe([b'old'], markers=[b'42-production', b'43-production'])
         with self.assertRaisesRegex(ValueError, 'index.html'):
             self.run_probe([b'old'], indexes=[b'damaged'])
+
+    def test_hrrr_and_spatial_pointers_settle_independently(self):
+        pressure = 'data/forecasts/latest/forecast.pressure.hrrr.json'
+        spatial = 'data/forecasts/spatial/latest.json'
+        pointers = {pressure: [b'old', b'new', b'new'], spatial: [b'old', b'old', b'new', b'new']}
+        self.run_probe([b'new', b'new'], pointers=pointers)
+        with self.assertRaisesRegex(ValueError, 'Unexpected bytes'):
+            self.run_probe([b'new'], pointers={**pointers, spatial: [b'old', b'unknown']})
+        with self.assertRaisesRegex(ValueError, '180 seconds'):
+            self.run_probe([b'new'], pointers={**pointers, spatial: [b'old'] * 37},
+                           markers=[b'42-production'] * 37)
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            self.run_probe([b'new'], pointers=pointers, indexes=[b'bad'])
+
+    def test_immutable_runs_never_get_preview_extension(self):
+        name = 'data/forecasts/runs/forecast.wind.hrrr/20261223T1800Z/manifest.json'
+        with self.assertRaisesRegex(ValueError, 'Publication differs'):
+            self.run_probe([b'new'], pointers={name: [b'old']})

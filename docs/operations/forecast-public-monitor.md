@@ -1,6 +1,10 @@
 # Forecast publication and rollback checks (#237)
 
-Run the probe after a refresh and after each promotion or rollback. For continuing coverage the deployment owner should schedule it every 15 minutes alongside the [private producer monitor](forecast-monitoring.md). This module performs no writes or notifications. Route exit codes through the private job alert channel and retain the report only in private monitoring storage.
+The Railway forecast-publisher runs the [delivery probe](../../deploy/railway/forecast-publisher/README.md) on every tick. Its only producer input is the checksum-verified private health object. Require real model cycles checked within 30 minutes. A retained or unverified model fails independently of station health. Extract the last successful publication time from a production Catalog Pages dispatch with a completed publish job and successful live verification step. Ignore pushes, failures and skipped publications.
+
+The signed-out comparisons and per-model diagnostics stay in Railway. The repository-scoped timer requests a fixed state on the production Forecast delivery workflow. Only that workflow posts predefined state changes to [#252](https://github.com/Town-of-Provincetown/data-catalog/issues/252). Operators must subscribe to receive notifications. A scheduled GitHub watchdog checks for a successful live heartbeat within 30 minutes, excluding drills. A delayed scheduler may delay escalation. Confirm workflow success as well as the Railway receipt. Check private logs if publication or notification fails.
+
+A warning starts at 15 minutes of public validity remaining, covering the observed seven-minute publication and scheduler jitter. The timer starts at :48 ahead of the old :52 check and retries on later ticks. No expiry is extended. For a supervised delivery test, dispatch the production forecast-alert.yml workflow with state `drill`, verify the TEST comment and repeat with `drill-clear`. Drill comments cannot resolve an active incident. Check monitoring, last publication and the signed-out map before declaring recovery.
 
 ## Check the consumer
 

@@ -6,4 +6,4 @@ COPY forecast/ forecast/
 COPY scripts/ scripts/
 COPY deploy/railway/catalog/ deploy/railway/catalog/
 USER 65534:65534
-CMD ["timeout", "180", "python", "-m", "deploy.railway.catalog.dispatch"]
+CMD ["timeout", "240", "python", "-m", "deploy.railway.catalog.watch"]

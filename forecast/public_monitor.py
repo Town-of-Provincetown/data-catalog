@@ -11,7 +11,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from .regions import REGION_ORDER
-from .spatial.builder import LAYER_CONFIG
+from .model_layers import LAYER_CONFIG
 from .timegrid import format_utc, parse_utc
 
 PAGES = 'https://town-of-provincetown.github.io/'

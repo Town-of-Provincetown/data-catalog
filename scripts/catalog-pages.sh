@@ -16,6 +16,22 @@ tip() { git ls-remote "$remote" "$1" | cut -f1; }
 
 marker() { curl -fsS --max-time 15 "$url/publication.txt?run=$run-$RANDOM"; }
 
+# A Pages edge may still serve this deployment's preview after the byte check.
+# Never wait through a different publication or accept an unreadable marker.
+confirm_marker() {
+  local attempt current
+  for attempt in 1 2 3; do
+    current="$(marker)" || { echo "Production marker fetch failed" >&2; return 1; }
+    case "$current" in
+      "$run-production") return 0 ;;
+      "$run-preview") echo "Still seeing this run's preview after verification ($attempt/3)" >&2 ;;
+      *) echo "Unexpected publication marker after verification" >&2; return 1 ;;
+    esac
+    if ((attempt < 3)); then sleep "$wait_interval"; fi
+  done
+  return 1
+}
+
 wait_for() {
   local expected="$1"
   local attempt current=""
@@ -43,7 +59,9 @@ check_head_and_hold() {
 validate_release_bundle() {
   local target="$1"
   local prior_dir="${2:-}"
-  if [[ -f forecast/release-candidate.json ]]; then
+  if [[ "${ROLLING_FORECAST:-false}" == true ]]; then
+    python -B -m scripts.rolling_forecast verify "$target" "${prior_dir:?Missing prior release}"
+  elif [[ -f forecast/release-candidate.json ]]; then
     if [[ -n "$prior_dir" ]]; then
       python -B -m scripts.release_catalog "$target" "$prior_dir"
     else
@@ -57,6 +75,13 @@ validate_release_bundle() {
       python -B -m scripts.release_catalog --allow-expired-baseline "$target"
     fi
     jq -e '.simulated_outage == false and .summary.total_feeds > 0' "$target/data/operational-health.json" >/dev/null
+  fi
+}
+
+capture_prior() {
+  python -B -m scripts.pages_snapshot capture prior
+  if [[ "${SPATIAL_FORECAST:-false}" == true ]]; then
+    python -B -m forecast.spatial.pages retain prior
   fi
 }
 
@@ -148,26 +173,43 @@ case "${1:-}" in
     exit 1
     ;;
 
+  capture-models)
+    check_head_and_hold
+    test ! -f forecast/release-candidate.json
+    capture_prior
+    test "$(cat prior/revision.txt)" = "$sha"
+    ;;
+
   preview)
     check_head_and_hold
-    rm -rf prior preview candidate
-    python -B -m scripts.pages_snapshot capture prior
-    if [[ ! -f forecast/release-candidate.json ]]; then
-      preserve_live_baseline
+    rm -rf preview candidate
+    source_dir=browser
+    if [[ "${ROLLING_FORECAST:-false}" == true ]]; then
+      source_dir=rolling
+      test "$(cat prior/revision.txt)" = "$sha"
+    else
+      rm -rf prior
+      capture_prior
+      if [[ ! -f forecast/release-candidate.json ]]; then
+        preserve_live_baseline
+      fi
     fi
-    validate_release_bundle browser prior
+    validate_release_bundle "$source_dir" prior
+    if [[ "${SPATIAL_FORECAST:-false}" == true ]]; then
+      python -B -m forecast.spatial.pages attach "$source_dir" prior
+    fi
     cp -R prior preview
     rm -rf preview/staging
     mkdir -p preview/staging
-    cp -R browser/. preview/staging/
+    cp -R "$source_dir"/. preview/staging/
     rm -rf preview/staging/__pycache__
     printf '%s\n' "$sha" > preview/staging/revision.txt
     printf '%s-staging\n' "$sha" > preview/staging/publication.txt
     printf '%s-preview\n' "$run" > preview/publication.txt
-    cp -R browser candidate
+    cp -R "$source_dir" candidate
     rm -rf candidate/staging candidate/__pycache__
     mkdir -p candidate/staging
-    cp -R browser/. candidate/staging/
+    cp -R "$source_dir"/. candidate/staging/
     rm -rf candidate/staging/__pycache__
     printf '%s\n' "$sha" > candidate/revision.txt
     printf '%s-production\n' "$run" > candidate/publication.txt
@@ -200,6 +242,9 @@ case "${1:-}" in
   guard)
     check_head_and_hold
     validate_release_bundle candidate prior
+    if [[ "${SPATIAL_FORECAST:-false}" == true ]]; then
+      python -B -m forecast.spatial.pages check candidate prior
+    fi
     current_marker="$(marker)"
     test "$current_marker" = "$run-preview"
     python -B -m scripts.pages_snapshot verify preview
@@ -216,7 +261,8 @@ case "${1:-}" in
       validate_release_bundle candidate prior
       if bash "$0" verify; then
         check_head_and_hold
-        test "$(marker)" = "$run-production"
+        confirm_marker
+        check_head_and_hold
         echo "Verified approved live catalog $sha on pass $pass"
         exit 0
       fi
@@ -225,9 +271,8 @@ case "${1:-}" in
 
   verify)
     wait_for "$run-production"
-    python -B -m scripts.pages_snapshot verify candidate
-    current_marker="$(marker)"
-    test "$current_marker" = "$run-production"
+    python -B -m scripts.pages_snapshot verify-production candidate
+    confirm_marker
     ;;
 
   failed)
@@ -260,7 +305,7 @@ case "${1:-}" in
     ;;
 
   *)
-    echo "Usage: $0 {wait-artifact <name>|preview|staged|guard|confirm|verify|failed|restored}" >&2
+    echo "Usage: $0 {wait-artifact <name>|capture-models|preview|staged|guard|confirm|verify|failed|restored}" >&2
     exit 2
     ;;
 esac

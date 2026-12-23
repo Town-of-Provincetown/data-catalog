@@ -1,0 +1,6 @@
+{
+  "deploy": {
+    "cronSchedule": "3,18,33,48,53,58 * * * *",
+    "restartPolicyType": "NEVER"
+  }
+}

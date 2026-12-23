@@ -58,9 +58,18 @@ def _validate_relpath(name, *, allow_staging=False):
 
 def fetch(name, *, allow_staging=True):
     _validate_relpath(name, allow_staging=allow_staging)
-    nonce = f'{time.time_ns()}-{secrets.token_hex(4)}'
-    with urlopen(_base_url() + quote(name) + f'?v={nonce}', timeout=30) as r:
-        return r.read()
+    # A rolling snapshot can span hundreds of immutable files. Retry the
+    # failed GET only. Leave 404 handling, checksums and release guards intact.
+    for attempt in range(4):
+        nonce = f'{time.time_ns()}-{secrets.token_hex(4)}'
+        try:
+            with urlopen(_base_url() + quote(name) + f'?v={nonce}', timeout=30) as r:
+                return r.read()
+        except HTTPError as exc:
+            if exc.code not in (502, 503, 504) or attempt == 3:
+                raise
+            exc.close()
+        time.sleep(2 ** attempt + secrets.randbelow(1000) / 1000)
 
 
 def files(root):
@@ -170,33 +179,90 @@ def digest(root):
     ).hexdigest()
 
 
-def verify(root, *, retries=None, delay=None):
+HEALTH = 'data/operational-health.json'
+
+
+def is_pointer(name):
+    return (name in (HEALTH, 'data/forecasts/index.json', 'data/forecasts/spatial/latest.json')
+            or re.fullmatch(r'data/forecasts/latest/forecast[.][a-z0-9.-]+[.]json', name) is not None)
+
+
+class PreviewPending(ValueError):
+    """Only known mutable files from the verified preview remain visible."""
+
+    def __init__(self, failures):
+        super().__init__(' | '.join(message for _, message in failures))
+        self.names = [name for name, _ in failures]
+
+
+def verify(root, *, retries=None, delay=None, preview=None):
     root = Path(root)
     max_attempts = int(os.environ.get('PAGES_VERIFY_RETRIES', '6')) if retries is None else retries
     wait_seconds = float(os.environ.get('PAGES_VERIFY_DELAY', '5')) if delay is None else delay
     pending = files(root)
-    last_error = None
     for attempt in range(1, max(1, max_attempts) + 1):
         def compare(n):
             expected = (root / n).read_bytes()
             try:
                 actual = fetch(n)
             except (HTTPError, URLError, TimeoutError, OSError) as exc:
-                return n, f'Publication fetch failed ({n}): {exc}'
+                return n, f'Publication fetch failed ({n}): {exc}', False
             if actual != expected:
-                return n, 'Publication differs: ' + n
-            return None, None
+                message = (f'Publication differs: {n} '
+                           f'expected={hashlib.sha256(expected).hexdigest()} '
+                           f'observed={hashlib.sha256(actual).hexdigest()}')
+                if (preview is not None and is_pointer(n) and (preview / n).is_file()
+                        and actual == (preview / n).read_bytes()):
+                    return n, message + ' (verified preview)', True
+                return n, message, False
+            return None, None, False
 
         with ThreadPoolExecutor(6) as pool:
             results = list(pool.map(compare, pending))
-        failures = [(n, msg) for n, msg in results if n is not None]
+        prior_matches = {n for n, _, prior in results if prior}
+        failures = [(n, msg) for n, msg, _ in results if n is not None]
         if not failures:
             return
         pending = [n for n, _ in failures]
-        last_error = failures[0][1]
         if attempt < max_attempts:
             time.sleep(wait_seconds)
-    raise ValueError(last_error)
+    if prior_matches == set(pending):
+        raise PreviewPending(failures)
+    raise ValueError(' | '.join(message for _, message in failures[:5]))
+
+
+def verify_production(root, preview):
+    try:
+        verify(root, preview=preview)
+        return
+    except PreviewPending as exc:
+        print(exc, file=sys.stderr)
+        pending = exc.names
+
+    # Only allow the exact previous bytes during propagation. Verify every
+    # file again once all pointers converge, including earlier successes.
+    marker = (root / 'publication.txt').read_bytes()
+    window = 90 if pending == [HEALTH] else 180
+    deadline = time.monotonic() + window
+    for _ in range(window // 5):
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(5)
+        if fetch('publication.txt') != marker:
+            raise ValueError('Publication changed while waiting for pointers')
+        with ThreadPoolExecutor(6) as pool:
+            observed = list(pool.map(fetch, pending))
+        retry = []
+        for name, actual in zip(pending, observed):
+            if actual == (root / name).read_bytes():
+                continue
+            if actual != (preview / name).read_bytes():
+                raise ValueError(f'Unexpected bytes for {name}: {hashlib.sha256(actual).hexdigest()}')
+            retry.append(name)
+        if not retry:
+            return verify(root)
+        pending = retry
+    raise ValueError(f'Verified preview still visible after {window} seconds: {pending}')
 
 
 if __name__ == '__main__':
@@ -204,6 +270,8 @@ if __name__ == '__main__':
     root = Path(path)
     if action == 'capture':
         snapshot(root)
+    elif action == 'verify-production':
+        verify_production(root, root.with_name('preview'))
     elif action == 'verify':
         verify(root)
     elif action != 'digest':

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Fixture deployments exercise their own release modes. Keep the caller's
+# model-only selection in the later Pages steps, outside this preview process.
+unset ROLLING_FORECAST SPATIAL_FORECAST
 export PYTHONDONTWRITEBYTECODE=1
 TMP_BASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 REV="${GITHUB_SHA:-$(git rev-parse HEAD)}"
@@ -17,7 +20,8 @@ echo "$expected_sha  $grid" | sha256sum -c -
 for suite in tests/consumer tests/reference tests/browser tests/observations/policy tests/forecast products/water; do
   python -B -m unittest discover -s "$suite"
 done
-node --test tests/forecast/*.mjs
+python -B -m unittest discover -s tests/maps -p 'test_*spatial*.py'
+node --test tests/forecast/*.mjs tests/maps/test_spatial_weather_client.mjs
 
 python -B -m browser.build
 python -B -m scripts.forecast_candidate apply

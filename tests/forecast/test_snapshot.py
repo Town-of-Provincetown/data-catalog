@@ -85,6 +85,26 @@ def _init_git_repo_with_remote(workdir: Path, remote: Path) -> str:
 
 
 class ForecastSnapshotTests(unittest.TestCase):
+    def test_snapshot_read_retries_only_temporary_gateway_errors(self):
+        from io import BytesIO
+
+        def failure(code):
+            return HTTPError('https://example.org/index.json', code, 'unavailable', {}, None)
+
+        with patch.object(pages_snapshot.time, 'sleep') as sleep, patch.object(pages_snapshot, 'urlopen') as get:
+            get.side_effect = [failure(503), failure(502), failure(504), BytesIO(b'complete')]
+            self.assertEqual(pages_snapshot.fetch('index.json'), b'complete')
+            self.assertEqual(sleep.call_count, 3)
+            self.assertEqual(len({call.args[0] for call in get.call_args_list}), 4)
+            for code, expected in [(503, 4), (404, 1), (403, 1)]:
+                get.reset_mock()
+                get.side_effect = [failure(code) for _ in range(expected)]
+                with self.assertRaises(HTTPError) as caught:
+                    pages_snapshot.fetch('index.json')
+                self.assertEqual(caught.exception.code, code)
+                caught.exception.close()
+                self.assertEqual(get.call_count, expected)
+
     def test_restore_and_reject_corruption(self):
         with tempfile.TemporaryDirectory() as tmp:
             slim_browser = _copy_slim_browser(Path(tmp) / "browser", keep=("forecast.wind.gfs",))
@@ -487,6 +507,33 @@ class ForecastSnapshotTests(unittest.TestCase):
                     # Lost deployment response. The same approved bytes can finish in place.
                     env["DIGEST"] = pages_snapshot.digest(workdir / "candidate")
                     subprocess.run(["bash", script, "confirm"], cwd=workdir, env=env, check=True)
+                    # Only this run's preview may briefly lag after the live byte check.
+                    curl = workdir / "curl"
+                    curl.write_text(
+                        '#!/bin/bash\n'
+                        'if [[ "$*" == *"publication.txt?run="* ]]; then\n'
+                        '  count=$(cat marker-count 2>/dev/null || echo 0)\n'
+                        '  echo $((count+1)) > marker-count\n'
+                        '  if [[ $count == 1 || "$MODE" == persistent && $count -gt 1 ]]; then\n'
+                        '    echo "$INJECT"; exit 0\n'
+                        '  fi\n'
+                        'fi\n'
+                        'exec "$REAL_CURL" "$@"\n'
+                    )
+                    curl.chmod(0o755)
+                    probe = dict(env, PATH=str(workdir) + os.pathsep + env["PATH"],
+                                 REAL_CURL=shutil.which("curl"), INJECT="42-1-preview", MODE="once")
+                    for marker, mode, success, reads in [
+                        ("42-1-preview", "once", True, 3),
+                        ("42-1-preview", "persistent", False, 4),
+                        ("43-1-production", "once", False, 2),
+                    ]:
+                        counter = workdir / "marker-count"
+                        counter.write_text("0")
+                        result = subprocess.run(["bash", script, "verify"], cwd=workdir,
+                                                env=dict(probe, INJECT=marker, MODE=mode))
+                        self.assertEqual(result.returncode == 0, success)
+                        self.assertEqual(int(counter.read_text()), reads)
                     wrong = dict(env, DIGEST="0" * 64)
                     self.assertNotEqual(subprocess.call(["bash", script, "confirm"], cwd=workdir, env=wrong), 0)
                     self.assertFalse(subprocess.check_output(["git", "ls-remote", str(remote), "refs/tags/production-hold"]))
@@ -775,3 +822,67 @@ class ForecastSnapshotTests(unittest.TestCase):
             self.assertTrue((dest_h_data / "operational-health.json").is_symlink())
             self.assertEqual(victim_dest_health.read_bytes(), victim_health_before)
             self.assertEqual((dest_h_data / "forecasts/latest/forecast.wind.gfs.json").read_bytes(), dest_fc_ptr_before)
+
+
+class ProductionHealthTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'candidate'
+        self.preview = Path(tmp.name) / 'preview'
+        for directory, report in [(self.root, b'new'), (self.preview, b'old')]:
+            (directory / 'data').mkdir(parents=True)
+            (directory / pages_snapshot.HEALTH).write_bytes(report)
+        (self.root / 'publication.txt').write_bytes(b'42-production')
+        (self.root / 'index.html').write_bytes(b'index')
+
+    def run_probe(self, reports, markers=None, indexes=None, pointers=None):
+        replies = {
+            pages_snapshot.HEALTH: iter(reports),
+            'publication.txt': iter(markers or [b'42-production'] * 20),
+            'index.html': iter(indexes or [b'index'] * 2),
+        }
+        for name, values in (pointers or {}).items():
+            for root, value in [(self.root, b'new'), (self.preview, b'old')]:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(value)
+            replies[name] = iter(values)
+        with patch.dict(os.environ, PAGES_VERIFY_RETRIES='1'), \
+                patch.object(pages_snapshot.time, 'sleep'), \
+                patch.object(pages_snapshot, 'fetch', side_effect=lambda n: next(replies[n])):
+            pages_snapshot.verify_production(self.root, self.preview)
+
+    def test_delayed_health_requires_complete_recheck(self):
+        self.run_probe([b'old', b'old', b'new', b'new'])
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            self.run_probe([b'old', b'new', b'new'], indexes=[b'index', b'damaged'])
+
+    def test_never_accept_old_unknown_or_mixed_release(self):
+        with self.assertRaisesRegex(ValueError, '90 seconds'):
+            self.run_probe([b'old'] * 19)
+        with self.assertRaisesRegex(ValueError, 'observed=' + hashlib.sha256(b'bad').hexdigest()):
+            self.run_probe([b'bad'])
+        with self.assertRaisesRegex(ValueError, 'Unexpected bytes'):
+            self.run_probe([b'old', b'bad'])
+        with self.assertRaisesRegex(ValueError, 'Publication changed'):
+            self.run_probe([b'old'], markers=[b'42-production', b'43-production'])
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            self.run_probe([b'old'], indexes=[b'damaged'])
+
+    def test_hrrr_and_spatial_pointers_settle_independently(self):
+        pressure = 'data/forecasts/latest/forecast.pressure.hrrr.json'
+        spatial = 'data/forecasts/spatial/latest.json'
+        pointers = {pressure: [b'old', b'new', b'new'], spatial: [b'old', b'old', b'new', b'new']}
+        self.run_probe([b'new', b'new'], pointers=pointers)
+        with self.assertRaisesRegex(ValueError, 'Unexpected bytes'):
+            self.run_probe([b'new'], pointers={**pointers, spatial: [b'old', b'unknown']})
+        with self.assertRaisesRegex(ValueError, '180 seconds'):
+            self.run_probe([b'new'], pointers={**pointers, spatial: [b'old'] * 37},
+                           markers=[b'42-production'] * 37)
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            self.run_probe([b'new'], pointers=pointers, indexes=[b'bad'])
+
+    def test_immutable_runs_never_get_preview_extension(self):
+        name = 'data/forecasts/runs/forecast.wind.hrrr/20261223T1800Z/manifest.json'
+        with self.assertRaisesRegex(ValueError, 'Publication differs'):
+            self.run_probe([b'new'], pointers={name: [b'old']})

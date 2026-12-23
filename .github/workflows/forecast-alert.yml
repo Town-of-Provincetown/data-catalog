@@ -1,0 +1,35 @@
+name: Forecast delivery
+run-name: Forecast delivery ${{ inputs.state || 'watchdog' }}
+on:
+  workflow_dispatch:
+    inputs:
+      state:
+        type: choice
+        required: true
+        options: [healthy, warning, expiring, held, critical, drill, drill-clear]
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+permissions:
+  actions: read
+  contents: read
+  issues: write
+concurrency:
+  group: forecast-delivery-alert
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/forecast_alert.py
+          sparse-checkout-cone-mode: false
+      - name: Report changes to the designated Forecast issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ inputs.state || 'watchdog' }}
+        run: python3 -B scripts/forecast_alert.py

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "dataset": "water.observed",
+  "station": "PVHM3",
+  "extent": null,
+  "kind": "observation",
+  "issued_at": null,
+  "valid_at": "2026-11-01T06:00:00Z",
+  "quality": "synthetic",
+  "source": "fixture-pvhm3",
+  "units": "ft",
+  "datum": "MLLW",
+  "value": 6.25
+}

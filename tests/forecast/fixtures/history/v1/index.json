@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "generated_at": "2026-11-02T00:00:00Z",
+  "records": [
+    {
+      "dataset": "water.observed",
+      "station": "PVHM3",
+      "extent": null,
+      "kind": "observation",
+      "issued_at": null,
+      "valid_at": "2026-11-01T05:00:00Z",
+      "quality": "synthetic",
+      "source": "fixture-pvhm3",
+      "sha256": "ceb004a244faa96253f062589d6fa5cfc830361bd008f07955f745564e594732"
+    },
+    {
+      "dataset": "water.observed",
+      "station": "PVHM3",
+      "extent": null,
+      "kind": "observation",
+      "issued_at": null,
+      "valid_at": "2026-11-01T06:00:00Z",
+      "quality": "synthetic",
+      "source": "fixture-pvhm3",
+      "sha256": "d587447a2e5015fd91835271d30cb6d7dd0d7adc486aeb24c6499e1b0bdfdc51"
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "station": null,
+      "extent": "harbor",
+      "kind": "forecast",
+      "issued_at": "2026-10-31T19:00:00Z",
+      "valid_at": "2026-11-01T05:00:00Z",
+      "quality": "synthetic",
+      "source": "fixture-gfs",
+      "sha256": "75a987ccb0ee4031fb74307b51862e599bea90348a5243de5b635a9978082291"
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "station": null,
+      "extent": "harbor",
+      "kind": "forecast",
+      "issued_at": "2026-11-01T01:00:00Z",
+      "valid_at": "2026-11-01T05:00:00Z",
+      "quality": "synthetic",
+      "source": "fixture-gfs",
+      "sha256": "da51543ff915e60fcc234c40cfd9127dd1d89b01e22be95158bcc251429ae329"
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "station": null,
+      "extent": "harbor",
+      "kind": "forecast",
+      "issued_at": "2026-10-31T19:00:00Z",
+      "valid_at": "2026-11-01T06:00:00Z",
+      "quality": "synthetic",
+      "source": "fixture-gfs",
+      "sha256": "ddb57d9ddbacbd3e8979143c329ee3c8d6b39e6be4694d0c71b7c50608533500"
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "station": null,
+      "extent": "harbor",
+      "kind": "forecast",
+      "issued_at": "2026-11-01T01:00:00Z",
+      "valid_at": "2026-11-01T06:00:00Z",
+      "quality": "synthetic",
+      "source": "fixture-gfs",
+      "sha256": "a12835a77ad55bab9ab6046de6c75bef3f4e0819b02dd4774e119fdaedab37b7"
+    }
+  ],
+  "gaps": [
+    {
+      "dataset": "water.observed",
+      "station": "PVHM3",
+      "extent": null,
+      "start": "2026-11-01T04:00:00Z",
+      "end": "2026-11-01T05:00:00Z",
+      "reason": "expired"
+    },
+    {
+      "dataset": "water.observed",
+      "station": "PVHM3",
+      "extent": null,
+      "start": "2026-11-01T07:00:00Z",
+      "end": "2026-11-01T08:00:00Z",
+      "reason": "missing"
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "station": null,
+      "extent": "harbor",
+      "start": "2026-11-01T04:00:00Z",
+      "end": "2026-11-01T05:00:00Z",
+      "reason": "expired"
+    },
+    {
+      "dataset": "forecast.wind.gfs",
+      "station": null,
+      "extent": "harbor",
+      "start": "2026-11-01T07:00:00Z",
+      "end": "2026-11-01T08:00:00Z",
+      "reason": "missing"
+    }
+  ]
+}

@@ -822,3 +822,44 @@ class ForecastSnapshotTests(unittest.TestCase):
             self.assertTrue((dest_h_data / "operational-health.json").is_symlink())
             self.assertEqual(victim_dest_health.read_bytes(), victim_health_before)
             self.assertEqual((dest_h_data / "forecasts/latest/forecast.wind.gfs.json").read_bytes(), dest_fc_ptr_before)
+
+
+class ProductionHealthTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'candidate'
+        self.preview = Path(tmp.name) / 'preview'
+        for directory, report in [(self.root, b'new'), (self.preview, b'old')]:
+            (directory / 'data').mkdir(parents=True)
+            (directory / pages_snapshot.HEALTH).write_bytes(report)
+        (self.root / 'publication.txt').write_bytes(b'42-production')
+        (self.root / 'index.html').write_bytes(b'index')
+
+    def run_probe(self, reports, markers=None, indexes=None):
+        replies = {
+            pages_snapshot.HEALTH: iter(reports),
+            'publication.txt': iter(markers or [b'42-production'] * 20),
+            'index.html': iter(indexes or [b'index'] * 2),
+        }
+        with patch.dict(os.environ, PAGES_VERIFY_RETRIES='1'), \
+                patch.object(pages_snapshot.time, 'sleep'), \
+                patch.object(pages_snapshot, 'fetch', side_effect=lambda n: next(replies[n])):
+            pages_snapshot.verify_production(self.root, self.preview)
+
+    def test_delayed_health_requires_complete_recheck(self):
+        self.run_probe([b'old', b'old', b'new', b'new'])
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            self.run_probe([b'old', b'new', b'new'], indexes=[b'index', b'damaged'])
+
+    def test_never_accept_old_unknown_or_mixed_release(self):
+        with self.assertRaisesRegex(ValueError, '90 seconds'):
+            self.run_probe([b'old'] * 19)
+        with self.assertRaisesRegex(ValueError, 'observed=' + hashlib.sha256(b'bad').hexdigest()):
+            self.run_probe([b'bad'])
+        with self.assertRaisesRegex(ValueError, 'Unexpected health'):
+            self.run_probe([b'old', b'bad'])
+        with self.assertRaisesRegex(ValueError, 'Publication changed'):
+            self.run_probe([b'old'], markers=[b'42-production', b'43-production'])
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            self.run_probe([b'old'], indexes=[b'damaged'])

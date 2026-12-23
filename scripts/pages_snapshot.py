@@ -179,7 +179,14 @@ def digest(root):
     ).hexdigest()
 
 
-def verify(root, *, retries=None, delay=None):
+HEALTH = 'data/operational-health.json'
+
+
+class PreviewHealthPending(ValueError):
+    """Only the verified preview health report remains visible."""
+
+
+def verify(root, *, retries=None, delay=None, preview=None):
     root = Path(root)
     max_attempts = int(os.environ.get('PAGES_VERIFY_RETRIES', '6')) if retries is None else retries
     wait_seconds = float(os.environ.get('PAGES_VERIFY_DELAY', '5')) if delay is None else delay
@@ -193,7 +200,12 @@ def verify(root, *, retries=None, delay=None):
             except (HTTPError, URLError, TimeoutError, OSError) as exc:
                 return n, f'Publication fetch failed ({n}): {exc}'
             if actual != expected:
-                return n, 'Publication differs: ' + n
+                message = (f'Publication differs: {n} '
+                           f'expected={hashlib.sha256(expected).hexdigest()} '
+                           f'observed={hashlib.sha256(actual).hexdigest()}')
+                if n == HEALTH and preview is not None and actual == (preview / n).read_bytes():
+                    return n, PreviewHealthPending(message + ' (verified preview)')
+                return n, message
             return None, None
 
         with ThreadPoolExecutor(6) as pool:
@@ -203,9 +215,38 @@ def verify(root, *, retries=None, delay=None):
             return
         pending = [n for n, _ in failures]
         last_error = failures[0][1]
+        if len(failures) > 1:
+            last_error = ' | '.join(str(msg) for _, msg in failures[:5])
         if attempt < max_attempts:
             time.sleep(wait_seconds)
+    if isinstance(last_error, PreviewHealthPending):
+        raise last_error
     raise ValueError(last_error)
+
+
+def verify_production(root, preview):
+    try:
+        verify(root, preview=preview)
+        return
+    except PreviewHealthPending as exc:
+        print(exc, file=sys.stderr)
+
+    # Give only this run's verified preview a bounded propagation window.
+    # A changed marker or unknown bytes must go back through the release guards.
+    expected = (root / HEALTH).read_bytes()
+    previous = (preview / HEALTH).read_bytes()
+    marker = (root / 'publication.txt').read_bytes()
+    for _ in range(18):
+        time.sleep(5)
+        if fetch('publication.txt') != marker:
+            raise ValueError('Publication changed while waiting for health')
+        observed = fetch(HEALTH)
+        if observed == expected:
+            # Re-read the whole package, including the marker and health.
+            return verify(root)
+        if observed != previous:
+            raise ValueError(f'Unexpected health while waiting: {hashlib.sha256(observed).hexdigest()}')
+    raise ValueError('Verified preview health still visible after 90 seconds')
 
 
 if __name__ == '__main__':
@@ -213,6 +254,8 @@ if __name__ == '__main__':
     root = Path(path)
     if action == 'capture':
         snapshot(root)
+    elif action == 'verify-production':
+        verify_production(root, root.with_name('preview'))
     elif action == 'verify':
         verify(root)
     elif action != 'digest':

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "supplement_id": "v6-weather-harbor-archive",
+  "edition": "2026-12-24.1",
+  "base_release": "v1.0.0",
+  "base_index_path": "releases/v1/index.json",
+  "base_index_sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+  "previous_version": null,
+  "publisher_revision": 3,
+  "reviewed_by": "Town of Provincetown Harbormaster, steward decision of 2026-12-24 UTC recorded in policy/weatherlink-harbor.md",
+  "status": "approved",
+  "notes": "Adds one fixed history file. The WeatherLink service records stay candidates.",
+  "selected_records": [
+    {
+      "id": "weather.archive-harbor",
+      "edition": "2026-12-24.1",
+      "owner": "weather",
+      "status": "approved",
+      "sha256": "a73435ecc066006d1b5b43546e970f57f2a00341ff0431e0261434addeb0bff9"
+    }
+  ]
+}

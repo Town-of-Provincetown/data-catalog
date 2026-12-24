@@ -53,3 +53,12 @@ Collect and retain all available outdoor environmental measurements while preser
 - Clearly distinguish measured conditions from forecasts and simulations.
 - Preserve gaps and flag stale or potentially erroneous readings.
 - Complete verification of Davis provider terms, municipal records requirements, and physical station installation details before promoting `weather.*-harbor` catalog records from `candidate` to `approved`.
+
+## Snapshot decision, 2026-12-24 UTC
+
+The station steward approved publication of one fixed history file, `weather.archive-harbor` edition `2026-12-24.1`. The steward considered the Davis website Terms of Use in this decision. No separate written permission from Davis was obtained.
+
+- The decision covers outdoor and barometer readings from June 7 to December 24, 2026 UTC.
+- It excludes indoor readings, console health, device identifiers and network details.
+- It does not approve the live feed or later editions. `weather.station-harbor`, `weather.observed-harbor`, `weather.history-harbor` and `weather.summary-harbor` stay candidates.
+- Municipal records requirements and the physical sensor siting are still unverified.

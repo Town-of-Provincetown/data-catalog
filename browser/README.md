@@ -58,3 +58,28 @@ The published site includes the reviewed [harbor weather history](../releases/su
 1. The browser and health outputs are strictly isolated from immutable `releases/v1/**` and `migrations/v2/baseline/**`.
 2. To return immediately to the previous V1-only index without supplements, rebuild with `python -B -m browser.build` (omitting `--supplement`) or revert the PR commit on `production` (`git revert <sha>`) and let `.github/workflows/catalog-pages.yml` redeploy.
 3. If `browser/data/observations.json`, `browser/data/health.json`, or the Observation API is unavailable, the browser degrades gracefully and continues serving all core V1 catalog and dependency metadata.
+
+## Woodblock preview
+
+Serve the browser folder and open `/?embed=woodblock&layout=v1` to use Explore. At the normal URL the standalone browser keeps its existing interface. To test inside Woodblock, mount this folder at `/data-catalog/` on the same origin as Woodblock and visit `/woodblock/#/data-catalog`. The host opens a single screen. Internal links and filters are local to the frame.
+
+`explore/model.js` maps release records to discovery labels. A dataset may appear under several subjects, providers or services. Provider totals count distinct editions in the result set. Only NOAA has an office tree in this iteration. Other providers group records by subject. Station identifiers linked from NOAA records are separate from observation stations loaded from supplements. Surveyed dependencies do not establish verified adoption. The source health date comes from the local snapshot.
+
+Run `python scripts/explore_samples.py` to regenerate the three visual samples from their checked public distributions. The generator validates the distribution digest, review status and redistribution permission. The browser checks these again against the loaded record before showing a preview. No sample changes a release artifact.
+
+With Playwright installed and the browser folder served on port 3000, run
+`TEST_ORIGIN=http://127.0.0.1:3000/ node tests/browser/explore.cjs`. Set `CHROMIUM_EXECUTABLE` to use an installed Chromium binary. The test covers standalone loading, the embedded navigation, filters, provider counts and sample details at three widths.
+
+## WoodBlock Browse template
+
+The embedded Explore route uses the Design System's Browse v1 module and
+stylesheet. The standalone browser remains independent. The source commit
+is recorded in [SOURCE.txt](explore/vendor/SOURCE.txt) alongside the license.
+Make shared layout changes in Design System, then run these commands from
+the catalog repository with a local Design System checkout.
+
+```sh
+python3 scripts/sync_browse.py ../design-system --revision <commit>
+python3 scripts/sync_browse.py ../design-system --check
+node tests/browser/explore.cjs
+```

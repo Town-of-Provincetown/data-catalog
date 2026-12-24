@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100" preserveAspectRatio="xMidYMid slice">
+<rect x="0" y="0" width="300" height="100" fill="#acdceb"/>
+<circle cx="221" cy="32" r="21" fill="#ffbc48"/>
+<path d="M-5 32Q0 15 26 19Q40 -10 65 15Q82 12 95 32ZM110 44Q116 29 131 32Q140 17 157 35Q171 32 176 44Z" fill="#fff9e7"/>
+<path d="M156 14q5 -1 9 4q2 -6 9 -7" fill="none" stroke="#163552" stroke-width="1.7" stroke-linecap="round"/>
+<path d="M182 24q5 -1 9 4q2 -6 9 -7" fill="none" stroke="#163552" stroke-width="1.7" stroke-linecap="round"/>
+<path d="M-20 54q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0V105H-20Z" fill="#3977ba"/>
+<path d="M-20 57q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0" fill="none" stroke="#fff9e7" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M-20 66q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0V105H-20Z" fill="#22577e"/>
+<path d="M-20 69q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0" fill="none" stroke="#fff9e7" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M-20 78q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0V105H-20Z" fill="#24889e"/>
+<path d="M-20 81q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0" fill="none" stroke="#fff9e7" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M-20 90q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0V105H-20Z" fill="#163552"/>
+<path d="M-20 93q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0q20 -10 40 0t40 0" fill="none" stroke="#fff9e7" stroke-width="1.3" stroke-linecap="round"/>
+<path fill="#173754" d="M300 66L265 58L228 67L190 70L159 79L121 92L115 100H300Z"/>
+<path fill="#428474" d="M295 70L258 61L219 72L182 76L150 88Z"/>
+<path fill="#fffbed" d="M211 70L215 29H228L233 68Z"/>
+<path fill="#ded3b7" d="M222 29H228L233 68H222Z"/>
+<path fill="#173754" d="M211 31V28H232V31ZM215 28V18H228V28ZM212 18L221 10L231 18ZM220 12V7H222V12ZM218 70V60H224V70ZM218 45V39H221V45Z"/>
+<path fill="#ffce65" d="M217 20H226V26H217Z"/>
+<path fill="#fffbed" d="M235 65V51L245 43L255 51V65Z"/>
+<path fill="#d04c34" d="M231 52L245 40L258 52Z"/>
+<path fill="#173754" d="M242 65V56H248V65Z"/>
+<defs>
+<linearGradient id="fade">
+<stop stop-color="#e9f4fb"/>
+<stop offset=".47" stop-color="#e9f4fb" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<path fill="url(#fade)" d="M0 0H300V100H0Z"/>
+</svg>

@@ -12,9 +12,9 @@ body.in-woodblock {
     system-ui,
     sans-serif;
   color: #172233;
-  --blue: #1d3fb8;
-  --line: #dfe4ec;
-  --muted: #55647a;
+  --blue: var(--wb-navigation, #1d3fb8);
+  --line: var(--wb-line, #dfe4ec);
+  --muted: var(--wb-muted, #55647a);
 }
 .in-woodblock > :is(header, footer, .notice-banner, .main-shell, .skip-link) {
   display: none;
@@ -24,7 +24,7 @@ body.in-woodblock {
   max-height: 92dvh;
   padding: 24px;
   border: 0;
-  border-radius: 12px;
+  border-radius: calc(var(--wb-round, 8px) + 4px);
   overflow-wrap: anywhere;
   color: inherit;
 }
@@ -49,12 +49,7 @@ body.in-woodblock {
     align-items: center;
     gap: 12px;
   }
-  #profile [aria-pressed="true"] {
-    line-height: 50px;
-    border-bottom: 3px solid var(--blue);
-    color: var(--blue);
-    font-weight: 650;
-  }
+
   h1,
   p {
     margin: 0;
@@ -78,13 +73,13 @@ body.in-woodblock {
   }
   .panel {
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--wb-round, 8px);
     overflow: hidden;
   }
   .panel:hover {
     border-color: var(--blue);
     text-decoration: none;
-    background: #f5f8ff;
+    background: var(--wb-tint, #f5f8ff);
   }
   .panel img {
     display: block;
@@ -134,7 +129,7 @@ body.in-woodblock {
     width: 185px;
     height: 80px;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: var(--wb-round, 8px);
   }
   .heading .finder,
   .controls .finder {
@@ -145,7 +140,7 @@ body.in-woodblock {
     background: #e9f4fb;
     position: relative;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: calc(var(--wb-round, 8px) + 4px);
     padding: 24px 32px;
     min-height: 160px;
   }
@@ -170,24 +165,10 @@ body.in-woodblock {
     position: relative;
     max-width: 60%;
   }
-  #profile {
-    gap: 28px;
-    overflow: auto;
-    border-bottom: 1px solid var(--line);
-    height: 60px;
-    align-items: end;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  #profile button {
-    line-height: 50px;
-    border-bottom: 3px solid transparent;
-    font-weight: 550;
-  }
   #profile span {
-    background: #f1f4f8;
+    background: var(--wb-soft);
     padding: 3px 6px;
-    border-radius: 5px;
+    border-radius: var(--wb-inner);
     margin-left: 3px;
     font-size: 13px;
   }
@@ -202,7 +183,7 @@ body.in-woodblock {
   }
   .line:hover,
   .entry:hover {
-    background: #f5f8ff;
+    background: var(--wb-tint, #f5f8ff);
   }
   .line > * {
     padding-right: 10px;
@@ -228,7 +209,7 @@ body.in-woodblock {
     background: #eaf2ff;
     color: #2057a6;
     padding: 8px;
-    border-radius: 8px;
+    border-radius: var(--wb-round, 8px);
     display: grid;
   }
   .columns {
@@ -335,9 +316,6 @@ body.in-woodblock {
     .hero p {
       font-size: 16px;
     }
-    #profile {
-      gap: 18px;
-    }
     .line:not(.columns) {
       display: flex;
       flex-wrap: wrap;
@@ -403,16 +381,6 @@ body.in-woodblock {
   pointer-events: none;
 }
 @media (max-width: 800px) {
-  #discovery #profile {
-    flex-wrap: wrap;
-    gap: 5px 16px;
-    height: auto;
-    padding: 7px 0;
-  }
-  #discovery #profile button {
-    line-height: 35px;
-    font-size: 13px;
-  }
   #discovery #profile span {
     margin: 0;
   }

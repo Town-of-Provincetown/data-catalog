@@ -248,6 +248,7 @@ export function mount({
         toolsFor(ds).length,
         ds.filter((d) => d.health !== "unchecked").length,
       ];
+      find("#profile").classList.add("wb-choices");
       find("#profile").innerHTML = [
         "Datasets",
         "Station IDs",

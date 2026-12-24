@@ -1,14 +1,15 @@
+@import url("../town.css");
 :root {
   --bg: #f4f6f8;
-  --surface: #ffffff;
-  --border: #d7dee6;
-  --text: #132232;
-  --text-muted: #4b5d70;
-  --accent: #0f4c81;
-  --warn-bg: #fff5db;
-  --warn-fg: #8a5300;
-  --err-bg: #fde8e8;
-  --err-fg: #a61b1b;
+  --surface: var(--wb-surface, #ffffff);
+  --border: var(--wb-line, #d7dee6);
+  --text: var(--wb-ink, #132232);
+  --text-muted: var(--wb-muted, #4b5d70);
+  --accent: var(--wb-action, #0f4c81);
+  --warn-bg: var(--wb-warn-soft, #fff5db);
+  --warn-fg: var(--wb-warn, #8a5300);
+  --err-bg: var(--wb-stop-soft, #fde8e8);
+  --err-fg: var(--wb-stop, #a61b1b);
 }
 
 * { box-sizing: border-box; }
@@ -76,7 +77,7 @@ h1 { margin: 0; font-size: 1.45rem; }
   color: #fff;
   text-decoration: none;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   padding: 0.35rem 0.7rem;
   font-size: 0.88rem;
 }
@@ -95,7 +96,7 @@ h1 { margin: 0; font-size: 1.45rem; }
   max-width: 1360px;
   margin: 1rem auto 0;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   background: var(--warn-bg);
   color: var(--warn-fg);
   border: 1px solid #f0d799;
@@ -137,14 +138,14 @@ select, input[type="range"] {
 select {
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   background: #fff;
 }
 
 .segmented {
   display: inline-flex;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   overflow: hidden;
 }
 

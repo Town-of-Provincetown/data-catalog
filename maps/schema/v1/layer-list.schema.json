@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://town-of-provincetown.github.io/data-catalog/maps/schema/v1/layer-list.schema.json",
+  "title": "Map Layer List v1",
+  "description": "The layers of a catalog that a map can offer to people, with one shared color and legend for each layer. A layer names an asset of a v1 map manifest, so the list never repeats an address or an edition.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "title", "manifest_url", "layers"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "title": { "$ref": "#/$defs/text" },
+    "description": { "$ref": "#/$defs/text" },
+    "manifest_url": { "type": "string", "pattern": "^https://[^\\s]+$" },
+    "layers": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/layer" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S", "maxLength": 400 },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,80}$" },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "asset"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,60}$" },
+        "title": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "asset": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,80}$" },
+        "source_layer": { "$ref": "#/$defs/name" },
+        "draw": { "$ref": "#/$defs/draw" },
+        "facts": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "label"],
+            "properties": { "field": { "$ref": "#/$defs/name" }, "label": { "$ref": "#/$defs/text" } }
+          }
+        }
+      },
+      "dependentRequired": { "source_layer": ["draw"], "draw": ["source_layer"] }
+    },
+    "draw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["geometry", "color"],
+      "properties": {
+        "geometry": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["polygon", "line", "point"] }
+        },
+        "color": { "$ref": "#/$defs/color" },
+        "outline": { "$ref": "#/$defs/color" },
+        "opacity": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 12 },
+        "dashed": { "type": "boolean" },
+        "label_field": { "$ref": "#/$defs/name" },
+        "color_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "values"],
+          "properties": {
+            "field": { "$ref": "#/$defs/name" },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["value", "label", "color"],
+                "properties": {
+                  "value": { "type": ["string", "number"] },
+                  "label": { "$ref": "#/$defs/text" },
+                  "color": { "$ref": "#/$defs/color" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

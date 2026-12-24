@@ -9,9 +9,22 @@ from .history_stations import SERIES
 from .timegrid import parse_utc
 
 SOURCES = (
+    '1d28f5e7f44cdc2c5e881f3d845c45384a6672c66a25ae857aac0da271e3f3f9',
+    '1d2f098c50f30ad2f50bc813cea3a503864048906f56e68e64b3dc95b7608c42',
+    '10d8ce148270b42c309c75157deb91309250165587dba5c5d3059a1a5a8fa7b4',
+    '97eb50ccd0aec4131200620cb13e812feb0f4af89a9ee4ea20741495c0425034',
+    'a81753ae43383f5dc8b2d42062cd7f9ae6587893084ca656c7e2db6c6d37200e',
+    '42a2b6e4781e48509faf239f6c94b5c529e97d1f20830c2d22c59f5dda058530',
+    '989d996dc80f5b336b38fb1ddd251cefb9974a65dd13b37c31bed0130404de05',
     '55f442ee62f54a3d856b507e9b64c17d7df8e38b371e9b0e692a84ff4a96c993',
     'b0a30bad64df849946bd4ae585e6782d2a429e4676f7975b3df7b390e82cd328',
 )
+# The prior publication is a read-only subset of this extension.
+PRIOR = {
+    '2026-12-21': '513be7e087e0040ef45f82eecb520ca867a614a5f4096cf469467dcd1a629c69',
+    '2026-12-22': 'f1224ad25fb2b9bd711b54f18bdf14b57c971f9d9be01ee4139e5e00dd1b876b',
+    '2026-12-23': 'da7eadfebdef7e28af6dcb15faa0941cc05d72ea154501084b7e86b8b3a3e2e9',
+}
 ORIGIN = dict(version=1, source='agency-backfill', publication_verified=False)
 
 
@@ -53,7 +66,14 @@ def build(folder):
             body = encode(dict(ORIGIN, day=day, days=1, series=series, input_sha256=sha))
             objects[digest(body)] = body
             days[day] = dict(sha256=digest(body), bytes=len(body))
+    check_extension(days)
     return encode(dict(ORIGIN, days=days)), objects
+
+
+def check_extension(days):
+    expected = {(date(2026, 12, 14) + timedelta(days=i)).isoformat() for i in range(10)}
+    if set(days) != expected or any(days[day]['sha256'] != h for day, h in PRIOR.items()):
+        raise ValueError('Unexpected agency release window or changed prior day')
 
 
 def publish(index, objects, backup, primary):
@@ -68,7 +88,7 @@ def publish(index, objects, backup, primary):
         store.put('v1/objects/' + APPROVED, index)
 
 
-APPROVED = '23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76'
+APPROVED = 'a57b69162111d4ecb972c4f55e14c63aa14237fb269d2eacc884932635901189'
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

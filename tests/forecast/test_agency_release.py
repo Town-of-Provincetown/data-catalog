@@ -35,6 +35,18 @@ class Release(unittest.TestCase):
         with self.assertRaises(ValueError):
             ar.split(self.doc)
 
+    def test_only_extend_without_changing_published_days(self):
+        days = {f'2026-12-{n}': dict(sha256='0' * 64) for n in range(14, 21)}
+        days.update({day: dict(sha256=sha) for day, sha in ar.PRIOR.items()})
+        ar.check_extension(days)
+        with self.assertRaises(ValueError):
+            ar.check_extension(dict(days, extra={}))
+        with self.assertRaises(ValueError):
+            ar.check_extension({key: val for key, val in days.items() if key != '2026-12-16'})
+        days['2026-12-21']['sha256'] = '1' * 64
+        with self.assertRaises(ValueError):
+            ar.check_extension(days)
+
     def test_pinned_bytes_only_and_index_last(self):
         a, b = Target('recovery'), Target('primary')
         body = ar.encode(self.doc)

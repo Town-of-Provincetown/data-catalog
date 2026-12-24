@@ -97,7 +97,7 @@ export function mapHistoricPayload(
         const windSpeedRaw = raw.wind_speed_avg ?? raw.wind_speed_last;
         const windGustRaw = raw.wind_speed_hi ?? raw.wind_speed_hi_last_10_min;
         const windDirRaw = raw.wind_dir_of_prevail ?? raw.wind_dir_scalar_avg_last_10_min ?? raw.wind_dir_last;
-        const windGustDirRaw = raw.wind_dir_at_hi_speed ?? raw.wind_dir_at_hi_speed_last_10_min;
+        const windGustDirRaw = raw.wind_speed_hi_dir ?? raw.wind_dir_at_hi_speed ?? raw.wind_dir_at_hi_speed_last_10_min;
 
         const outdoorValues = {
           wind_speed_kt: mphToKnots(numOrNull(windSpeedRaw)),
@@ -108,11 +108,11 @@ export function mapHistoricPayload(
           temp_hi_f: numOrNull(raw.temp_hi),
           temp_lo_f: numOrNull(raw.temp_lo),
           rh_pct: numOrNull(raw.hum_last ?? raw.hum_out ?? raw.hum),
-          dew_point_f: numOrNull(raw.dew_point_out ?? raw.dew_point),
+          dew_point_f: numOrNull(raw.dew_point_last ?? raw.dew_point_out ?? raw.dew_point),
           rain_rate_in_hr: rainRateInHr,
           rain_in: rainIn,
-          solar_wm2: numOrNull(raw.solar_rad),
-          uv_index: numOrNull(raw.uv_index),
+          solar_wm2: numOrNull(raw.solar_rad_avg ?? raw.solar_rad),
+          uv_index: numOrNull(raw.uv_index_avg ?? raw.uv_index),
         };
         const nonNullCount = Object.values(outdoorValues).filter(v => v !== null).length;
         const row = buildWeatherlinkObservation({

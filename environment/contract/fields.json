@@ -94,7 +94,7 @@
       "access_tier": "public"
     },
     "wind_gust_from_deg_true": {
-      "davis_aliases": ["wind_dir_at_hi_speed_last_10_min", "wind_dir_at_hi_speed"],
+      "davis_aliases": ["wind_dir_at_hi_speed_last_10_min", "wind_dir_at_hi_speed", "wind_speed_hi_dir"],
       "sensor": "outdoor",
       "kind_applicability": ["current", "archive"],
       "native_unit": "deg_true",
@@ -154,7 +154,7 @@
       "access_tier": "public"
     },
     "dew_point_f": {
-      "davis_aliases": ["dew_point", "dew_point_out"],
+      "davis_aliases": ["dew_point", "dew_point_out", "dew_point_last"],
       "sensor": "outdoor",
       "kind_applicability": ["current", "archive", "local"],
       "native_unit": "degF",
@@ -252,7 +252,7 @@
       "notes": "Cumulative counter only; never add across intervals."
     },
     "solar_wm2": {
-      "davis_aliases": ["solar_rad"],
+      "davis_aliases": ["solar_rad", "solar_rad_avg"],
       "sensor": "outdoor",
       "kind_applicability": ["current", "archive"],
       "native_unit": "W/m2",
@@ -264,7 +264,7 @@
       "access_tier": "public"
     },
     "uv_index": {
-      "davis_aliases": ["uv_index"],
+      "davis_aliases": ["uv_index", "uv_index_avg"],
       "sensor": "outdoor",
       "kind_applicability": ["current", "archive"],
       "native_unit": "index",

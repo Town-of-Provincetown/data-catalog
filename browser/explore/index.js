@@ -97,7 +97,7 @@ export function mount({
   const providerLink = (name) =>
     `<a href="${esc(href("providers", { name }))}">${esc(name)}</a>`;
   function explore() {
-    return `<div class="intro"><h1>Explore Provincetown data</h1><form>${searchBox("Search by dataset, keyword or source")}<button>Search</button></form></div>
+    return `<div class="intro"><form>${searchBox("Search by dataset, keyword or source")}<button>Search</button></form></div>
       <div class="split"><section><h2>Browse by subject</h2><div class="tiles">${subjects
         .map(
           ([slug, name, description]) =>
@@ -120,7 +120,7 @@ export function mount({
     }
     const title = subject?.[1] || page;
     return `${subject ? '<div class="crumb"><a href="#explore">Explore</a> / ' + esc(title) + "</div>" : ""}
-      <div class="heading">${subject ? `<img src="${art(subject[0])}" alt="">` : ""}<div><h1>${esc(title)}</h1><small>${esc(
+      <div class="heading">${subject ? `<img src="${art(subject[0])}" alt="">` : ""}<div>${subject ? `<h1>${esc(title)}</h1>` : ""}<small>${esc(
         subject?.[2] ||
           {
             Datasets: `${uniq(records.map((d) => d.record.id)).length} datasets · ${records.length} editions`,
@@ -347,6 +347,71 @@ export function mount({
       <div>${provider ? esc(units.join(" · ") || r.provider) : names.map(providerLink).join(" · ")}${!provider && units.length ? "<small>" + esc(units.join(" · ")) + "</small>" : ""}</div>
       <span>${esc(kinds.join(" · "))}</span><span class="health" data-status="${esc(status)}">${esc(status)}</span><span>${arrow}</span></div>`;
   }
+  root.innerHTML = `<nav aria-label="Catalog">${tabs
+    .map(
+      (name) =>
+        `<a href="#${name.toLowerCase()}" data-tab="${name}">${name}</a>`,
+    )
+    .join(
+      "",
+    )}<a href="forecast/" target="_blank" rel="noopener">Forecast ${svg("M5 19L19 5M6 5H19V18")}</a><a href="./" target="_blank" rel="noopener">Catalog ${esc(catalog.release_version)} ${svg("M5 19L19 5M6 5H19V18")}</a></nav><div class="content"></div>`;
+
+  const nav = find("nav");
+  function revealTab() {
+    const active = nav.querySelector("[aria-current]");
+    if (!active) return;
+    const box = active.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    if (box.left < bounds.left || box.right > bounds.right) {
+      const gutter = parseFloat(getComputedStyle(nav).paddingLeft);
+      let first = active;
+      while (
+        first.previousElementSibling &&
+        box.right - first.previousElementSibling.getBoundingClientRect().left <=
+          nav.clientWidth - 2 * gutter
+      ) {
+        first = first.previousElementSibling;
+      }
+      nav.scrollLeft +=
+        first.getBoundingClientRect().left - bounds.left - gutter;
+    }
+  }
+  // Also handle a deep link, delayed fonts, or a change in orientation.
+  const resize = new ResizeObserver(revealTab);
+  resize.observe(nav);
+  nav.querySelectorAll("[data-tab]").forEach((tab) => resize.observe(tab));
+  window.addEventListener("pagehide", () => resize.disconnect(), {
+    once: true,
+  });
+
+  function selectTab() {
+    const previous = find("nav [aria-current]");
+    const active = find(`[data-tab="${page}"]`);
+    const from = previous?.getBoundingClientRect();
+    if (previous && previous !== active) {
+      previous.removeAttribute("aria-current");
+      previous.textContent = previous.dataset.tab;
+    }
+    active.setAttribute("aria-current", "page");
+    // Subjects and provider profiles have their own, more specific heading.
+    active.innerHTML = subject || provider ? page : `<h1>${page}</h1>`;
+    if (!from || previous === active) return;
+    revealTab();
+    const to = active.getBoundingClientRect();
+    if (
+      to.width &&
+      from.width &&
+      !window.frameElement?.ownerDocument.documentElement.hasAttribute(
+        "data-still",
+      )
+    ) {
+      active.style.setProperty("--tab-offset", from.left - to.left + "px");
+      active.style.setProperty("--tab-scale", from.width / to.width);
+      active.classList.add("slide");
+      previous.classList.remove("slide");
+    }
+  }
+
   function render() {
     const [path, raw] = location.hash.slice(1).split("?");
     params = new URLSearchParams(raw);
@@ -370,16 +435,15 @@ export function mount({
     if (types.some(([n]) => n === params.get("type")))
       filters.type = [params.get("type")];
     const sidebar = provider || page === "Datasets";
-    root.innerHTML = `<nav aria-label="Catalog">${tabs.map((t) => `<a href="#${t.toLowerCase()}" ${page === t ? 'aria-current="page"' : ""}>${t}</a>`).join("")}<a href="forecast/" target="_blank" rel="noopener">Forecast ${svg("M5 19L19 5M6 5H19V18")}</a><a href="./" target="_blank" rel="noopener">Catalog ${esc(catalog.release_version)} ${svg("M5 19L19 5M6 5H19V18")}</a></nav>
-      <div class="content">${
-        page === "Explore"
-          ? explore()
-          : heading() +
-            `<div class="${sidebar ? "results" : ""}">
+    selectTab();
+    find(".content").innerHTML =
+      page === "Explore"
+        ? explore()
+        : heading() +
+          `<div class="${sidebar ? "results" : ""}">
         ${sidebar ? '<aside><details class="drawer" ' + "><summary>" + (provider ? "Browse this provider" : "Filter datasets") + '</summary><div class="facets">' + facets() + "</div></details></aside>" : ""}<section>
         ${provider ? '<div class="controls"><h2>' + esc(provider) + "</h2>" + searchBox("Search this view") + "</div>" : page === "Datasets" ? '<div class="controls"><h2 id="total" aria-live="polite"></h2><label>Sort by <select><option value="">Relevance</option><option value="name">Name A–Z</option><option value="provider">Provider</option></select></label></div>' : ""}
-        <div id="entries" class="${page === "Providers" && !provider ? "directory" : ""}"></div></section></div>`
-      }</div>`;
+        <div id="entries" class="${page === "Providers" && !provider ? "directory" : ""}"></div></section></div>`;
     if (page !== "Explore") {
       find("input[type=search]").value = params.get("q") || "";
       const drawer = find(".drawer");

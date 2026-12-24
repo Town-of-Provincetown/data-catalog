@@ -15,6 +15,10 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
     await p.locator("#catalog-list li").first().waitFor();
     assert.equal(await p.locator("#discovery").count(), 0);
     for (const width of [2168, 1440, 390, 320]) {
+      const reduced = width === 390;
+      await p.emulateMedia({
+        reducedMotion: reduced ? "reduce" : "no-preference",
+      });
       await p.setViewportSize({ width, height: 850 });
       await p.goto(base + "?embed=woodblock&layout=v1");
       const root = p.locator("#discovery");
@@ -27,6 +31,8 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
           p.url() + " overflows " + width,
         );
       await fits();
+      assert.deepEqual(await root.locator("h1").allTextContents(), ["Explore"]);
+      assert.equal(await root.locator(".intro h1").count(), 0);
       const tab = await root.locator("nav a").first().boundingBox();
       for (const selector of ["h1", ".split h2", ".panel"]) {
         const box = await root.locator(selector).first().boundingBox();
@@ -47,6 +53,31 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
       };
       await root.getByText("Weather & Ocean", { exact: true }).click();
       await rows.first().waitFor();
+      assert.deepEqual(await root.locator("h1").allTextContents(), [
+        "Weather & Ocean",
+      ]);
+      const active = root.locator("nav [aria-current]");
+      assert.equal(await active.innerText(), "Datasets");
+      assert.equal(
+        await active.evaluate(
+          (a) => getComputedStyle(a, "::after").animationName,
+        ),
+        reduced ? "none" : "catalog-slide",
+      );
+      assert(
+        await root
+          .locator("nav")
+          .evaluate(
+            (nav) =>
+              parseFloat(
+                getComputedStyle(nav.querySelector("[aria-current]")).fontSize,
+              ) >
+              parseFloat(
+                getComputedStyle(nav.querySelector("a:not([aria-current])"))
+                  .fontSize,
+              ),
+          ),
+      );
       await fits();
       if (width < 801) await root.locator(".drawer>summary").click();
       await root.locator('[value="NOAA"]').check();

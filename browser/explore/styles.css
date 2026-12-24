@@ -74,9 +74,10 @@ body.in-woodblock {
     gap: 12px;
   }
   nav {
-    gap: 32px;
+    --tab-title: 27px;
+    gap: 24px;
     padding-inline: var(--catalog-gutter);
-    height: 54px;
+    height: 62px;
     overflow: auto;
     border-bottom: 1px solid var(--line);
     font-weight: 550;
@@ -87,7 +88,48 @@ body.in-woodblock {
   nav a:nth-last-child(2) {
     margin-left: auto;
   }
-  nav a[aria-current],
+  nav [data-tab] {
+    display: grid;
+    grid-template-rows: 0 1fr;
+    align-items: center;
+    position: relative;
+    height: 100%;
+    flex: none;
+  }
+  /* Reserve title width so neighboring labels stay put on selection. */
+  nav [data-tab]::before,
+  nav [aria-current],
+  nav h1 {
+    font-size: var(--tab-title);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+  }
+  nav [data-tab]::before {
+    content: attr(data-tab) / "";
+    visibility: hidden;
+    height: 0;
+    grid-row: 1;
+    grid-column: 1;
+  }
+  nav [aria-current] {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  nav [aria-current]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: currentColor;
+    transform-origin: left;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    nav .slide[aria-current]::after {
+      /* Design System sliding tab, with tokens.css defaults for the iframe. */
+      animation: catalog-slide var(--ppc-land-duration, 280ms)
+        var(--ppc-ease, cubic-bezier(0.2, 0.72, 0.16, 1));
+    }
+  }
   #profile [aria-pressed="true"] {
     line-height: 50px;
     border-bottom: 3px solid var(--blue);
@@ -120,11 +162,11 @@ body.in-woodblock {
     margin-top: 4px;
   }
   .intro {
-    margin: 34px 0;
+    margin: 24px 0 28px;
     justify-content: space-between;
   }
   .intro form {
-    width: 50%;
+    width: 100%;
     display: flex;
   }
   .intro input {
@@ -517,7 +559,8 @@ body.in-woodblock {
   }
   @media (max-width: 800px) {
     nav {
-      gap: 17px;
+      --tab-title: 21px;
+      gap: 16px;
       font-size: 14px;
     }
     .intro,
@@ -734,4 +777,13 @@ body.in-woodblock {
 .explore-detail td {
   padding: 7px;
   border-bottom: 1px solid #d7e1ed;
+}
+
+@keyframes catalog-slide {
+  from {
+    transform: translateX(var(--tab-offset)) scaleX(var(--tab-scale));
+  }
+  to {
+    transform: translateX(0) scaleX(1);
+  }
 }

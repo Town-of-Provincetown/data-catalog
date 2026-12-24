@@ -1,13 +1,28 @@
-# Forecast history proposal for Tools #49
+# Forecast history for Tools #49
 
-This is an offline handoff for [#250](https://github.com/Town-of-Provincetown/data-catalog/issues/250).
-It has no operational history endpoint. The [index](../../tests/forecast/fixtures/history/v1/index.json)
+## Published history v1
+
+[Policy](../../policy/forecast-history.md) · [Model credits and limits](history-models.md) · [Station sources](stations.md) · [Operations](../../deploy/railway/history/README.md)
+
+Each successful production Catalog Pages publication with a verified publish job triggers a separate archive run. The archive uses the original selected release artifact. It stores the approved public model files, plus a separately retrieved station sample when the job starts within 30 minutes of publication. Station retrieval is independent of release time. Earlier releases can lack stations. This is a record of published cycles, not every run created upstream. Missing source cells and gaps remain missing. The archive does not participate in live publication or rollback.
+
+Read one UTC day at a time, for example [December 24](https://forecast-history-reader-production.up.railway.app/v1/days/2026-12-24.json). Each entry has a publication timestamp (captured_at), a model index generation timestamp, an edition identifier and the SHA-256 of the immutable edition JSON. Preserve that hash in saved links. Use the same origin for these reads.
+
+1. GET /v1/days/YYYY-MM-DD.json returns at most 512 verified publication pointers. An empty list means no retained edition is available for this day. Unsupported days are not evidence of deletion.
+2. GET /v1/editions/{sha256}.json returns the issuance and validity bounds for each model, source credits, release evidence and a file map. Verify the digest before parsing. Use only listed paths. Resolve spatial/latest.json against this pinned edition.
+3. GET /v1/objects/{sha256} returns up to 16 MiB of original bytes. Verify length and hash before decoding. Show source terms with individual exports. Display observation quality, retrieval times, original issue times and actual valid times separately. A forecast past its live expiry remains historical evidence. Never substitute it as current guidance.
+
+Unavailable hashes return 404. Integrity failures return 503. On an unverified response display a gap. No retirement is authorized or automatic. The offline prototype exercises retired intervals. No public retirement has occurred.
+
+## Offline test contract
+
+This earlier scalar fixture is separate from the operational schema. The [index](../../tests/forecast/fixtures/history/v1/index.json)
 and its six objects are synthetic. Keep them out of Pages, storage jobs, live displays
 and the simulator. The [reader](../../forecast/history.py) deliberately rejects real data.
 The [existing inventory](stations.md) remains the evidence for agency access, attribution,
 coverage gaps and rolling history.
 
-## Coverage to preserve if approved
+## Source coverage
 
 | Series | Time and place | Required evidence |
 | --- | --- | --- |
@@ -76,7 +91,7 @@ GFS issuances per valid time and a missing hour. The tests exercise rollover and
 rollback using synthetic indexes. Production validation still requires signed-out
 reads of approved history and verification through actual rotation and recovery.
 
-## Decisions before capture
+## Sizing and original proposal
 
 The [station inventory](stations.md#access-and-limitations) links approved field
 and attribution records for the four agencies. Review durable redistribution and
@@ -92,10 +107,9 @@ backups, requests and egress. Price storage-months, operations and delivery with
 the selected host before approving a ceiling. Deduplicate identical objects when
 estimating actual incremental storage.
 
-The Town must designate an accountable storage owner and decide which sources
+The earlier proposal required the Town to designate an accountable storage owner and decide which sources
 and fields to retain, horizon by source, spending limit, permitted consumers,
 deletion constraints and recovery objectives. Review an append-only capture
 process, tombstones for removed intervals, restoration verification and a
 retirement audit before enabling any write or deletion. Keep protected holds
-and recovery copies independent of the live publisher. No schedule, access,
-retention period, storage location, cost commitment or deletion rule is enabled.
+and recovery copies independent of the live publisher. The approved policy above supersedes this proposal.

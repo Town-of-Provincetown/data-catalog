@@ -59,10 +59,48 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
       const active = root.locator("nav [aria-current]");
       assert.equal(await active.innerText(), "Datasets");
       assert.equal(
-        await active.evaluate(
-          (a) => getComputedStyle(a, "::after").animationName,
-        ),
+        await active
+          .locator(".tab-indicator")
+          .evaluate((bar) => getComputedStyle(bar).animationName),
         reduced ? "none" : "catalog-slide",
+      );
+      const metrics = await root.locator("nav").evaluate(async (nav) => {
+        const tabs = [...nav.querySelectorAll("[data-tab]")];
+        const selected = nav.querySelector("[aria-current]");
+        const duration = parseFloat(
+          getComputedStyle(selected).transitionDuration,
+        );
+        const gap = parseFloat(getComputedStyle(nav).columnGap);
+        const measure = () => {
+          const boxes = tabs.map((tab) => {
+            const range = document.createRange();
+            range.selectNodeContents(tab.querySelector("h1") || tab.firstChild);
+            return range.getBoundingClientRect();
+          });
+          return boxes.slice(1).map((box, i) => box.left - boxes[i].right);
+        };
+        const gaps = measure();
+        await Promise.all(
+          nav.getAnimations({ subtree: true }).map((a) => a.finished),
+        );
+        const bar = selected
+          .querySelector(".tab-indicator")
+          .getBoundingClientRect();
+        const target = selected.getBoundingClientRect();
+        return {
+          duration,
+          gap,
+          gaps: gaps.concat(measure()),
+          aligned:
+            Math.abs(bar.left - target.left) < 1 &&
+            Math.abs(bar.width - target.width) < 1,
+        };
+      });
+      assert.equal(metrics.duration, reduced ? 0 : 0.28);
+      assert(metrics.aligned);
+      assert(
+        metrics.gaps.every((g) => Math.abs(g - metrics.gap) < 1),
+        JSON.stringify(metrics),
       );
       assert(
         await root

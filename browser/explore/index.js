@@ -364,16 +364,10 @@ export function mount({
     const bounds = nav.getBoundingClientRect();
     if (box.left < bounds.left || box.right > bounds.right) {
       const gutter = parseFloat(getComputedStyle(nav).paddingLeft);
-      let first = active;
-      while (
-        first.previousElementSibling &&
-        box.right - first.previousElementSibling.getBoundingClientRect().left <=
-          nav.clientWidth - 2 * gutter
-      ) {
-        first = first.previousElementSibling;
-      }
       nav.scrollLeft +=
-        first.getBoundingClientRect().left - bounds.left - gutter;
+        box.left < bounds.left
+          ? box.left - bounds.left - gutter
+          : box.right - bounds.right + gutter;
     }
   }
   // Also handle a deep link, delayed fonts, or a change in orientation.
@@ -387,7 +381,15 @@ export function mount({
   function selectTab() {
     const previous = find("nav [aria-current]");
     const active = find(`[data-tab="${page}"]`);
-    const from = previous?.getBoundingClientRect();
+    nav.toggleAttribute(
+      "data-still",
+      !!window.frameElement?.ownerDocument.documentElement.hasAttribute(
+        "data-still",
+      ),
+    );
+    // Start from the underline's current position even if a slide is interrupted.
+    const indicator = find(".tab-indicator") || document.createElement("span");
+    const from = indicator.getBoundingClientRect();
     if (previous && previous !== active) {
       previous.removeAttribute("aria-current");
       previous.textContent = previous.dataset.tab;
@@ -395,20 +397,16 @@ export function mount({
     active.setAttribute("aria-current", "page");
     // Subjects and provider profiles have their own, more specific heading.
     active.innerHTML = subject || provider ? page : `<h1>${page}</h1>`;
-    if (!from || previous === active) return;
+    indicator.className = "tab-indicator";
+    indicator.setAttribute("aria-hidden", "true");
+    active.append(indicator);
+    if (!previous || previous === active) return;
     revealTab();
     const to = active.getBoundingClientRect();
-    if (
-      to.width &&
-      from.width &&
-      !window.frameElement?.ownerDocument.documentElement.hasAttribute(
-        "data-still",
-      )
-    ) {
-      active.style.setProperty("--tab-offset", from.left - to.left + "px");
-      active.style.setProperty("--tab-scale", from.width / to.width);
-      active.classList.add("slide");
-      previous.classList.remove("slide");
+    if (from.width && to.width) {
+      indicator.style.setProperty("--tab-offset", from.left - to.left + "px");
+      indicator.style.setProperty("--tab-width", from.width + "px");
+      indicator.classList.add("slide");
     }
   }
 

@@ -89,45 +89,48 @@ body.in-woodblock {
     margin-left: auto;
   }
   nav [data-tab] {
-    display: grid;
-    grid-template-rows: 0 1fr;
+    display: flex;
     align-items: center;
     position: relative;
     height: 100%;
     flex: none;
+    line-height: 1;
+    letter-spacing: 0;
+    text-decoration: none;
   }
-  /* Reserve title width so neighboring labels stay put on selection. */
-  nav [data-tab]::before,
-  nav [aria-current],
   nav h1 {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  nav [aria-current] {
+    color: var(--blue);
     font-size: var(--tab-title);
     font-weight: 650;
     letter-spacing: -0.035em;
   }
-  nav [data-tab]::before {
-    content: attr(data-tab) / "";
-    visibility: hidden;
-    height: 0;
-    grid-row: 1;
-    grid-column: 1;
-  }
-  nav [aria-current] {
-    color: var(--blue);
-    text-decoration: none;
-  }
-  nav [aria-current]::after {
-    content: "";
+  .tab-indicator {
     position: absolute;
-    inset: auto 0 0;
+    left: 0;
+    bottom: 0;
+    width: 100%;
     height: 3px;
-    background: currentColor;
-    transform-origin: left;
+    border-radius: 3px;
+    background: var(--blue);
+    pointer-events: none;
   }
   @media (prefers-reduced-motion: no-preference) {
-    nav .slide[aria-current]::after {
-      /* Design System sliding tab, with tokens.css defaults for the iframe. */
-      animation: catalog-slide var(--ppc-land-duration, 280ms)
-        var(--ppc-ease, cubic-bezier(0.2, 0.72, 0.16, 1));
+    nav:not([data-still]) {
+      /* Use the Design System slide timing for the labels and underline. */
+      --tab-duration: var(--ppc-land-duration, 280ms);
+      --tab-ease: var(--ppc-ease, cubic-bezier(0.2, 0.72, 0.16, 1));
+      [data-tab] {
+        transition-property: font-size, font-weight, letter-spacing, color;
+        transition-duration: var(--tab-duration);
+        transition-timing-function: var(--tab-ease);
+      }
+      .tab-indicator.slide {
+        animation: catalog-slide var(--tab-duration) var(--tab-ease);
+      }
     }
   }
   #profile [aria-pressed="true"] {
@@ -648,6 +651,20 @@ body.in-woodblock {
       font-size: 13px;
     }
   }
+  @media (max-width: 400px) {
+    nav {
+      --tab-title: 19px;
+      gap: 12px;
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 340px) {
+    nav {
+      --tab-title: 17px;
+      gap: 8px;
+      font-size: 12px;
+    }
+  }
   @media (max-width: 530px) {
     .tiles {
       grid-template-columns: 1fr;
@@ -781,9 +798,11 @@ body.in-woodblock {
 
 @keyframes catalog-slide {
   from {
-    transform: translateX(var(--tab-offset)) scaleX(var(--tab-scale));
+    transform: translateX(var(--tab-offset));
+    width: var(--tab-width);
   }
   to {
-    transform: translateX(0) scaleX(1);
+    transform: translateX(0);
+    width: 100%;
   }
 }

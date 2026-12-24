@@ -4,6 +4,9 @@ WORKDIR /app
 
 RUN apk add --no-cache python3
 
+COPY environment/package.json environment/package-lock.json /app/environment/
+RUN npm ci --omit=dev --ignore-scripts --prefix /app/environment
+
 COPY observations/contract.mjs /app/observations/contract.mjs
 COPY observations/schema/ /app/observations/schema/
 COPY environment/ /app/environment/

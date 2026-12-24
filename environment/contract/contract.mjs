@@ -60,6 +60,16 @@ export function rainClicksToInches(clicks, rainSizeCode = 1) {
   return Number((clicks * perClick).toFixed(4));
 }
 
+// Solar and UV sensors are optional equipment. Their absence does not make a reading partial.
+const OPTIONAL_OUTDOOR_FIELDS = new Set(['solar_wm2', 'uv_index']);
+
+export function outdoorQuality(values) {
+  const required = Object.entries(values).filter(([field]) => !OPTIONAL_OUTDOOR_FIELDS.has(field));
+  const present = required.filter(([, value]) => value !== null).length;
+  if (present === required.length) return 'ok';
+  return present > 0 ? 'partial' : 'missing';
+}
+
 export function normalizeWindDeg(deg) {
   if (deg === null || deg === undefined) return null;
   if (!Number.isFinite(deg) || deg < 0 || deg > 360) {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -11,9 +12,11 @@ from typing import Any
 from urllib.parse import urlencode
 
 from observations.api import (
+    build_default_api,
     ObservationAPI,
     RateLimiter,
     StoreProviderAdapter,
+    build_default_api,
     sanitize_error_message,
 )
 from observations.api.handlers import DatasetPolicy
@@ -371,6 +374,24 @@ class ObservationApiTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_weatherlink_routes_open_only_after_steward_approval(self) -> None:
+        from unittest import mock
+
+        base = "/v1/environment/stations/harbor-weather"
+        store = MemoryObservationArchiveStore(mode="live")
+        for value, expected in ((None, 403), ("yes", 403), ("approved", 200)):
+            env = {} if value is None else {"OBS_WEATHERLINK_SERVICE_STATUS": value}
+            with self.subTest(value=value), mock.patch.dict("os.environ", env):
+                if value is None:
+                    os.environ.pop("OBS_WEATHERLINK_SERVICE_STATUS", None)
+                api = build_default_api(store, enable_usgs=False, enable_weatherlink=True)
+                status, _, body = api.handle_request("GET", base)
+                self.assertEqual(status, 200)
+                links = json.loads(body)["links"]
+                self.assertEqual(links["latest"], f"{base}/latest" if expected == 200 else None)
+                self.assertEqual(api.handle_request("GET", f"{base}/latest")[0], expected)
+                self.assertEqual(api.handle_request("GET", f"{base}/summaries")[0], 403)
 
 
 if __name__ == "__main__":

@@ -600,6 +600,8 @@ def build_default_api(
             },
         )
     if enable_weatherlink:
+        wl_status = "approved" if os.environ.get("OBS_WEATHERLINK_SERVICE_STATUS", "candidate") == "approved" else "candidate"
+        wl_approved = wl_status == "approved"
         wl_meta = {
             "version": 1,
             "station": "harbor-weather",
@@ -609,7 +611,7 @@ def build_default_api(
             "dataset": "weather.station-harbor",
             "edition": "2026-12-15.1",
             "access": "public",
-            "status": "candidate",
+            "status": wl_status,
             "synthetic": allow_synthetic,
             "location": {
                 "crs": "EPSG:4326",
@@ -638,15 +640,16 @@ def build_default_api(
             ],
             "links": {
                 "self": "/v1/environment/stations/harbor-weather",
-                "latest": None,
-                "history": None,
+                "latest": "/v1/environment/stations/harbor-weather/latest" if wl_approved else None,
+                "history": "/v1/environment/stations/harbor-weather/history" if wl_approved else None,
                 "summaries": None,
-                "exports": None,
+                "exports": "/v1/environment/stations/harbor-weather/exports" if wl_approved else None,
                 "catalog_record": "products/weather/records/weather.station-harbor/2026-12-15.1.json",
             },
             "attribution": "Town of Provincetown via Davis WeatherLink",
             "limitations": [
-                "Metadata-only candidate station pending Davis credentials and installation verification.",
+                "Sensor siting and calibration are not verified.",
+                "Do not use these readings alone for navigation or safety decisions.",
             ],
         }
         wl_fields = (
@@ -657,9 +660,9 @@ def build_default_api(
             "rain_rate_in_hr", "rain_in", "rain_day_cumulative_in", "solar_wm2", "uv_index",
         )
         wl_policies = [
-            DatasetPolicy("weather.station-harbor", "2026-12-15.1", "harbor-weather", "station", "candidate", "public", wl_fields),
-            DatasetPolicy("weather.observed-harbor", "2026-12-15.1", "harbor-weather", "observed", "candidate", "public", wl_fields, max_age_seconds=900, cadence_seconds=300),
-            DatasetPolicy("weather.history-harbor", "2026-12-15.1", "harbor-weather", "history", "candidate", "public", wl_fields, cadence_seconds=300),
+            DatasetPolicy("weather.station-harbor", "2026-12-15.1", "harbor-weather", "station", wl_status, "public", wl_fields),
+            DatasetPolicy("weather.observed-harbor", "2026-12-15.1", "harbor-weather", "observed", wl_status, "public", wl_fields, max_age_seconds=900, cadence_seconds=300),
+            DatasetPolicy("weather.history-harbor", "2026-12-15.1", "harbor-weather", "history", wl_status, "public", wl_fields, cadence_seconds=900),
             DatasetPolicy("weather.summary-harbor", "2026-12-15.1", "harbor-weather", "summary", "candidate", "public", ("wind_speed_mean_kt", "rain_total_in")),
         ]
         adapter = StoreProviderAdapter(
@@ -667,7 +670,7 @@ def build_default_api(
             station_meta=wl_meta,
             dataset_policies={p.dataset_id: p for p in wl_policies},
             allow_synthetic=allow_synthetic,
-            expected_step_seconds=300,
+            expected_step_seconds=900,
         )
         api.register_provider(
             wl_meta,

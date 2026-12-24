@@ -239,7 +239,7 @@
       "notes": "Interval accumulation over (window_start_at, window_end_at]; never sum cumulative day/storm/month counters."
     },
     "rain_day_cumulative_in": {
-      "davis_aliases": ["rainfall_daily_in"],
+      "davis_aliases": ["rainfall_day_in", "rainfall_daily_in"],
       "sensor": "outdoor",
       "kind_applicability": ["current", "local"],
       "native_unit": "in",

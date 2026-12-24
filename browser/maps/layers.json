@@ -35,8 +35,8 @@
     },
     {
       "id": "historical-shorelines",
-      "title": "Historical shorelines",
-      "description": "The high-water line in 1933, 1994 and 2018.",
+      "title": "Historical Long Point shorelines",
+      "description": "The high-water line of Long Point in 1933, 1994 and 2018.",
       "asset": "marine.local-features",
       "source_layer": "historical_shorelines",
       "draw": {

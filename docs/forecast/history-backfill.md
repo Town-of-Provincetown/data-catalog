@@ -12,15 +12,25 @@ From a clean Catalog checkout with the station capture module installed, supply
 a staging directory outside Git. Neither invocation modifies storage services.
 
 ```sh
-python -B -m forecast.history_backfill --day 2026-12-23 /tmp/forecast-review
+python -B -m forecast.history_backfill --day 2026-12-21 --days 2 /tmp/forecast-review
 python -B -m forecast.history_backfill --models /tmp/forecast-review
 python -B -m unittest discover -s tests/forecast -p 'test_history*.py'
 ```
 
-The date selects one completed UTC day, half-open at the next midnight.
+The date selects one completed UTC day by default. Use `--days 2` to cover
+two adjacent completed UTC days in one request per source. Each interval
+excludes the following midnight. The two-day bound keeps six-minute gauge
+series within the 500-record request. Further imports require a separate
+request after the provider polling interval.
 The station command produces two content-addressed files. Verify the original
 bytes against their SHA-256 filenames. The report identifies the station file
-and the counts of non-null values per series. Preserve source timestamps,
+and counts non-null values per series. It lists daily first and last
+valid samples, rejected values and longest spacing between valid samples.
+These spacings describe the returned samples only. They exclude leading
+and trailing gaps and do not establish expected cadence. Both files carry
+`source: agency-backfill` and `publication_verified: false`. The station file
+wraps the approved series under `series` to prevent accidental substitution
+for a published station capture. Preserve source timestamps,
 station identifiers, quality, datum, attribution and corrections as separate
 revisions. The status describes freshness when captured. Use only explicit
 sample times for history. Missing or rejected values remain gaps. A missing
@@ -48,6 +58,13 @@ and authenticated publication artifacts and apply the model rights checks
 before importing anything.
 
 ## Signed-out sample
+
+On Dec 24, 2026 at 02:45 UTC, the Dec 21 and 22 UTC days each yielded
+240 six-minute samples per series for PVHM3 observations, USGS observations
+and tide predictions. The airport had 98 and 105 verified speed readings,
+with 20 and 28 unavailable or rejected speeds, respectively. The longest
+intervals between verified speeds were 77 and 105 minutes. No original
+forecast step for either day was present in the rolling agency response.
 
 On Dec 24, 2026 at 01:49 UTC the Dec 23 UTC day yielded 240 PVHM3 water
 observations, two valid steps from the 21:06 UTC forecast issuance, 240

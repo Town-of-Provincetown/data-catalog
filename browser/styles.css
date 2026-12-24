@@ -1,21 +1,22 @@
+@import url("town.css");
 :root {
   --bg: #f4f6f8;
-  --surface: #ffffff;
+  --surface: var(--wb-surface, #ffffff);
   --surface-muted: #f8fafc;
-  --border: #d7dee6;
-  --text: #132232;
-  --text-muted: #4b5d70;
-  --accent: #0f4c81;
-  --accent-soft: #e6f0f8;
-  --fresh-bg: #e7f6ec;
-  --fresh-fg: #146c2e;
-  --stale-bg: #fff5db;
-  --stale-fg: #8a5300;
-  --failed-bg: #fde8e8;
-  --failed-fg: #a61b1b;
+  --border: var(--wb-line, #d7dee6);
+  --text: var(--wb-ink, #132232);
+  --text-muted: var(--wb-muted, #4b5d70);
+  --accent: var(--wb-action, #0f4c81);
+  --accent-soft: var(--wb-tint, #e6f0f8);
+  --fresh-bg: var(--wb-ok-soft, #e7f6ec);
+  --fresh-fg: var(--wb-ok, #146c2e);
+  --stale-bg: var(--wb-warn-soft, #fff5db);
+  --stale-fg: var(--wb-warn, #8a5300);
+  --failed-bg: var(--wb-stop-soft, #fde8e8);
+  --failed-fg: var(--wb-stop, #a61b1b);
   --unknown-bg: #eef2f6;
   --unknown-fg: #475569;
-  --radius: 10px;
+  --radius: var(--wb-round, 10px);
   --shadow: 0 2px 8px rgba(15, 34, 54, 0.06);
 }
 
@@ -100,7 +101,7 @@ h1 {
 .stat-card {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   padding: 0.65rem 0.85rem;
 }
 
@@ -124,7 +125,7 @@ h1 {
   max-width: 1360px;
   margin: 0.75rem auto 0;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   background: var(--stale-bg);
   color: var(--stale-fg);
   border: 1px solid #f0d080;
@@ -148,7 +149,7 @@ h1 {
   background: var(--surface);
   color: var(--text);
   padding: 0.55rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   font-weight: 600;
   cursor: pointer;
 }
@@ -173,7 +174,7 @@ h1 {
   padding: 0.65rem 0.85rem;
   font-size: 1rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   background: var(--surface-muted);
 }
 
@@ -200,7 +201,7 @@ h1 {
   min-width: 0;
   padding: 0.45rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   background: var(--surface);
   color: var(--text);
   font-size: 0.9rem;
@@ -220,7 +221,7 @@ h1 {
   background: var(--surface-muted);
   color: var(--text);
   padding: 0.4rem 0.75rem;
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   cursor: pointer;
   font-weight: 600;
 }
@@ -420,7 +421,7 @@ h1 {
   text-align: left;
   border: 1px solid var(--border);
   background: var(--surface-muted);
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   padding: 0.55rem 0.75rem;
   cursor: pointer;
   display: flex;
@@ -513,7 +514,7 @@ h1 {
 .station-range-form input {
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
 }
 
 .obs-results-box {
@@ -521,7 +522,7 @@ h1 {
   padding: 0.65rem;
   background: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   font-size: 0.85rem;
 }
 

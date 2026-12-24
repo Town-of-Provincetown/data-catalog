@@ -953,6 +953,12 @@
     const query = new URLSearchParams(location.search);
     if (query.get("embed") === "woodblock" && query.get("layout") === "v1") {
       try {
+        // Share the shell draft. The pinned Browse layout works even offline.
+        if (window.parent !== window && !window.designSystem) {
+          const runtime = document.createElement("script");
+          runtime.src = "/design-system/system.js";
+          document.head.append(runtime);
+        }
         const { mount } = await import("./explore/index.js");
         explorerDialog = mount({
           state, getHealthStatus, selectDataset, selectTool, selectStation,

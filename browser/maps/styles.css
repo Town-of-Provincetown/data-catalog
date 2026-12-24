@@ -1,21 +1,22 @@
+@import url("../town.css");
 :root {
   --bg: #eef3f7;
-  --surface: #ffffff;
+  --surface: var(--wb-surface, #ffffff);
   --surface-muted: #f6f8fa;
   --header-bg: #0d2b45;
   --header-fg: #ffffff;
-  --border: #d0dae4;
-  --text: #132232;
-  --text-muted: #4b5d70;
-  --accent: #0f4c81;
-  --accent-soft: #e6f0f8;
-  --warn-bg: #fff5db;
+  --border: var(--wb-line, #d0dae4);
+  --text: var(--wb-ink, #132232);
+  --text-muted: var(--wb-muted, #4b5d70);
+  --accent: var(--wb-action, #0f4c81);
+  --accent-soft: var(--wb-tint, #e6f0f8);
+  --warn-bg: var(--wb-warn-soft, #fff5db);
   --warn-border: #e5b74d;
-  --warn-fg: #6b3f00;
+  --warn-fg: var(--wb-warn, #6b3f00);
   --error-bg: #fde8e8;
   --error-border: #d64545;
   --error-fg: #8c1717;
-  --radius: 8px;
+  --radius: var(--wb-round, 8px);
   --shadow: 0 2px 10px rgba(13, 43, 69, 0.12);
 }
 
@@ -114,7 +115,7 @@ body {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   padding: 0.36rem 0.68rem;
   font-size: 0.82rem;
   font-weight: 600;
@@ -254,7 +255,7 @@ a:focus-visible {
 .legend-item {
   background: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   padding: 0.4rem 0.55rem;
 }
 
@@ -317,7 +318,7 @@ a:focus-visible {
   padding: 0.35rem 0.5rem;
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);
-  border-radius: 6px;
+  border-radius: var(--wb-inner, 6px);
   color: var(--warn-fg);
   font-size: 0.78rem;
   font-weight: 600;

@@ -1,8 +1,8 @@
 /* WoodBlock Browse v1. Scope layout and controls to the mounted template. */
 [data-wb-browse] {
   --blue: var(--wb-navigation, #1d3fb8);
-  --line: #dfe4ec;
-  --muted: #55647a;
+  --line: var(--wb-line, #dfe4ec);
+  --muted: var(--wb-muted, #55647a);
   --browse-gutter: var(--wb-sides, 4%);
   font: 14px/1.5 var(--wb-font, Inter, system-ui, sans-serif);
   color: #172233;
@@ -110,12 +110,14 @@
     display: flex;
   }
   .intro .finder input {
-    border-radius: 8px 0 0 8px;
     padding-block: 16px;
+  }
+  .intro .finder:has(+ button) input {
+    border-radius: var(--wb-radius, 8px) 0 0 var(--wb-radius, 8px);
   }
   .intro button {
     padding: 0 26px;
-    border-radius: 0 8px 8px 0;
+    border-radius: 0 var(--wb-radius, 8px) var(--wb-radius, 8px) 0;
     background: var(--blue);
     color: white;
     font-weight: 550;
@@ -199,7 +201,7 @@
   aside button {
     width: 100%;
     padding: 10px 8px;
-    border-radius: 6px;
+    border-radius: var(--wb-inner, 6px);
   }
   aside button[aria-pressed="true"],
   aside button:hover {
@@ -357,7 +359,7 @@
   [data-wb-browse] .drawer > summary {
     padding: 10px 12px;
     background: #eef3ff;
-    border-radius: 6px;
+    border-radius: var(--wb-inner, 6px);
     color: var(--blue);
   }
   [data-wb-browse] .drawer > .facets {

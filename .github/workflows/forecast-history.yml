@@ -1,0 +1,44 @@
+name: Forecast history
+run-name: Archive Pages run ${{ inputs.run_id || github.event.workflow_run.id }}
+on:
+  workflow_run:
+    workflows: ["Catalog Pages"]
+    branches: [production]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful production Catalog Pages run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    if: >-
+      github.ref == 'refs/heads/production' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    environment: forecast-history
+    timeout-minutes: 15
+    concurrency:
+      group: history-${{ inputs.run_id || github.event.workflow_run.id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=":all:" -r scripts/catalog/requirements.txt boto3==1.45.0
+      - name: Verify release and append to independent stores
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RUN: ${{ inputs.run_id || github.event.workflow_run.id }}
+          HISTORY_PRIMARY: ${{ secrets.HISTORY_PRIMARY }}
+          HISTORY_BACKUP: ${{ secrets.HISTORY_BACKUP }}
+        run: python -B -m forecast.history_archive

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "dataset": "forecast.wind.gfs",
+  "station": null,
+  "extent": "harbor",
+  "kind": "forecast",
+  "issued_at": "2026-11-01T01:00:00Z",
+  "valid_at": "2026-11-01T06:00:00Z",
+  "quality": "synthetic",
+  "source": "fixture-gfs",
+  "units": "kt",
+  "datum": null,
+  "value": 14
+}

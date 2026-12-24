@@ -1,0 +1,9 @@
+# Harbormaster Forecast history
+
+The Harbormaster Department owns this archive. Data Catalog maintains it for storm reconstruction and forecast evaluation. The owner approved this scope for #250 on December 23, 2026 Eastern time.
+
+* Preserve approved public station observations indefinitely. Keep station predictions and forecasts, all eleven forecast model datasets and the five geographic subsets for at least five years. Retain each published edition, original issuance and valid time, including distinct revisions. Deduplicate byte-identical objects. Record retrieval time and quality separately. Mark missing data and unsupported ranges. Accept verified backfill with explicit provenance only.
+* Limit anonymous reads to approved public records, their indexes and integrity metadata. Preserve attribution, source terms and uncertainty. Never release raw private archives, credentials or internal service metadata. Recheck terms for source or license changes. Hold unapproved sources out of the public archive.
+* Use dedicated Railway storage with a separate recovery bucket. Target $10 per month incremental cost and require review before exceeding $25. Review storage, requests, compute and delivery against actual billing monthly.
+* Keep live publication independent. Verify immutable objects before exposing an edition. On failure stop archive advancement, verify the last complete edition against its independent copy and recover from that copy. Exercise restoration quarterly and after changes to storage or access. Record affected editions, digests, validation results and recovery time.
+* No automatic deletion. Before retirement the owner must review applicable records obligations, holds, attribution and backup requirements. Document any authorized removal, mark intervals expired and preserve the audit trail. Never substitute a newer run or simulation for missing history.

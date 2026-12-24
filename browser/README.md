@@ -69,3 +69,17 @@ Run `python scripts/explore_samples.py` to regenerate the three visual samples f
 
 With Playwright installed and the browser folder served on port 3000, run
 `TEST_ORIGIN=http://127.0.0.1:3000/ node tests/browser/explore.cjs`. Set `CHROMIUM_EXECUTABLE` to use an installed Chromium binary. The test covers standalone loading, the embedded navigation, filters, provider counts and sample details at three widths.
+
+## WoodBlock Browse template
+
+The embedded Explore route uses the Design System's Browse v1 module and
+stylesheet. The standalone browser remains independent. The source commit
+is recorded in [SOURCE.txt](explore/vendor/SOURCE.txt) alongside the license.
+Make shared layout changes in Design System, then run these commands from
+the catalog repository with a local Design System checkout.
+
+```sh
+python3 scripts/sync_browse.py ../design-system --revision <commit>
+python3 scripts/sync_browse.py ../design-system --check
+node tests/browser/explore.cjs
+```

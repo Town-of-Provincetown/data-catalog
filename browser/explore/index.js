@@ -1,3 +1,4 @@
+import { createBrowse, browseLayout, searchBox } from "./vendor/browse.js";
 import { preview } from "./preview.js";
 import { subjects, types, offices, describe } from "./model.js";
 
@@ -12,7 +13,7 @@ const esc = (value) =>
 const svg = (d) =>
   `<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const arrow = svg("M9 6L15 12L9 18");
-const lens = svg("M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L21 21");
+
 const uniq = (values) => [...new Set(values)];
 const href = (page, params = {}) =>
   "#" + page + "?" + new URLSearchParams(params);
@@ -30,9 +31,6 @@ const officeCodes = [
 ];
 const hasUnit = (d, code) =>
   d.units.some((u) => code === u || officeCodes[code]?.includes(u));
-const searchBox = (label) =>
-  `<label class="finder">${lens}<input type="search" aria-label="${esc(label)}" placeholder="${esc(label)}"></label>`;
-
 // The same-origin shell sizes its switcher using the platform's fonts.
 // Measure the visible icon edge on desktop, keeping the CSS gutter elsewhere.
 function alignWithHeader(root) {
@@ -47,9 +45,9 @@ function alignWithHeader(root) {
     const inset =
       box.left + box.width * (66 / 360) - frame.getBoundingClientRect().left;
     if (innerWidth > 1110 && box.width && inset > 0) {
-      root.style.setProperty("--catalog-gutter", Math.round(inset) + "px");
+      root.style.setProperty("--browse-gutter", Math.round(inset) + "px");
     } else {
-      root.style.removeProperty("--catalog-gutter");
+      root.style.removeProperty("--browse-gutter");
     }
   };
   const observer = new ResizeObserver(update);
@@ -97,21 +95,28 @@ export function mount({
   const providerLink = (name) =>
     `<a href="${esc(href("providers", { name }))}">${esc(name)}</a>`;
   function explore() {
-    return `<div class="intro"><form>${searchBox("Search by dataset, keyword or source")}<button>Search</button></form></div>
-      <div class="split">
-      <details class="drawer"><summary>Browse by data type</summary>
-      <div class="type-list"><h2>Browse by data type</h2>${types
-        .map(
-          ([name, path]) =>
-            `<a href="${esc(href("datasets", { type: name }))}">${svg(path)}${esc(name)}${arrow}</a>`,
-        )
-        .join("")}</div></details>
-      <section><h2>Browse by subject</h2><div class="tiles">${subjects
-        .map(
-          ([slug, name, description]) =>
-            `<a class="panel" href="#datasets?subject=${slug}"><img src="${art(slug)}" alt=""><div><strong>${esc(name)}</strong>${arrow}<small>${esc(description)}</small></div></a>`,
-        )
-        .join("")}</div></section></div>`;
+    const search = `<div class="intro"><form>${searchBox("Search by dataset, keyword or source")}<button>Search</button></form></div>`;
+    const rail = `<div class="type-list"><h2>Browse by data type</h2>${types
+      .map(
+        ([name, path]) =>
+          `<a href="${esc(href("datasets", { type: name }))}">${svg(path)}${esc(name)}${arrow}</a>`,
+      )
+      .join("")}</div>`;
+    const content = `<h2>Browse by subject</h2><div class="tiles">${subjects
+      .map(
+        ([slug, name, description]) =>
+          `<a class="panel" href="#datasets?subject=${slug}"><img src="${art(slug)}" alt=""><div><strong>${esc(name)}</strong>${arrow}<small>${esc(description)}</small></div></a>`,
+      )
+      .join("")}</div>`;
+    return (
+      search +
+      browseLayout({
+        cards: true,
+        railLabel: "Browse by data type",
+        rail,
+        content,
+      })
+    );
   }
   function heading() {
     if (provider) {
@@ -349,69 +354,13 @@ export function mount({
       <div>${provider ? esc(units.join(" · ") || r.provider) : names.map(providerLink).join(" · ")}${!provider && units.length ? "<small>" + esc(units.join(" · ")) + "</small>" : ""}</div>
       <span>${esc(kinds.join(" · "))}</span><span class="health" data-status="${esc(status)}">${esc(status)}</span><span>${arrow}</span></div>`;
   }
-  root.innerHTML = `<nav aria-label="Catalog">${tabs
-    .map(
-      (name) =>
-        `<a href="#${name.toLowerCase()}" data-tab="${name}">${name}</a>`,
-    )
-    .join(
-      "",
-    )}<a href="forecast/" target="_blank" rel="noopener">Forecast ${svg("M5 19L19 5M6 5H19V18")}</a><a href="./" target="_blank" rel="noopener">Catalog ${esc(catalog.release_version)} ${svg("M5 19L19 5M6 5H19V18")}</a></nav><div class="content"></div>`;
-
-  const nav = find("nav");
-  function revealTab() {
-    const active = nav.querySelector("[aria-current]");
-    if (!active) return;
-    const box = active.getBoundingClientRect();
-    const bounds = nav.getBoundingClientRect();
-    if (box.left < bounds.left || box.right > bounds.right) {
-      const gutter = parseFloat(getComputedStyle(nav).paddingLeft);
-      nav.scrollLeft +=
-        box.left < bounds.left
-          ? box.left - bounds.left - gutter
-          : box.right - bounds.right + gutter;
-    }
-  }
-  // Also handle a deep link, delayed fonts, or a change in orientation.
-  const resize = new ResizeObserver(revealTab);
-  resize.observe(nav);
-  nav.querySelectorAll("[data-tab]").forEach((tab) => resize.observe(tab));
-  window.addEventListener("pagehide", () => resize.disconnect(), {
-    once: true,
+  const actions = document.createElement("template");
+  actions.innerHTML = `<a href="forecast/" target="_blank" rel="noopener">Forecast ${svg("M5 19L19 5M6 5H19V18")}</a><a href="./" target="_blank" rel="noopener">Catalog ${esc(catalog.release_version)} ${svg("M5 19L19 5M6 5H19V18")}</a>`;
+  const browse = createBrowse(root, {
+    label: "Catalog",
+    tabs,
+    actions: actions.content.children,
   });
-
-  function selectTab() {
-    const previous = find("nav [aria-current]");
-    const active = find(`[data-tab="${page}"]`);
-    nav.toggleAttribute(
-      "data-still",
-      !!window.frameElement?.ownerDocument.documentElement.hasAttribute(
-        "data-still",
-      ),
-    );
-    // Start from the underline's current position even if a slide is interrupted.
-    const indicator = find(".tab-indicator") || document.createElement("span");
-    const from = indicator.getBoundingClientRect();
-    if (previous && previous !== active) {
-      previous.removeAttribute("aria-current");
-      previous.textContent = previous.dataset.tab;
-    }
-    active.setAttribute("aria-current", "page");
-    // Subjects and provider profiles have their own, more specific heading.
-    active.innerHTML = subject || provider ? page : `<h1>${page}</h1>`;
-    indicator.className = "tab-indicator";
-    indicator.setAttribute("aria-hidden", "true");
-    active.append(indicator);
-    if (!previous || previous === active) return;
-    revealTab();
-    const to = active.getBoundingClientRect();
-    if (from.width && to.width) {
-      indicator.style.setProperty("--tab-offset", from.left - to.left + "px");
-      indicator.style.setProperty("--tab-width", from.width + "px");
-      indicator.classList.add("slide");
-    }
-  }
-
   function render() {
     const [path, raw] = location.hash.slice(1).split("?");
     params = new URLSearchParams(raw);
@@ -435,27 +384,24 @@ export function mount({
     if (types.some(([n]) => n === params.get("type")))
       filters.type = [params.get("type")];
     const sidebar = provider || page === "Datasets";
-    selectTab();
-    find(".content").innerHTML =
-      page === "Explore"
-        ? explore()
-        : heading() +
-          `<div class="${sidebar ? "results" : ""}">
-        ${sidebar ? '<aside><details class="drawer" ' + "><summary>" + (provider ? "Browse this provider" : "Filter datasets") + '</summary><div class="facets">' + facets() + "</div></details></aside>" : ""}<section>
-        ${provider ? '<div class="controls"><h2>' + esc(provider) + "</h2>" + searchBox("Search this view") + "</div>" : page === "Datasets" ? '<div class="controls"><h2 id="total" aria-live="polite"></h2><label>Sort by <select><option value="">Relevance</option><option value="name">Name A–Z</option><option value="provider">Provider</option></select></label></div>' : ""}
-        <div id="entries" class="${page === "Providers" && !provider ? "directory" : ""}"></div></section></div>`;
-    const drawer = find(".drawer");
-    if (drawer) drawer.open = matchMedia("(min-width:801px)").matches;
-    if (page !== "Explore") {
+    if (page === "Explore") browse.show(page, explore());
+    else {
+      const content = `${provider ? '<div class="controls"><h2>' + esc(provider) + "</h2>" + searchBox("Search this view") + "</div>" : page === "Datasets" ? '<div class="controls"><h2 id="total" aria-live="polite"></h2><label>Sort by <select><option value="">Relevance</option><option value="name">Name A–Z</option><option value="provider">Provider</option></select></label></div>' : ""}
+        <div id="entries" class="${page === "Providers" && !provider ? "directory" : ""}"></div>`;
+      const rail = sidebar ? `<div class="facets">${facets()}</div>` : "";
+      const layout = browseLayout({
+        content,
+        rail,
+        railLabel: provider ? "Browse this provider" : "Filter datasets",
+      });
+      browse.show(page, heading() + layout, {
+        ownHeading: !!(subject || provider),
+      });
       find("input[type=search]").value = params.get("q") || "";
       results();
     }
     window.scrollTo(0, 0);
   }
-  matchMedia("(min-width:801px)").addEventListener("change", (e) => {
-    const drawer = find(".drawer");
-    if (drawer) drawer.open = e.matches;
-  });
   root.onsubmit = (e) => {
     e.preventDefault();
     location.hash = href("datasets", { q: find("input").value.trim() });
@@ -498,8 +444,7 @@ export function mount({
       find("input[type=search]").value = "";
     } else if (key.unit !== undefined) {
       unit = key.unit;
-      if (!matchMedia("(min-width:801px)").matches)
-        find(".drawer").open = false;
+      browse.collapseRail();
       find(".facets").innerHTML = facets();
     } else if (key.record !== undefined) {
       const r = records[key.record].record;

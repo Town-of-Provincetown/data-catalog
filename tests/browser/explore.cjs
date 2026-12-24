@@ -72,7 +72,7 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
         await active
           .locator(".tab-indicator")
           .evaluate((bar) => getComputedStyle(bar).animationName),
-        reduced ? "none" : "catalog-slide",
+        reduced ? "none" : "wb-browse-slide",
       );
       const metrics = await root.locator("nav").evaluate(async (nav) => {
         const tabs = [...nav.querySelectorAll("[data-tab]")];

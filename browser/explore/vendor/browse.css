@@ -1,0 +1,379 @@
+/* WoodBlock Browse v1. Scope layout and controls to the mounted template. */
+[data-wb-browse] {
+  --blue: var(--wb-navigation, #1d3fb8);
+  --line: #dfe4ec;
+  --muted: #55647a;
+  --browse-gutter: var(--wb-sides, 4%);
+  font: 14px/1.5 var(--wb-font, Inter, system-ui, sans-serif);
+  color: #172233;
+  &,
+  & * {
+    box-sizing: border-box;
+  }
+  a,
+  button {
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+  }
+  a:hover,
+  button:hover {
+    color: var(--blue);
+    text-decoration: underline;
+  }
+  nav,
+  .intro,
+  .controls,
+  .filter-title,
+  .type-list a,
+  aside label,
+  aside button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  nav {
+    --tab-title: 27px;
+    gap: 24px;
+    padding-inline: var(--browse-gutter);
+    height: 62px;
+    overflow: auto;
+    border-bottom: 1px solid var(--line);
+    font-weight: 550;
+    color: var(--muted);
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  nav [data-tab] + a:not([data-tab]) {
+    margin-left: auto;
+  }
+  nav [data-tab] {
+    display: flex;
+    align-items: center;
+    position: relative;
+    height: 100%;
+    flex: none;
+    line-height: 1;
+    letter-spacing: 0;
+    text-decoration: none;
+  }
+  nav h1 {
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  nav [aria-current] {
+    color: var(--blue);
+    font-size: var(--tab-title);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+  }
+  .tab-indicator {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--blue);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    nav:not([data-still]) {
+      /* Use the Design System slide timing for the labels and underline. */
+      --tab-duration: var(--ppc-land-duration, 280ms);
+      --tab-ease: var(--ppc-ease, cubic-bezier(0.2, 0.72, 0.16, 1));
+      [data-tab] {
+        transition-property: font-size, font-weight, letter-spacing, color;
+        transition-duration: var(--tab-duration);
+        transition-timing-function: var(--tab-ease);
+      }
+      .tab-indicator.slide {
+        animation: wb-browse-slide var(--tab-duration) var(--tab-ease);
+      }
+    }
+  }
+  .content {
+    margin: 26px var(--browse-gutter) 40px;
+  }
+  .intro {
+    margin: 24px 0 28px;
+    justify-content: space-between;
+  }
+  .intro form {
+    width: 100%;
+    display: flex;
+  }
+  .intro .finder input {
+    border-radius: 8px 0 0 8px;
+    padding-block: 16px;
+  }
+  .intro button {
+    padding: 0 26px;
+    border-radius: 0 8px 8px 0;
+    background: var(--blue);
+    color: white;
+    font-weight: 550;
+  }
+  .finder {
+    position: relative;
+    width: 100%;
+    display: block;
+  }
+  .finder svg {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+  }
+  .finder input {
+    width: 100%;
+    padding: 12px 10px 12px 45px;
+    font:
+      15px var(--wb-font, Inter),
+      sans-serif;
+    border: 1px solid #b6c3d6;
+    border-radius: var(--wb-radius, 8px);
+  }
+  .split {
+    display: grid;
+    grid-template-columns: var(--wb-rail, 1fr) minmax(0, 2.85fr);
+    gap: var(--wb-gap, 42px);
+  }
+  h2 {
+    margin: 0;
+  }
+  .split h2 {
+    margin-bottom: 16px;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(var(--wb-columns, 3), minmax(0, 1fr));
+    gap: 18px;
+  }
+  @media (min-width: 1111px) {
+    .split .drawer::details-content {
+      height: 100%;
+    }
+  }
+  .type-list {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .type-list a {
+    flex: 1;
+    min-height: 52px;
+    border-top: 1px solid var(--line);
+    font-weight: 550;
+    font-size: 16px;
+  }
+  .type-list a:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .results {
+    display: grid;
+    grid-template-columns: var(--wb-rail, 305px) minmax(0, 1fr);
+    gap: var(--wb-gap, 32px);
+  }
+  aside {
+    padding: 24px 22px 0 0;
+    border-right: 1px solid var(--line);
+  }
+  aside h2 {
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+  .filter-title {
+    justify-content: space-between;
+  }
+  .filter-title h2 {
+    margin: 0;
+  }
+  aside button {
+    width: 100%;
+    padding: 10px 8px;
+    border-radius: 6px;
+  }
+  aside button[aria-pressed="true"],
+  aside button:hover {
+    background: #edf2ff;
+    color: var(--blue);
+    font-weight: 600;
+  }
+  aside p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 20px;
+    overflow-wrap: anywhere;
+  }
+  .indent {
+    margin-left: 12px;
+    border-left: 1px solid var(--line);
+    padding-left: 10px;
+  }
+  aside details {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  aside details > div {
+    max-height: 270px;
+    overflow: auto;
+    margin-top: 9px;
+  }
+  aside label {
+    cursor: pointer;
+    gap: 9px;
+    padding: 7px 2px;
+    overflow-wrap: anywhere;
+  }
+  aside input {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    accent-color: var(--blue);
+    margin: 0;
+  }
+  aside span,
+  .entry span {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .controls {
+    height: 70px;
+    justify-content: space-between;
+  }
+  select {
+    border: 0;
+    font: inherit;
+    font-weight: 550;
+    background: white;
+    color: inherit;
+  }
+  @media (max-width: 1110px) {
+    .split {
+      grid-template-columns: 1fr 2fr;
+      gap: 24px;
+    }
+
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .results {
+      grid-template-columns: 245px minmax(0, 1fr);
+      gap: 14px;
+    }
+    nav {
+      gap: 20px;
+    }
+  }
+  @media (max-width: 800px) {
+    nav {
+      --tab-title: 21px;
+      gap: 16px;
+      font-size: 14px;
+    }
+    .intro,
+    .split,
+    .results {
+      display: block;
+    }
+    .intro {
+      margin: 18px 0;
+    }
+    .intro button {
+      padding: 0 13px;
+    }
+    .finder input {
+      font-size: 14px;
+    }
+    .split .drawer {
+      margin-bottom: 22px;
+    }
+    .type-list h2 {
+      display: none;
+    }
+    aside {
+      border: 0;
+      padding: 16px 0;
+    }
+    aside details {
+      padding: 10px 0;
+    }
+    aside p {
+      margin-top: 8px;
+    }
+  }
+  @media (max-width: 400px) {
+    nav {
+      --tab-title: 19px;
+      gap: 12px;
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 340px) {
+    nav {
+      --tab-title: 17px;
+      gap: 8px;
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 530px) {
+    .tiles {
+      grid-template-columns: 1fr;
+    }
+    .content {
+      margin-top: 16px;
+    }
+  }
+}
+[data-wb-browse] .drawer {
+  padding: 0;
+  border: 0;
+}
+[data-wb-browse] .drawer > .facets {
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+}
+@media (min-width: 801px) {
+  [data-wb-browse] .drawer > summary {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  [data-wb-browse] .drawer > summary {
+    padding: 10px 12px;
+    background: #eef3ff;
+    border-radius: 6px;
+    color: var(--blue);
+  }
+  [data-wb-browse] .drawer > .facets {
+    padding: 15px 0;
+  }
+  [data-wb-browse] aside {
+    padding-bottom: 0;
+  }
+}
+@keyframes wb-browse-slide {
+  from {
+    transform: translateX(var(--tab-offset));
+    width: var(--tab-width);
+  }
+  to {
+    transform: translateX(0);
+    width: 100%;
+  }
+}

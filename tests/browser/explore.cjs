@@ -34,12 +34,22 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
       assert.deepEqual(await root.locator("h1").allTextContents(), ["Explore"]);
       assert.equal(await root.locator(".intro h1").count(), 0);
       const tab = await root.locator("nav a").first().boundingBox();
-      for (const selector of ["h1", ".split h2", ".panel"]) {
+      for (const selector of ["h1", ".split .drawer"]) {
         const box = await root.locator(selector).first().boundingBox();
         assert(
           Math.abs(box.x - tab.x) < 1,
           selector + " misaligned at " + width,
         );
+      }
+      const menu = root.locator(".split .drawer");
+      const menuBox = await menu.boundingBox();
+      const cards = await root.locator(".tiles").boundingBox();
+      if (width > 800) {
+        assert(menuBox.x + menuBox.width < cards.x);
+        assert(await root.locator(".type-list a").first().isVisible());
+      } else {
+        assert(menuBox.y + menuBox.height < cards.y);
+        assert(!(await root.locator(".type-list a").first().isVisible()));
       }
       assert.equal(await root.locator(".panel").count(), 9);
       assert.equal(await root.locator(".type-list a").count(), 9);
@@ -149,6 +159,7 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
       await root.locator(".station").first().waitFor();
       await fits();
       await nav("Explore");
+      if (width <= 800) await menu.locator("summary").click();
       await root.getByText("Map layers", { exact: true }).click();
       await rows.first().waitFor();
       assert(await root.locator('[value="Map layers"]').isChecked());

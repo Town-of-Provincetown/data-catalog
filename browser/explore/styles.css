@@ -206,7 +206,7 @@ body.in-woodblock {
   }
   .split {
     display: grid;
-    grid-template-columns: 2.85fr 1fr;
+    grid-template-columns: 1fr 2.85fr;
     gap: 42px;
   }
   .split h2 {
@@ -245,7 +245,13 @@ body.in-woodblock {
     float: right;
     width: 17px;
   }
+  @media (min-width: 1111px) {
+    .split .drawer::details-content {
+      height: 100%;
+    }
+  }
   .type-list {
+    height: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -532,7 +538,7 @@ body.in-woodblock {
   }
   @media (max-width: 1110px) {
     .split {
-      grid-template-columns: 2fr 1fr;
+      grid-template-columns: 1fr 2fr;
       gap: 24px;
     }
     .tiles,
@@ -608,8 +614,11 @@ body.in-woodblock {
     #profile {
       gap: 18px;
     }
-    .type-list {
-      margin-top: 26px;
+    .split .drawer {
+      margin-bottom: 22px;
+    }
+    .type-list h2 {
+      display: none;
     }
     aside {
       border: 0;

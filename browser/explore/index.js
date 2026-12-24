@@ -98,18 +98,20 @@ export function mount({
     `<a href="${esc(href("providers", { name }))}">${esc(name)}</a>`;
   function explore() {
     return `<div class="intro"><form>${searchBox("Search by dataset, keyword or source")}<button>Search</button></form></div>
-      <div class="split"><section><h2>Browse by subject</h2><div class="tiles">${subjects
-        .map(
-          ([slug, name, description]) =>
-            `<a class="panel" href="#datasets?subject=${slug}"><img src="${art(slug)}" alt=""><div><strong>${esc(name)}</strong>${arrow}<small>${esc(description)}</small></div></a>`,
-        )
-        .join("")}</div></section>
-      <section class="type-list"><h2>Browse by data type</h2>${types
+      <div class="split">
+      <details class="drawer"><summary>Browse by data type</summary>
+      <div class="type-list"><h2>Browse by data type</h2>${types
         .map(
           ([name, path]) =>
             `<a href="${esc(href("datasets", { type: name }))}">${svg(path)}${esc(name)}${arrow}</a>`,
         )
-        .join("")}</section></div>`;
+        .join("")}</div></details>
+      <section><h2>Browse by subject</h2><div class="tiles">${subjects
+        .map(
+          ([slug, name, description]) =>
+            `<a class="panel" href="#datasets?subject=${slug}"><img src="${art(slug)}" alt=""><div><strong>${esc(name)}</strong>${arrow}<small>${esc(description)}</small></div></a>`,
+        )
+        .join("")}</div></section></div>`;
   }
   function heading() {
     if (provider) {
@@ -442,10 +444,10 @@ export function mount({
         ${sidebar ? '<aside><details class="drawer" ' + "><summary>" + (provider ? "Browse this provider" : "Filter datasets") + '</summary><div class="facets">' + facets() + "</div></details></aside>" : ""}<section>
         ${provider ? '<div class="controls"><h2>' + esc(provider) + "</h2>" + searchBox("Search this view") + "</div>" : page === "Datasets" ? '<div class="controls"><h2 id="total" aria-live="polite"></h2><label>Sort by <select><option value="">Relevance</option><option value="name">Name A–Z</option><option value="provider">Provider</option></select></label></div>' : ""}
         <div id="entries" class="${page === "Providers" && !provider ? "directory" : ""}"></div></section></div>`;
+    const drawer = find(".drawer");
+    if (drawer) drawer.open = matchMedia("(min-width:801px)").matches;
     if (page !== "Explore") {
       find("input[type=search]").value = params.get("q") || "";
-      const drawer = find(".drawer");
-      if (drawer) drawer.open = matchMedia("(min-width:801px)").matches;
       results();
     }
     window.scrollTo(0, 0);

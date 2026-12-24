@@ -1,4 +1,5 @@
 import unittest
+from datetime import date, timedelta
 from unittest.mock import patch
 from forecast import agency_release as ar
 
@@ -36,14 +37,14 @@ class Release(unittest.TestCase):
             ar.split(self.doc)
 
     def test_only_extend_without_changing_published_days(self):
-        self.assertEqual(set(ar.PRIOR), {f'2026-12-{n}' for n in range(14, 24)})
-        days = {f'2026-12-{n:02}': dict(sha256='0' * 64) for n in range(7, 14)}
+        self.assertEqual(set(ar.PRIOR), {f'2026-12-{n:02}' for n in range(7, 24)})
+        days = {(date(2025, 3, 1)+timedelta(days=n)).isoformat(): dict(sha256='0' * 64) for n in range(646)}
         days.update({day: dict(sha256=sha) for day, sha in ar.PRIOR.items()})
         ar.check_extension(days)
         with self.assertRaises(ValueError):
             ar.check_extension(dict(days, extra={}))
         with self.assertRaises(ValueError):
-            ar.check_extension({key: val for key, val in days.items() if key != '2026-12-07'})
+            ar.check_extension({key: val for key, val in days.items() if key != '2025-03-01'})
         days['2026-12-14']['sha256'] = '1' * 64
         with self.assertRaises(ValueError):
             ar.check_extension(days)
@@ -62,3 +63,14 @@ class Release(unittest.TestCase):
             ar.publish(index, {h:body}, a, b)
             self.assertEqual(a.keys,b.keys)
             self.assertEqual(b.keys,['v1/objects/'+h, 'v1/objects/'+ar.digest(index)])
+
+    def test_failed_recovery_copy_never_publishes_index_or_primary(self):
+        recovery, primary = Target('recovery'), Target('primary')
+        body = ar.encode(self.doc)
+        sha = ar.digest(body)
+        index = ar.encode(dict(ar.ORIGIN, days={'2026-12-21': dict(sha256=sha, bytes=len(body))}))
+        with patch.object(ar, 'APPROVED', ar.digest(index)), patch.object(recovery, 'put', side_effect=OSError) as put:
+            with self.assertRaises(OSError):
+                ar.publish(index, {sha: body}, recovery, primary)
+            put.assert_called_once_with('v1/objects/' + sha, body)
+            self.assertFalse(primary.keys)

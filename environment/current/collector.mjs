@@ -177,14 +177,14 @@ export async function collectCurrentOnce({
   }
 
   // Prevent out-of-order regression of cached latest while still persisting historical snapshot
-  const existingLatest = store.latest(station, 'current', { now: nowDate, maxAgeSeconds });
+  const existingLatest = await store.latest(station, 'current', { now: nowDate, maxAgeSeconds });
 
   // Persist validated batch BEFORE updating cached latest
-  const batch = store.putBatch(mapped);
+  const batch = await store.putBatch(mapped);
 
   // Update optional cache only for sensors where observed_at moved forward or equals newest
   if (latestCache && typeof latestCache === 'object') {
-    const updatedLatest = store.latest(station, 'current', { now: nowDate, maxAgeSeconds });
+    const updatedLatest = await store.latest(station, 'current', { now: nowDate, maxAgeSeconds });
     for (const [sensor, info] of Object.entries(updatedLatest)) {
       const prevObs = existingLatest[sensor]?.observation?.observed_at;
       if (!prevObs || parseUtcMs(info.observation.observed_at) >= parseUtcMs(prevObs)) {
@@ -194,7 +194,7 @@ export async function collectCurrentOnce({
   }
 
   // Build per-sensor health & overall freshness
-  const freshMap = store.latest(station, 'current', { now: nowDate, maxAgeSeconds });
+  const freshMap = await store.latest(station, 'current', { now: nowDate, maxAgeSeconds });
   const sensorHealth = {};
   let anyStale = false;
   let anyPartial = false;

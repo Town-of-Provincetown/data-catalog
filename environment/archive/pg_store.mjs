@@ -273,6 +273,26 @@ export class WeatherLinkPgStore {
     };
   }
 
+  async recordHealthEvent(event) {
+    if (this.mode === 'live' && event.synthetic) {
+      throw new Error('Synthetic health event rejected in live mode');
+    }
+    await this.db.query(
+      `INSERT INTO obs_health_events (feed_id, station, source, status, synthetic, payload_json)
+       VALUES ($1, $2, 'weatherlink', $3, $4, $5::jsonb)`,
+      [event.feed_id, event.station, event.status, Boolean(event.synthetic), JSON.stringify(event)]
+    );
+  }
+
+  async latestHealthEvent(feedId) {
+    const res = await this.db.query(
+      `SELECT payload_json FROM obs_health_events
+       WHERE feed_id = $1 ORDER BY recorded_at DESC, event_id DESC LIMIT 1`,
+      [feedId]
+    );
+    return res.rows[0]?.payload_json ?? null;
+  }
+
   async getCheckpoint(jobKey) {
     const res = await this.db.query(
       'SELECT checkpoint_json FROM obs_checkpoints WHERE job_key = $1',

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { MemoryObservationStore } from '../../observations/contract.mjs';
 import { DavisWeatherLinkClient } from './davis_client.mjs';
 import { collectCurrentOnce } from './collector.mjs';
+import { mapCurrentPayload } from './mapper.mjs';
 import { getLatestReading } from './handler.mjs';
 
 function makeDavisCurrentPayload(ts, overrides = {}) {
@@ -25,7 +26,7 @@ function makeDavisCurrentPayload(ts, overrides = {}) {
             hum: 78,
             dew_point: 30.2,
             rain_rate_last_in: 0.0,
-            rainfall_daily_in: 0.12,
+            rainfall_day_in: 0.12,
             solar_rad: null,
             uv_index: null,
             station_id: 'redacted-vendor-id',
@@ -125,7 +126,7 @@ test('Collector persists before updating latest, rejects failed writes, handles 
   });
   assert.equal(r1.ok, true);
   assert.equal(r1.batch.inserted, 2);
-  assert.equal(r1.health.status, 'partial'); // solar_rad/uv_index null -> partial
+  assert.equal(r1.health.status, 'fresh'); // absent optional solar/UV sensors do not make a reading partial
   assert.equal(upstreamCalls, 1);
 
   // Confirm restricted/staff-only stripped from stored observation
@@ -240,4 +241,12 @@ test('Collector persists before updating latest, rejects failed writes, handles 
   });
   assert.equal(rRec.ok, true);
   assert.equal(rRec.health.status, 'fresh');
+});
+
+test('live current reading maps the Console daily rain field and absent solar/UV sensors', () => {
+  const payload = makeDavisCurrentPayload(1767225600);
+  const [outdoor] = mapCurrentPayload(payload, { retrievedAt: '2026-01-01T00:01:00Z' });
+  assert.equal(outdoor.values.rain_day_cumulative_in, 0.12);
+  assert.equal(outdoor.values.solar_wm2, null);
+  assert.equal(outdoor.quality, 'ok');
 });

@@ -13,3 +13,9 @@
 - **Expiry (`max_age_seconds`):** `900s` (15 minutes from `observed_at`). Repeated reads or stale HTTP 200 polls never renew expiry.
 - **Clock skew limit:** `+300s` future timestamps rejected as `missing_data`.
 - **Rollback:** Disable `weatherlink-current` cron or set `OBS_ENABLE_WEATHERLINK=false` without removing stored history or altering KPVC METAR (`wind.observed`).
+
+## Live runs
+
+`cli.mjs` and `../archive/cli.mjs` store readings in PostgreSQL through `OBS_DB_WRITE_URL`. They stop with an error when it is not set. Install the driver with `npm ci --prefix environment`. Follow the [activation steps](../../docs/operations/observations-railway.md#6-weatherlink-live-feed).
+
+Run `OBS_TEST_DATABASE_URL=<migrated scratch database> node --test environment/archive/test_pg.mjs` to test the workers against a real database.

@@ -13,6 +13,7 @@ from pathlib import Path
 from observations.contract import usgs_inclusive_to_half_open
 from observations.storage import MemoryObservationArchiveStore, PostgresObservationStore, apply_migrations, list_applied_migrations, rollback_check
 from observations.storage.backup import backup_database, restore_database, verify_restore_parity
+from observations.storage.cli import bootstrap
 
 ROOT = Path(__file__).resolve().parents[3]
 MIGRATIONS_DIR = ROOT / "observations" / "storage" / "migrations"
@@ -291,8 +292,14 @@ class ObservationStorageTests(unittest.TestCase):
                             """
                         )
 
-        applied = apply_migrations(test_dsn)
+        # Bootstrap creates the login roles first, so the migration grants reach them
+        applied = bootstrap(test_dsn, "read-test", "write-test")
         self.assertEqual(applied, ["001_init", "002_roles_and_access"])
+        self.assertEqual(bootstrap(test_dsn, "read-test", "write-test"), [])
+        with psycopg.connect(test_dsn) as conn:
+            for role, can_write in (("obs_read", False), ("obs_write", True)):
+                granted = conn.execute("SELECT has_table_privilege(%s, 'obs_revisions', 'INSERT')", (role,)).fetchone()[0]
+                self.assertEqual(granted, can_write, role)
         # Re-running apply_migrations is idempotent
         self.assertEqual(apply_migrations(test_dsn), [])
         chk = rollback_check(test_dsn)

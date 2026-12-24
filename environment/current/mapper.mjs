@@ -9,6 +9,7 @@ import {
   inhgToHpa,
   mphToKnots,
   normalizeWindDeg,
+  outdoorQuality,
   projectByAccessTier,
   rainClicksToInches,
 } from '../contract/contract.mjs';
@@ -83,11 +84,10 @@ export function mapCurrentPayload(
         rh_pct: numOrNull(raw.hum),
         dew_point_f: numOrNull(raw.dew_point),
         rain_rate_in_hr: rainRateInHr,
-        rain_day_cumulative_in: numOrNull(raw.rainfall_daily_in),
+        rain_day_cumulative_in: numOrNull(raw.rainfall_day_in ?? raw.rainfall_daily_in),
         solar_wm2: numOrNull(raw.solar_rad),
         uv_index: numOrNull(raw.uv_index),
       };
-      const nonUndefinedCount = Object.values(outdoorValues).filter(v => v !== null).length;
       const row = buildWeatherlinkObservation({
         station,
         sensor: 'outdoor',
@@ -105,7 +105,7 @@ export function mapCurrentPayload(
           wind_gust_2m_kt: 120,
         },
         values: outdoorValues,
-        quality: nonUndefinedCount === Object.keys(outdoorValues).length ? 'ok' : nonUndefinedCount > 0 ? 'partial' : 'missing',
+        quality: outdoorQuality(outdoorValues),
         synthetic: Boolean(payload.synthetic || synthetic),
         dataset: 'weather.observed-harbor',
         edition,

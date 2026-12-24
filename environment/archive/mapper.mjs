@@ -11,6 +11,7 @@ import {
   inhgToHpa,
   mphToKnots,
   normalizeWindDeg,
+  outdoorQuality,
   projectByAccessTier,
   rainClicksToInches,
 } from '../contract/contract.mjs';
@@ -57,7 +58,6 @@ export function mapHistoricPayload(
     for (const raw of records) {
       if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.ts)) continue;
 
-      const intervalS = resolveIntervalSeconds(raw, sensorObj, defaultIntervalS);
       const obsAt = davisEpochToUtc(raw.ts);
       const revAt =
         raw.modified_at && Number.isInteger(raw.modified_at)
@@ -76,6 +76,9 @@ export function mapHistoricPayload(
         'hum_out' in raw ||
         'hum' in raw;
       const hasBarometer = 'bar_sea_level' in raw || 'bar_absolute' in raw;
+      // The console also sends indoor and equipment records, some without an interval. Skip them.
+      if (!hasOutdoor && !hasBarometer) continue;
+      const intervalS = resolveIntervalSeconds(raw, sensorObj, defaultIntervalS);
 
       if (hasOutdoor) {
         const rainSize = raw.rain_size ?? sensorObj?.rain_size ?? 1;
@@ -114,7 +117,6 @@ export function mapHistoricPayload(
           solar_wm2: numOrNull(raw.solar_rad_avg ?? raw.solar_rad),
           uv_index: numOrNull(raw.uv_index_avg ?? raw.uv_index),
         };
-        const nonNullCount = Object.values(outdoorValues).filter(v => v !== null).length;
         const row = buildWeatherlinkObservation({
           station,
           sensor: 'outdoor',
@@ -127,11 +129,7 @@ export function mapHistoricPayload(
           values: outdoorValues,
           quality:
             raw.quality ||
-            (nonNullCount === Object.keys(outdoorValues).length
-              ? 'ok'
-              : nonNullCount > 0
-                ? 'partial'
-                : 'missing'),
+            outdoorQuality(outdoorValues),
           synthetic: Boolean(payload.synthetic || synthetic),
           dataset: 'weather.history-harbor',
           edition,

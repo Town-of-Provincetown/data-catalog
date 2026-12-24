@@ -60,3 +60,23 @@ Independent one-shot backfills run on demand via `--job usgs-backfill` or `--job
    - Approve estimated ~$12–$23/month Railway usage on Town billing workspace.
    - Provision isolated nonproduction Railway environment first for `#147` verification.
    - Confirm `#137` production workflow/release controls and steward policy clearances (`#142` approved; `#131` pending terms & installation verification).
+
+## 6. WeatherLink live feed
+
+Add these services to the `data-catalog` Railway project. Build each one from this repository on `production`. Keep `OBS_ENABLE_USGS=false` to run WeatherLink alone.
+
+| Service | Config file | Variables |
+| --- | --- | --- |
+| Managed PostgreSQL | none | Turn on daily backups |
+| `observations-bootstrap` (one run) | none. Dockerfile `deploy/railway/observations/Dockerfile.api`, start command `python -B -m observations.storage.cli bootstrap`, restart policy `Never` | `OBS_DB_MIGRATE_URL`, `OBS_DB_READ_PASSWORD`, `OBS_DB_WRITE_PASSWORD` |
+| `weatherlink-current` | `deploy/railway/observations/railway.weatherlink-current.json` | `OBS_DB_WRITE_URL`, `OBS_ENABLE_WEATHERLINK=true`, the three `WEATHERLINK_API_KEY`, `WEATHERLINK_API_SECRET` and `WEATHERLINK_STATION_ID` values |
+| `weatherlink-archive` | `deploy/railway/observations/railway.weatherlink-archive.json` | The same as `weatherlink-current` |
+| `observations-api` | `deploy/railway/observations/railway.api.json` | `OBS_ENV=production`, `OBS_DB_READ_URL`, `OBS_ENABLE_WEATHERLINK=true`, `OBS_ENABLE_USGS=false` |
+
+1. Add PostgreSQL. Run `observations-bootstrap` and check its log for `"compatible_for_app_rollback": true`. Then delete the service, so that no running service holds the owner credentials. Run it again for a new migration or a password change.
+2. Start `weatherlink-archive`. Its first run loads the full history from June 7, 2026 in about 200 WeatherLink requests. If a run stops, the next run continues from the last completed day.
+3. Start `weatherlink-current`. It reads WeatherLink every 5 minutes. The archive uses 15-minute intervals.
+4. Start `observations-api`. Check `/readyz`. The station routes return `403 candidate_metadata_only` at this point.
+5. The steward sets `OBS_WEATHERLINK_SERVICE_STATUS=approved` on `observations-api` to publish the readings. `/v1/environment/stations/harbor-weather/latest`, `/history` and `/exports` then open. Summaries stay closed.
+
+To stop publication, remove `OBS_WEATHERLINK_SERVICE_STATUS`. To stop collection, set `OBS_ENABLE_WEATHERLINK=false` on the two workers. Stored readings remain.

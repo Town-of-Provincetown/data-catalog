@@ -352,3 +352,44 @@ test('Reconciliation, late corrections, gap audit, pagination, monthly exports, 
   assert.equal(pgRes.inserted, 1);
   assert.ok(queries.some(q => q.sql.includes('INSERT INTO obs_revisions')));
 });
+
+test('maps WeatherLink Console (structure 24) archive field names', () => {
+  // Synthetic values. Console archives name these fields differently from older loggers.
+  const payload = {
+    synthetic: true,
+    sensors: [
+      {
+        sensor_type: 37,
+        data_structure_type: 24,
+        data: [
+          {
+            ts: 1768453800,
+            arch_int: 900,
+            wind_speed_avg: 10,
+            wind_speed_hi: 20,
+            wind_dir_of_prevail: 180,
+            wind_speed_hi_dir: 225,
+            temp_avg: 50,
+            temp_last: 49,
+            hum_last: 80,
+            dew_point_last: 44.1,
+            solar_rad_avg: 120,
+            uv_index_avg: 1.5,
+            rainfall_in: 0,
+            rain_rate_hi_in: 0,
+          },
+        ],
+      },
+    ],
+  };
+  const [row] = mapHistoricPayload(payload, {
+    retrievedAt: '2026-01-15T06:00:00Z',
+    mode: 'test',
+    synthetic: true,
+  });
+  assert.equal(row.interval_s, 900);
+  assert.equal(row.values.wind_gust_from_deg_true, 225);
+  assert.equal(row.values.dew_point_f, 44.1);
+  assert.equal(row.values.solar_wm2, 120);
+  assert.equal(row.values.uv_index, 1.5);
+});

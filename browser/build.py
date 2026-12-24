@@ -186,7 +186,9 @@ def _build_observations_bundle(
         if metadata_only or restricted:
             api_links = {"self": None, "latest": None, "history": None, "summaries": None, "exports": None}
         else:
-            base = f"/v1/environment/stations/{api_station}"
+            path = f"/v1/environment/stations/{api_station}"
+            service_url = dist.get("url") or ""
+            base = service_url if service_url.endswith(path) else path
             api_links = {
                 "self": base,
                 "latest": f"{base}/latest" if "latest" in g["records"] else None,

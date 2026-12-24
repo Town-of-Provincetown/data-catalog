@@ -386,8 +386,9 @@ class ObservationApiTests(unittest.TestCase):
                 if value is None:
                     os.environ.pop("OBS_WEATHERLINK_SERVICE_STATUS", None)
                 api = build_default_api(store, enable_usgs=False, enable_weatherlink=True)
-                status, _, body = api.handle_request("GET", base)
+                status, headers, body = api.handle_request("GET", base)
                 self.assertEqual(status, 200)
+                self.assertEqual(headers["Access-Control-Allow-Origin"], "*")
                 links = json.loads(body)["links"]
                 self.assertEqual(links["latest"], f"{base}/latest" if expected == 200 else None)
                 self.assertEqual(api.handle_request("GET", f"{base}/latest")[0], expected)

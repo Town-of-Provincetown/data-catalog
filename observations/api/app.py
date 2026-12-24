@@ -109,6 +109,8 @@ class ObservationAPI:
             "ETag": etag,
             "X-Request-Id": request_id,
             "X-Content-Type-Options": "nosniff",
+            # Public read-only data without credentials, so any site may read it.
+            "Access-Control-Allow-Origin": "*",
         }
         if extra_headers:
             headers.update(extra_headers)
@@ -493,6 +495,7 @@ class ObservationAPI:
                     "Content-Disposition": f'attachment; filename="{station_id}-export.{fmt}"',
                     "X-Request-Id": request_id,
                     "X-Content-Type-Options": "nosniff",
+                    "Access-Control-Allow-Origin": "*",
                     **rl_headers,
                 }
                 return finish(200, headers, raw)
@@ -609,7 +612,7 @@ def build_default_api(
             "provider": "Town of Provincetown via Davis WeatherLink",
             "steward": "Town of Provincetown Harbormaster",
             "dataset": "weather.station-harbor",
-            "edition": "2026-12-15.1",
+            "edition": "2026-12-24.1",
             "access": "public",
             "status": wl_status,
             "synthetic": allow_synthetic,
@@ -644,11 +647,12 @@ def build_default_api(
                 "history": "/v1/environment/stations/harbor-weather/history" if wl_approved else None,
                 "summaries": None,
                 "exports": "/v1/environment/stations/harbor-weather/exports" if wl_approved else None,
-                "catalog_record": "products/weather/records/weather.station-harbor/2026-12-15.1.json",
+                "catalog_record": "products/weather/records/weather.station-harbor/2026-12-24.1.json",
             },
             "attribution": "Town of Provincetown via Davis WeatherLink",
             "limitations": [
                 "Sensor siting and calibration are not verified.",
+                "Sea-level pressure equals absolute pressure because the station elevation is set to zero.",
                 "Do not use these readings alone for navigation or safety decisions.",
             ],
         }
@@ -660,9 +664,9 @@ def build_default_api(
             "rain_rate_in_hr", "rain_in", "rain_day_cumulative_in", "solar_wm2", "uv_index",
         )
         wl_policies = [
-            DatasetPolicy("weather.station-harbor", "2026-12-15.1", "harbor-weather", "station", wl_status, "public", wl_fields),
-            DatasetPolicy("weather.observed-harbor", "2026-12-15.1", "harbor-weather", "observed", wl_status, "public", wl_fields, max_age_seconds=900, cadence_seconds=300),
-            DatasetPolicy("weather.history-harbor", "2026-12-15.1", "harbor-weather", "history", wl_status, "public", wl_fields, cadence_seconds=900),
+            DatasetPolicy("weather.station-harbor", "2026-12-24.1", "harbor-weather", "station", wl_status, "public", wl_fields),
+            DatasetPolicy("weather.observed-harbor", "2026-12-24.1", "harbor-weather", "observed", wl_status, "public", wl_fields, max_age_seconds=900, cadence_seconds=300),
+            DatasetPolicy("weather.history-harbor", "2026-12-24.1", "harbor-weather", "history", wl_status, "public", wl_fields, cadence_seconds=900),
             DatasetPolicy("weather.summary-harbor", "2026-12-15.1", "harbor-weather", "summary", "candidate", "public", ("wind_speed_mean_kt", "rain_total_in")),
         ]
         adapter = StoreProviderAdapter(

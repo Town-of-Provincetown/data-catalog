@@ -36,7 +36,7 @@ export function mapCurrentPayload(
     maxAgeSeconds = DEFAULT_MAX_AGE_SECONDS,
     mode = 'live',
     synthetic = false,
-    edition = '2026-12-15.1',
+    edition = '2026-12-24.1',
   } = {}
 ) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.sensors)) {

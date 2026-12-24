@@ -9,6 +9,13 @@ from .history_stations import SERIES
 from .timegrid import parse_utc
 
 SOURCES = (
+    'f9a8ce36db0cfb4588975c5d91f2632bd3fb53f8695838db36a9fe08791ca95f',
+    'ce0e68b245719ae73b976cfcacd7a790c5e78ef19379e1073264f27e42958c06',
+    'c245d22a107fa474f6df9270f6d4987f935c84ae5ea32d0ad9d1ba47969ece5b',
+    '7ce837c438cc090a8fea67f21d7d5d1cfba6fba43b3100b38b20080359845145',
+    '99ac5148b867092b9cc951ca4a09bf60ba1519746047b5e9c1b0e1a9ecbe6d53',
+    'e66395db625bfc363f192e7732f70588e1a1aea029cf8808218799fa9fd04ca1',
+    '22054adc29da357375a69c16f88661a8d2d6d76755f550b0e1bcbf04013f3c83',
     '1d28f5e7f44cdc2c5e881f3d845c45384a6672c66a25ae857aac0da271e3f3f9',
     '1d2f098c50f30ad2f50bc813cea3a503864048906f56e68e64b3dc95b7608c42',
     '10d8ce148270b42c309c75157deb91309250165587dba5c5d3059a1a5a8fa7b4',
@@ -21,6 +28,13 @@ SOURCES = (
 )
 # The prior publication is a read-only subset of this extension.
 PRIOR = {
+    '2026-12-14': '9be127b5ef3156eb503207dd16ad5b20d7cb8354d9c930cfac31944c2243e7e5',
+    '2026-12-15': '2a15d28391d0b7f60e884976dfdf95142175e721008668f3f5920f6d61d201f9',
+    '2026-12-16': '8c2a79783fb9962ad7466143b3efd1ad639605214dad1d8d0458d584bfce1244',
+    '2026-12-17': '8b02d7c88ecfe44fc642807cfaa7577381d8cda9a2294216bf82a3b296235f97',
+    '2026-12-18': '28ccb1b1237ff8b886566cf08f87ff4e535935af744ba1b9b80e7764c0bad4a9',
+    '2026-12-19': 'd7c28b7232e6a01233fe24984b0eb4ce9fcd72f00e2ff7997addde75f2dfc2d7',
+    '2026-12-20': '982c3b1b5427a4db9cec263483ddc7079e05ee3dc67cee0546fb59185348ca4d',
     '2026-12-21': '513be7e087e0040ef45f82eecb520ca867a614a5f4096cf469467dcd1a629c69',
     '2026-12-22': 'f1224ad25fb2b9bd711b54f18bdf14b57c971f9d9be01ee4139e5e00dd1b876b',
     '2026-12-23': 'da7eadfebdef7e28af6dcb15faa0941cc05d72ea154501084b7e86b8b3a3e2e9',
@@ -71,7 +85,7 @@ def build(folder):
 
 
 def check_extension(days):
-    expected = {(date(2026, 12, 14) + timedelta(days=i)).isoformat() for i in range(10)}
+    expected = {(date(2026, 12, 7) + timedelta(days=i)).isoformat() for i in range(17)}
     if set(days) != expected or any(days[day]['sha256'] != h for day, h in PRIOR.items()):
         raise ValueError('Unexpected agency release window or changed prior day')
 
@@ -88,7 +102,7 @@ def publish(index, objects, backup, primary):
         store.put('v1/objects/' + APPROVED, index)
 
 
-APPROVED = 'a57b69162111d4ecb972c4f55e14c63aa14237fb269d2eacc884932635901189'
+APPROVED = 'a323d734362fdd5a68b5060b7da03ac3aa8e0973bc83e4c248750766f3c5276e'
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

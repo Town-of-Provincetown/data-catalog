@@ -132,10 +132,46 @@ file preserves the original input digest, source URLs, attribution and quality.
 The Town split the responses at UTC midnight without interpolating observations.
 No new use of the rolling model inventory is authorized here.
 
-Run `python -B -m forecast.agency_release /path/to/reviewed/files` on the
+At revision 42e1e7f run `python -B -m forecast.agency_release /path/to/reviewed/files` on the
 sixteen approved station objects to reproduce the index. Only after approval,
 supply the archive writer environment and append `--publish`. The existing
 create-only writer verifies the recovery copy before writing the primary.
 No live release pointers change. A correction requires a new reviewed digest.
 For recovery revalidate both copies and revert the consuming client to its
 previous revision without removing evidence. See the [policy](../../policy/forecast-history.md).
+
+## March 2025 extension
+
+The [663-day agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/33b15b104330fc55150c8b33ea225f5c2db70b6a971f6f991afc103ba7f9dbbf)
+retains all seventeen prior daily digests and adds March 1, 2025 through
+December 6, 2026 UTC. The Town collected 22 monthly windows on December
+24, 2026. Each starts at 00:00 UTC on the first day and excludes the
+next month or December 7, 2026, whichever comes first.
+
+* CO-OPS returned 155,040 predictions at six-minute intervals in ft MLLW.
+  Use the existing prediction query with an inclusive last calendar date.
+* USGS returned 66,722 MacMillan Pier observations in ft NAVD88, including
+  57,081 approved and 9,641 provisional readings. Use the continuous query
+  with a limit of 10,000 and discard the inclusive next midnight. No page
+  had a next link. March 15–16, 2025 and January 26–28, 2026 have no gauge
+  samples. Partial days and changes in cadence remain visible.
+* The December 7–13 retrieval above supplied 3,079 additional rolling PVHM3
+  observations from November 24, 2026 at 03:42 UTC. The retained NWPS and
+  KPVC responses supplied no earlier forecast steps or airport winds.
+  No earlier issuance or publication time is inferred from these records.
+
+To reproduce, keep the original response envelopes outside Git as JSON
+arrays of query URL, UTC retrieval timestamp and parsed agency response.
+Name monthly files usgsYYYYMM.json and coopsYYYYMM.json. Include nwps-7.json
+and kpvc-7.json from the prior retrieval. Use the original responses because
+later revisions change the input hashes. The output directory must also
+contain the sixteen previously approved station objects.
+
+    python -B -m forecast.agency_months /path/to/raw /path/to/reviewed
+    python -B -m forecast.agency_release /path/to/reviewed
+
+The first command stages the ordered list of 646 daily input hashes in
+months.json. The second verifies the pinned list, source bytes, exact window
+and prior days. Confirm the final digest before using the approved writer
+with --publish. Up to six independent daily objects are written concurrently.
+The index follows all successful readbacks in each bucket, recovery first.

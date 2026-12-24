@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "title": "Provincetown Data Catalog",
+  "description": "Public map layers of Provincetown and its harbor.",
+  "manifest_url": "https://maps-delivery-production.up.railway.app/v1/maps/manifests/current.json",
+  "layers": [
+    {
+      "id": "eelgrass",
+      "title": "Eelgrass beds",
+      "description": "Eelgrass beds mapped by MassDEP.",
+      "asset": "marine.local-features",
+      "source_layer": "eelgrass",
+      "draw": {
+        "geometry": [
+          "polygon"
+        ],
+        "color": "#7ab79c",
+        "outline": "#3f7d63",
+        "opacity": 0.32
+      },
+      "facts": [
+        {
+          "field": "name",
+          "label": "Name"
+        },
+        {
+          "field": "acres",
+          "label": "Acres"
+        },
+        {
+          "field": "source_date",
+          "label": "Survey date"
+        }
+      ]
+    },
+    {
+      "id": "historical-shorelines",
+      "title": "Historical shorelines",
+      "description": "The high-water line in 1933, 1994 and 2018.",
+      "asset": "marine.local-features",
+      "source_layer": "historical_shorelines",
+      "draw": {
+        "geometry": [
+          "line"
+        ],
+        "color": "#475569",
+        "width": 2,
+        "dashed": true,
+        "color_by": {
+          "field": "survey_year",
+          "values": [
+            {
+              "value": 1933,
+              "label": "1933",
+              "color": "#b45309"
+            },
+            {
+              "value": 1994,
+              "label": "1994",
+              "color": "#7c3aed"
+            },
+            {
+              "value": 2018,
+              "label": "2018",
+              "color": "#0284c7"
+            }
+          ]
+        }
+      },
+      "facts": [
+        {
+          "field": "survey_year",
+          "label": "Year"
+        },
+        {
+          "field": "datum_indicator",
+          "label": "Line"
+        }
+      ]
+    },
+    {
+      "id": "navigation-aids",
+      "title": "Navigation aids",
+      "description": "Lights, beacons and buoys from the USCG Light List.",
+      "asset": "marine.local-features",
+      "source_layer": "nav_aids",
+      "draw": {
+        "geometry": [
+          "point"
+        ],
+        "color": "#0f4c81",
+        "label_field": "name",
+        "color_by": {
+          "field": "color",
+          "values": [
+            {
+              "value": "red",
+              "label": "Red",
+              "color": "#c62828"
+            },
+            {
+              "value": "green",
+              "label": "Green",
+              "color": "#2e7d32"
+            }
+          ]
+        }
+      },
+      "facts": [
+        {
+          "field": "name",
+          "label": "Name"
+        },
+        {
+          "field": "characteristic",
+          "label": "Light"
+        },
+        {
+          "field": "uscg_ll_nr",
+          "label": "Light List number"
+        }
+      ]
+    },
+    {
+      "id": "pier",
+      "title": "MacMillan Pier and marina",
+      "description": "Pier decks, finger piers, floats and pile bents.",
+      "asset": "local.roads-pier",
+      "source_layer": "pier",
+      "draw": {
+        "geometry": [
+          "polygon",
+          "line"
+        ],
+        "color": "#64748b",
+        "opacity": 0.4,
+        "width": 1
+      },
+      "facts": [
+        {
+          "field": "name",
+          "label": "Name"
+        },
+        {
+          "field": "dims",
+          "label": "Size"
+        },
+        {
+          "field": "source",
+          "label": "Source"
+        }
+      ]
+    },
+    {
+      "id": "coastal-structures",
+      "title": "Breakwaters and coastal structures",
+      "description": "Breakwaters, dikes and other flood-defense structures.",
+      "asset": "local.roads-pier",
+      "source_layer": "coastal_structures",
+      "draw": {
+        "geometry": [
+          "polygon",
+          "line"
+        ],
+        "color": "#7c8b96",
+        "opacity": 0.4,
+        "width": 2
+      },
+      "facts": [
+        {
+          "field": "name",
+          "label": "Name"
+        },
+        {
+          "field": "length_ft",
+          "label": "Length (ft)"
+        },
+        {
+          "field": "elev_median_navd88_ft",
+          "label": "Median elevation (ft NAVD88)"
+        }
+      ]
+    },
+    {
+      "id": "roads",
+      "title": "Roads",
+      "description": "Town and state roads.",
+      "asset": "local.roads-pier",
+      "source_layer": "roads",
+      "draw": {
+        "geometry": [
+          "line"
+        ],
+        "color": "#8a97a3",
+        "width": 1.5,
+        "label_field": "name"
+      },
+      "facts": [
+        {
+          "field": "name",
+          "label": "Name"
+        }
+      ]
+    },
+    {
+      "id": "trails",
+      "title": "Trails",
+      "description": "Walking and bicycle trails.",
+      "asset": "local.roads-pier",
+      "source_layer": "trails",
+      "draw": {
+        "geometry": [
+          "line"
+        ],
+        "color": "#9eb3a2",
+        "width": 1.5,
+        "dashed": true
+      },
+      "facts": [
+        {
+          "field": "name",
+          "label": "Name"
+        }
+      ]
+    },
+    {
+      "id": "buildings",
+      "title": "Buildings",
+      "description": "Building footprints.",
+      "asset": "local.buildings",
+      "source_layer": "buildings",
+      "draw": {
+        "geometry": [
+          "polygon"
+        ],
+        "color": "#9aa8b4",
+        "opacity": 0.5
+      },
+      "facts": [
+        {
+          "field": "addr",
+          "label": "Address"
+        },
+        {
+          "field": "year_built",
+          "label": "Year built"
+        }
+      ]
+    },
+    {
+      "id": "shaded-relief",
+      "title": "Seabed and land relief",
+      "description": "Shaded relief of the harbor bottom and the land.",
+      "asset": "terrain.topobathy-hillshade"
+    },
+    {
+      "id": "aerial-2023",
+      "title": "Aerial photo, spring 2023",
+      "description": "MassGIS statewide aerial photo.",
+      "asset": "imagery.aerial-massgis-2023"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 Version 1 map manifests describe immutable public map layers — vector tiles, raster imagery, elevation rasters, GeoJSON overlays, and binary numeric grids — produced for Town of Provincetown web mapping applications while preserving all frozen V1 catalog records untouched.
 
 - **JSON Schema (Draft 2020-12)**: [`maps/schema/v1/manifest.schema.json`](../../maps/schema/v1/manifest.schema.json)
+- **Layer list** (names, colors and legends for people): [`layer-list.md`](layer-list.md)
 - **Loader & Validator**: [`maps/manifest.py`](../../maps/manifest.py), [`maps/validate.py`](../../maps/validate.py)
 - **Validated Examples & Negative Fixtures**: [`maps/examples/v1/`](../../maps/examples/v1/README.md)
 

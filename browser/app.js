@@ -2,6 +2,8 @@
 (function () {
   "use strict";
 
+  const LIVE_REFRESH_MS = 60 * 1000;
+
   const state = {
     mode: "datasets", // "datasets" | "tools" | "stations"
     catalog: null,
@@ -608,6 +610,47 @@
     openDetailPane();
   }
 
+  async function loadLatest(st, obsApi) {
+    const payload = await fetchJsonOptional(st.api_links.latest);
+    st.health = payload ? obsApi.healthFromLatest(payload) : { status: "unreachable" };
+    return payload;
+  }
+
+  function buildLivePanel(st, obsApi, badge) {
+    const section = el("section", "detail-section");
+    section.appendChild(el("h3", null, "Latest readings"));
+    const box = el("div");
+    box.setAttribute("aria-live", "polite");
+    box.appendChild(el("p", "unknown-val", "Loading the latest readings..."));
+    section.appendChild(box);
+
+    async function refresh() {
+      const payload = await loadLatest(st, obsApi);
+      if (!section.isConnected) return;
+      setTimeout(() => section.isConnected && refresh(), LIVE_REFRESH_MS);
+      box.innerHTML = "";
+      if (!payload) {
+        // Never leave an old reading on screen that looks current.
+        box.appendChild(el("p", "unknown-val", "The live readings are not available now. The page tries again each minute."));
+      } else {
+        const dl = el("dl", "kv-grid");
+        obsApi.formatLatestReadings(payload).forEach((r) => addKv(dl, r.label, r.text));
+        if (st.health.last_observation) {
+          addKv(dl, "Observed", obsApi.formatUtcAndEastern(st.health.last_observation).eastern);
+        }
+        box.appendChild(dl);
+        box.appendChild(
+          el("p", "unknown-val", "Provisional readings. Sensor siting is not verified. Not for navigation or safety decisions.")
+        );
+      }
+      const info = obsApi.describeStationState(st, st.health, Date.now());
+      badge.className = "badge " + badgeClassForStatus(info.badge);
+      badge.textContent = info.label;
+    }
+    refresh();
+    return section;
+  }
+
   function renderStationDetail(st) {
     els.detailContent.innerHTML = "";
     const obsApi = window.ObservationsBrowser;
@@ -652,6 +695,9 @@
     addKv(dl, "Update Cadence", st.update_cadence);
     addKv(dl, "Freshness Window", st.max_age_seconds ? `${st.max_age_seconds}s` : null);
     secMeta.appendChild(dl);
+    if (obsApi && st.api_links && st.api_links.latest) {
+      els.detailContent.appendChild(buildLivePanel(st, obsApi, statusBadges.firstChild));
+    }
     els.detailContent.appendChild(secMeta);
 
     const secHealth = el("section", "detail-section");
@@ -677,7 +723,10 @@
       if (h.failure_reason) addKv(hdl, "Failure Reason", h.failure_reason);
       secHealth.appendChild(hdl);
     }
-    els.detailContent.appendChild(secHealth);
+    // The live panel shows current freshness for a station with a live service.
+    if (!st.api_links || !st.api_links.latest) {
+      els.detailContent.appendChild(secHealth);
+    }
 
     const secLinks = el("section", "detail-section");
     secLinks.appendChild(el("h3", null, "Linked Catalog Records"));
@@ -740,6 +789,13 @@
     const outBox = el("div", "obs-results-box", "Submit a bounded UTC range to query approved observation history.");
     secQuery.appendChild(outBox);
 
+    if (st.api_links.exports) {
+      const month = obsApi ? obsApi.formatUtcAndEastern(endDt.toISOString()).eastern.slice(0, 7) : endDt.toISOString().slice(0, 7);
+      const link = el("a", null, `Download ${month} readings (CSV)`);
+      link.href = `${st.api_links.exports}?month=${month}&format=csv`;
+      secQuery.appendChild(link);
+    }
+
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       outBox.textContent = "Querying observation service...";
@@ -763,9 +819,9 @@
           : { rows: payload.observations || [], gaps: [] };
         outBox.textContent = `Rows: ${formatted.rows.length}; Gaps detected: ${formatted.gaps.length}${
           formatted.rows.length
-            ? ` | Latest: ${formatted.rows[0].observed_at_utc} (${formatted.rows[0].observed_at_eastern})`
+            ? ` | Last row: ${formatted.rows.at(-1).observed_at_utc} (${formatted.rows.at(-1).observed_at_eastern})`
             : ""
-        }`;
+        }${payload.next_cursor ? " | More rows are available. Use a shorter range." : ""}`;
       } catch (_err) {
         outBox.textContent = "Observation API unreachable (offline mode). Static catalog metadata remains available.";
       }
@@ -785,6 +841,13 @@
       els.tabStations.setAttribute("aria-selected", mode === "stations" ? "true" : "false");
     }
     renderList();
+    const obsApi = window.ObservationsBrowser;
+    if (mode === "stations" && obsApi) {
+      const live = getFilteredStations().filter((st) => st.api_links && st.api_links.latest);
+      Promise.all(live.map((st) => loadLatest(st, obsApi))).then(() => {
+        if (live.length && state.mode === "stations") renderList();
+      });
+    }
   }
 
   function wireEvents() {

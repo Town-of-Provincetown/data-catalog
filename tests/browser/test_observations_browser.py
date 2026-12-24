@@ -193,6 +193,43 @@ class ObservationBrowserTests(unittest.TestCase):
             for forbidden in ("battery_status", "rx_state", "api_secret", "/home/", "/Users/", "127.0.0.1"):
                 self.assertNotIn(forbidden, raw_json)
 
+    def test_approved_harbor_station_links_to_the_live_service(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            build_catalog_bundle(
+                out_dir=out,
+                matrix_path=BROWSER_DIR / "data" / "matrix.json",
+                supplement_paths=[
+                    REPO_ROOT / "releases/supplements/v6-weather-harbor-archive/2026-12-24.1.json",
+                    REPO_ROOT / "releases/supplements/v7-weather-harbor-live/2026-12-24.1.json",
+                ],
+            )
+            (station,) = json.loads((out / "observations.json").read_text(encoding="utf-8"))["stations"]
+            self.assertFalse(station["candidate_only"])
+            self.assertRegex(station["api_links"]["latest"], r"^https://[^/]+/v1/environment/stations/harbor-weather/latest$")
+            self.assertIsNone(station["api_links"]["summaries"])
+
+    def test_observations_js_live_readings(self) -> None:
+        script = """
+        const assert = require('node:assert/strict');
+        const obs = require('./browser/observations.js');
+        const at = '2026-12-24T03:35:00Z';
+        const payload = { status: 'fresh', sensors: {
+          outdoor: { observed_at: at, expires_at: '2026-12-24T03:50:00Z', values: { wind_from_deg_true: 359, temp_f: 51.44, solar_wm2: null, wind_gust_kt: 0 } },
+          barometer: { observed_at: '2026-12-24T03:30:00Z', expires_at: '2026-12-24T03:45:00Z', values: { bar_absolute_inhg: 30.351 } },
+        } };
+        assert.deepEqual(obs.formatLatestReadings(payload).map((r) => r.text), ['N (359° true)', '0 kn', '51.4 °F', '30.35 inHg']);
+        assert.deepEqual(obs.formatLatestReadings(null), []);
+        const st = { max_age_seconds: 900, api_links: { latest: 'x' } };
+        const health = obs.healthFromLatest(payload);
+        assert.equal(obs.describeStationState(st, health, Date.parse('2026-12-24T03:40:00Z')).badge, 'fresh');
+        // The barometer is out of date first, so the station is stale.
+        assert.equal(obs.describeStationState(st, health, Date.parse('2026-12-24T03:46:00Z')).badge, 'stale');
+        assert.equal(obs.describeStationState(st, { status: 'unreachable' }, 0).badge, 'failed');
+        assert.equal(obs.describeStationState(st, obs.healthFromLatest({ sensors: {} }), 0).badge, 'failed');
+        """
+        subprocess.run(["node", "-e", script], cwd=REPO_ROOT, check=True)
+
     def test_observations_js_dst_age_gap_and_ui_hooks(self) -> None:
         # Execute browser/observations.js logic directly in Node to verify UTC/Eastern repeated fall-back hours,
         # read-time age non-renewal, private-key stripping, and offline/stale/partial/restricted state badges.

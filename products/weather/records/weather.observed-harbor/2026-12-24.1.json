@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "id": "weather.observed-harbor",
+  "edition": "2026-12-24.1",
+  "title": "Provincetown Harbor Weather Station live readings",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown via Davis WeatherLink",
+  "source_key": "weatherlink-harbor-observed",
+  "citation": "Town steward publication decision of 2026-12-24 UTC (policy/weatherlink-harbor.md) and the Davis WeatherLink v2 API specification (https://weatherlink.github.io/v2-api/tutorial).",
+  "vintage": "Continuous service from 2026-12-24",
+  "retrieved_at": "2026-12-24T03:40:00Z",
+  "role": "service",
+  "synthetic": false,
+  "consumers": [
+    "weather"
+  ],
+  "parents": [
+    {
+      "id": "weather.station-harbor",
+      "edition": "2026-12-24.1"
+    }
+  ],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Polls Davis WeatherLink v2 current conditions once per 5 minutes server-side, converts mph to knots and inHg to hPa, strips staff-only diagnostics and restricted device identifiers, persists batches before updating latest state, and enforces 900-second age expiry at read time.",
+  "quality": "A live reading was collected 17 seconds after its observation time on 2026-12-24 UTC. Readings are provisional and can be missing. Sensor siting and calibration are not verified. Sea-level pressure equals absolute pressure because the station elevation is set to zero. Not for navigation or safety decisions.",
+  "rights": {
+    "access": "public",
+    "license": "Published by decision of the Town station steward. No separate provider license was obtained.",
+    "evidence": "Steward decision of 2026-12-24 UTC recorded in policy/weatherlink-harbor.md. No separate written permission from Davis was obtained.",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "redistribution": "permitted",
+    "cache": "The Town service collects every 300s. Mark a reading stale 900s after observed_at. Repeated reads do not renew the expiry.",
+    "fields": [
+      "wind_speed_kt",
+      "wind_speed_avg_2m_kt",
+      "wind_speed_avg_10m_kt",
+      "wind_gust_kt",
+      "wind_gust_2m_kt",
+      "wind_from_deg_true",
+      "wind_gust_from_deg_true",
+      "temp_f",
+      "rh_pct",
+      "dew_point_f",
+      "bar_sea_level_inhg",
+      "bar_sea_level_hpa",
+      "bar_absolute_inhg",
+      "bar_trend_inhg_3h",
+      "rain_rate_in_hr",
+      "rain_day_cumulative_in",
+      "solar_wm2",
+      "uv_index"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [
+      -70.184,
+      42.048,
+      -70.18,
+      42.051
+    ],
+    "vertical": "none",
+    "resolution": "single harbor station, one reading every 5 minutes",
+    "nodata": "null for missing sensors or stale/unavailable windows",
+    "uncertainty": "Sensor siting height, exposure and calibration are not verified. Do not substitute KPVC METAR or modeled forecasts."
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "UTC ISO-8601 timestamps (Z) derived from Davis ts epoch seconds; rendered in America/New_York"
+  },
+  "distribution": {
+    "kind": "service",
+    "url": "https://observations-api-production.up.railway.app/v1/environment/stations/harbor-weather/latest",
+    "request": "GET",
+    "response_mapping": "sensors.outdoor.values and sensors.barometer.values with observed_at, expires_at, age_seconds, status and units",
+    "max_age_seconds": 900
+  },
+  "update": {
+    "cadence": "5 minutes server-side poll; 900s max age",
+    "checked_at": "2026-12-24T03:40:00Z",
+    "on_failure": "Retain last good timestamp and mark stale/unavailable after 900s."
+  }
+}

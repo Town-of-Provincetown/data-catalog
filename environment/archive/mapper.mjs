@@ -37,7 +37,7 @@ export function mapHistoricPayload(
     retrievedAt,
     mode = 'live',
     synthetic = false,
-    edition = '2026-12-15.1',
+    edition = '2026-12-24.1',
     defaultIntervalS = null,
     providerRevisedAt = null,
   } = {}

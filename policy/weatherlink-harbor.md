@@ -62,3 +62,12 @@ The station steward approved publication of one fixed history file, `weather.arc
 - It excludes indoor readings, console health, device identifiers and network details.
 - It does not approve the live feed or later editions. `weather.station-harbor`, `weather.observed-harbor`, `weather.history-harbor` and `weather.summary-harbor` stay candidates.
 - Municipal records requirements and the physical sensor siting are still unverified.
+
+## Live service decision, 2026-12-24 UTC
+
+The station steward approved public release of the live readings and the continuous history. The steward knew that the Davis website Terms of Use restrict republishing. No separate written permission from Davis was obtained.
+
+- The decision covers edition `2026-12-24.1` of `weather.station-harbor`, `weather.observed-harbor` and `weather.history-harbor`.
+- It excludes indoor readings, console health, device identifiers and network details.
+- `weather.summary-harbor` stays a candidate.
+- To stop publication, remove `OBS_WEATHERLINK_SERVICE_STATUS` from the read service. Copies that others made cannot be recalled.

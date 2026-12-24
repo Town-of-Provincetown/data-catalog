@@ -75,6 +75,12 @@
         candidateOnly: true,
       };
     }
+    if (healthEntry && healthEntry.status === "unreachable") {
+      return { badge: "failed", label: "Live readings not available", candidateOnly: false };
+    }
+    if (!healthEntry && stationEntry.api_links && stationEntry.api_links.latest) {
+      return { badge: "unknown", label: "Loading live readings", candidateOnly: false };
+    }
     if (!healthEntry) {
       return { badge: "unknown", label: "Offline / No live health telemetry", candidateOnly: false };
     }
@@ -84,6 +90,9 @@
         label: "Upstream offline — retaining last verified observation",
         candidateOnly: false,
       };
+    }
+    if (healthEntry.status === "missing_data") {
+      return { badge: "failed", label: "Missing data", candidateOnly: false };
     }
     const fresh = evaluateAgeAtReadTime(
       healthEntry.last_observation || healthEntry.source_time,
@@ -100,9 +109,6 @@
     }
     if (healthEntry.status === "partial") {
       return { badge: "stale", label: "Partial sensors online", candidateOnly: false };
-    }
-    if (healthEntry.status === "missing_data") {
-      return { badge: "failed", label: "Missing data", candidateOnly: false };
     }
     return {
       badge: "fresh",
@@ -145,7 +151,53 @@
     return { rows: cleaned, gaps };
   }
 
+  // Fields shown in the live panel, in reading order: [sensor, field, label, unit, decimals].
+  const LIVE_FIELDS = [
+    ["outdoor", "wind_speed_avg_10m_kt", "Wind, 10-minute average", "kn", 0],
+    ["outdoor", "wind_from_deg_true", "Wind from", "", 0],
+    ["outdoor", "wind_gust_kt", "Gust, last 10 minutes", "kn", 0],
+    ["outdoor", "temp_f", "Air temperature", "°F", 1],
+    ["outdoor", "rh_pct", "Humidity", "%", 0],
+    ["outdoor", "dew_point_f", "Dew point", "°F", 1],
+    ["barometer", "bar_absolute_inhg", "Station pressure", "inHg", 2],
+    ["barometer", "bar_trend_inhg_3h", "Pressure change, 3 hours", "inHg", 2],
+    ["outdoor", "rain_rate_in_hr", "Rain rate", "in/hr", 2],
+    ["outdoor", "rain_day_cumulative_in", "Rain today", "in", 2],
+    ["gage_height", "gage_height_ft_navd88", "Water level", "ft NAVD88", 2],
+  ];
+  const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+
+  function formatLatestReadings(payload) {
+    const out = [];
+    const sensors = (payload && payload.sensors) || {};
+    for (const [sensor, field, label, unit, decimals] of LIVE_FIELDS) {
+      const entry = sensors[sensor];
+      const value = entry && entry.values ? entry.values[field] : null;
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      let text = `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+      if (field === "wind_from_deg_true") text = `${COMPASS[Math.round(value / 22.5) % 16]} (${text}° true)`;
+      out.push({ label, text });
+    }
+    return out;
+  }
+
+  // Convert a latest response to the health shape that describeStationState reads.
+  // Use the oldest sensor, so one late sensor makes the station stale.
+  function healthFromLatest(payload) {
+    const entries = Object.values((payload && payload.sensors) || {}).filter((s) => s && s.observed_at);
+    if (!entries.length) return { status: "missing_data", upstream_offline: Boolean(payload && payload.upstream_offline) };
+    const oldest = entries.reduce((a, b) => (Date.parse(a.observed_at) <= Date.parse(b.observed_at) ? a : b));
+    return {
+      status: payload.status,
+      upstream_offline: Boolean(payload.upstream_offline),
+      last_observation: oldest.observed_at,
+      expires_at: oldest.expires_at || null,
+    };
+  }
+
   const exported = {
+    formatLatestReadings,
+    healthFromLatest,
     EASTERN_TZ,
     formatUtcAndEastern,
     evaluateAgeAtReadTime,

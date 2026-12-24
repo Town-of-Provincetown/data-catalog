@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "supplement_id": "v7-weather-harbor-live",
+  "edition": "2026-12-24.1",
+  "base_release": "v1.0.0",
+  "base_index_path": "releases/v1/index.json",
+  "base_index_sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+  "previous_version": null,
+  "publisher_revision": 4,
+  "reviewed_by": "Town of Provincetown Harbormaster, steward decision of 2026-12-24 UTC recorded in policy/weatherlink-harbor.md",
+  "status": "approved",
+  "notes": "Adds the live station service: profile, latest readings and continuous history. Summaries stay a candidate.",
+  "selected_records": [
+    {
+      "id": "weather.station-harbor",
+      "edition": "2026-12-24.1",
+      "owner": "weather",
+      "status": "approved",
+      "sha256": "b4278e13fd81863d249388b5ebed94373e3ddfb2480d217e0a3876acbba5ddc5"
+    },
+    {
+      "id": "weather.observed-harbor",
+      "edition": "2026-12-24.1",
+      "owner": "weather",
+      "status": "approved",
+      "sha256": "946ee0b7e85f8175860dd402b419361bf203ae499516044fc3eb7c2aa17ea3af"
+    },
+    {
+      "id": "weather.history-harbor",
+      "edition": "2026-12-24.1",
+      "owner": "weather",
+      "status": "approved",
+      "sha256": "bf1108886c0d874fe497fe1f7129d6ab1cef953b5ee1ffc9325c163954d6a910"
+    }
+  ]
+}

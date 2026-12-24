@@ -82,3 +82,23 @@ for tides and the [USGS licensing guidance](https://www.usgs.gov/data-management
 with the approved station-specific record for USGS. Credit agencies, identify
 Town transformations, retain provisional status and exclude unapproved
 fields, third-party content and marks. No agency endorsement is implied.
+
+## Reviewed December 21–23 release
+
+The [agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76)
+identifies three completed UTC days. Verify its SHA-256 against the final path
+segment. Fetch each day by replacing that segment with the daily digest.
+Verify length and digest before reading. These files never enter the publication
+index. A missing day or sample is unavailable. Metadata including freshness,
+reference time and expiry describes the original retrieval window. Each daily
+file preserves the original input digest, source URLs, attribution and quality.
+The Town split the responses at UTC midnight without interpolating observations.
+No new use of the rolling model inventory is authorized here.
+
+Run `python -B -m forecast.agency_release /path/to/reviewed/files` on the
+two approved station objects to reproduce the index. Only after approval,
+supply the archive writer environment and append `--publish`. The existing
+create-only writer verifies the recovery copy before writing the primary.
+No live release pointers change. A correction requires a new reviewed digest.
+For recovery revalidate both copies and revert the consuming client to its
+previous revision without removing evidence. See the [policy](../../policy/forecast-history.md).

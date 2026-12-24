@@ -99,7 +99,7 @@ Path security is evaluated on the **true unnormalized raw HTTP request target** 
 | Explicit wildcard mode (`MAPS_ALLOWED_ORIGINS=*`) | `*` | `Accept-Ranges, Content-Length, Content-Range, ETag` | Same preflight headers with `*` | *(not required)* |
 | Forbidden (`403`) or disallowed method (`405`) | *(omitted)* | *(omitted)* | `403` / `405` | `Origin` (allowlist mode) |
 
-`Access-Control-Allow-Credentials` is **never** emitted. When `MAPS_ALLOWED_ORIGINS` is unset, `DeliveryConfig` defaults to `https://town-of-provincetown.github.io` in `production` and `https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*` in non-production. The deployed Railway IaC (`deploy/railway/maps/.railway/railway.ts`) explicitly sets `MAPS_ALLOWED_ORIGINS=*`. The service holds only published public files, accepts only `GET`, `HEAD` and `OPTIONS`, and sends no credentials, so any website may read it. This lets PierKeeper, its preview sites and other organizations' maps use the layers.
+`Access-Control-Allow-Credentials` is **never** emitted. When `MAPS_ALLOWED_ORIGINS` is unset, `DeliveryConfig` defaults to `https://town-of-provincetown.github.io` in `production` and `https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*` in non-production. The deployed Railway IaC (`deploy/railway/maps/.railway/railway.ts`) explicitly sets `MAPS_ALLOWED_ORIGINS` to the catalog's own pages, local development and PierKeeper (production, staging, development and the preview site under review). Browsers on other websites (`https://evil.example`) and spoofed hostnames (`http://localhost.evil.com`) are refused. This list controls browsers only. A script that sends no `Origin` can still download the files, so the list does not cap the cost of traffic. Set a Railway usage alert to see unusual traffic. A Railway hard limit stops every service of the workspace when it is reached.
 
 ---
 
@@ -126,7 +126,7 @@ Verified locally via `python3.12 -B -W error::ResourceWarning -m deploy.railway.
 
 1. Confirm `map-published` read-only credentials exist in Railway project `data-catalog` (`production`) — already minted in `#189` (see `docs/operations/maps-storage.md`).
 2. Confirm `deploy/railway/maps/.railway/railway.ts` keeps `export const partial = "maps";` so `catalog-candidates` and PR `#179` workers are never modified.
-3. Deploy `maps-delivery` from `deploy/railway/maps/Dockerfile` with `healthcheckPath: /healthz`, `MAPS_ENV=production`, `MAPS_ALLOWED_ORIGINS=*`, `MAPS_SOCKET_TIMEOUT_SECONDS=30.0`, and `MAPS_PUBLISHED_*` bound exclusively to `${{map-published.READ_ONLY_*}}`.
+3. Deploy `maps-delivery` from `deploy/railway/maps/Dockerfile` with `healthcheckPath: /healthz`, `MAPS_ENV=production`, `MAPS_ALLOWED_ORIGINS` from `railway.ts`, `MAPS_SOCKET_TIMEOUT_SECONDS=30.0`, and `MAPS_PUBLISHED_*` bound exclusively to `${{map-published.READ_ONLY_*}}`.
 4. Run the live HTTPS smoke suite against the deployed Railway URL:
    ```bash
    python3.12 -B -W error::ResourceWarning -m deploy.railway.maps.smoke_test \
@@ -169,7 +169,7 @@ Executed under Owner Decisions **Q1a** & **Q3a** (`2026-12-16`) against Railway 
   - `MAPS_PUBLISHED_REGION` = `${{map-published.REGION}}` (`iad`)
   - `MAPS_S3_ADDRESSING_STYLE` = `virtual`
   - `MAPS_ENV` = `production`
-  - `MAPS_ALLOWED_ORIGINS` = `*`
+  - `MAPS_ALLOWED_ORIGINS` = `https://town-of-provincetown.github.io,http://127.0.0.1:*,http://localhost:*,https://pierkeeper.com,https://staging.pierkeeper.com,https://dev.pierkeeper.com,https://web-pierkeeper-pr-862.up.railway.app`
   - `MAPS_PUBLIC_BASE_URL` = `https://maps-delivery-production.up.railway.app`
   - `MAPS_SOCKET_TIMEOUT_SECONDS` = `30.0`
 - **Zero Non-Published Credentials:** `0` `MAPS_CANDIDATES_*` variables and `0` `MAPS_RESTRICTED_*` variables exist on `maps-delivery`.

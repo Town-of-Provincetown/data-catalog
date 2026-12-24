@@ -47,8 +47,17 @@ export default defineRailway((ctx) => {
       MAPS_PUBLISHED_ACCESS_KEY_ID: "${{map-published.READ_ONLY_ACCESS_KEY_ID}}",
       MAPS_PUBLISHED_SECRET_ACCESS_KEY: "${{map-published.READ_ONLY_SECRET_ACCESS_KEY}}",
       MAPS_S3_ADDRESSING_STYLE: "virtual",
-      // Public read-only files with no cookies: any website may read them, as any person can.
-      MAPS_ALLOWED_ORIGINS: "*",
+      // Only the catalog's own pages, local development and PierKeeper. Remove the
+      // pr-862 preview site when that pull request closes.
+      MAPS_ALLOWED_ORIGINS: [
+        "https://town-of-provincetown.github.io",
+        "http://127.0.0.1:*",
+        "http://localhost:*",
+        "https://pierkeeper.com",
+        "https://staging.pierkeeper.com",
+        "https://dev.pierkeeper.com",
+        "https://web-pierkeeper-pr-862.up.railway.app",
+      ].join(","),
       MAPS_PUBLIC_BASE_URL: preserve(),
       MAPS_SOCKET_TIMEOUT_SECONDS: "30.0",
     },

@@ -151,13 +151,15 @@ def series(config, url, doc, start, end, horizon, now):
     return result
 
 
-def capture(*, get=fetch, now=None, day=None):
-    """Read two hours of observations and 72 h of guidance, or a completed UTC day."""
+def capture(*, get=fetch, now=None, day=None, days=1):
+    """Read two hours of observations and 72 h of guidance, or up to two completed UTC days."""
+    if type(days) is not int or days not in (1, 2) or (day is None and days != 1):
+        raise ValueError("Invalid historical window")
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     start, end, horizon = now - timedelta(hours=2), now, now + timedelta(hours=72)
     if day is not None:
         start = datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc)
-        end = horizon = start + timedelta(days=1)
+        end = horizon = start + timedelta(days=days)
         if end > now:
             raise ValueError('Incomplete UTC day')
     urls = requests(start, end, horizon)

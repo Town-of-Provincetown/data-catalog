@@ -1,0 +1,104 @@
+# Historical evidence for Forecast #250
+
+Agency backfill can establish observations, later revisions and computed tide
+predictions. It cannot establish which files were visible to staff at the time.
+Reserve as-published playback for independently verified release artifacts with
+their own immutable indexes. An issuance time identifies the forecast version,
+while acquisition time identifies when the archive obtained it.
+
+## Local verification
+
+From a clean Catalog checkout with the station capture module installed, supply
+a staging directory outside Git. Neither invocation modifies storage services.
+
+```sh
+python -B -m forecast.history_backfill --day 2026-12-21 --days 2 /tmp/forecast-review
+python -B -m forecast.history_backfill --models /tmp/forecast-review
+python -B -m unittest discover -s tests/forecast -p 'test_history*.py'
+```
+
+The date selects one completed UTC day by default. Use `--days 2` to cover
+two adjacent completed UTC days in one request per source. Each interval
+excludes the following midnight. The two-day bound keeps six-minute gauge
+series within the 500-record request. Further imports require a separate
+request after the provider polling interval.
+The station command produces two content-addressed files. Verify the original
+bytes against their SHA-256 filenames. The report identifies the station file
+and counts non-null values per series. It lists daily first and last
+valid samples, rejected values and longest spacing between valid samples.
+These spacings describe the returned samples only. They exclude leading
+and trailing gaps and do not establish expected cadence. Both files carry
+`source: agency-backfill` and `publication_verified: false`. The station file
+wraps the approved series under `series` to prevent accidental substitution
+for a published station capture. Preserve source timestamps,
+station identifiers, quality, datum, attribution and corrections as separate
+revisions. The status describes freshness when captured. Use only explicit
+sample times for history. Missing or rejected values remain gaps. A missing
+series may reflect a timeout, rate limit, incomplete page or unsupported day.
+Do not publish these files as verified releases.
+
+Use the [signed-out evidence and approved fields](stations.md) and the
+[USGS reconciliation procedure](../observations/usgs-backfill.md) for
+longer imports. This bounded probe rejects a USGS next page. The full importer
+tracks provisional values, supersession and withdrawals. Historical tide
+predictions are recalculated from the requested date. They do not establish
+observed levels. NWPS supplies one current forecast issuance and rolling
+observations. Pre-issue steps are excluded. Airport wind samples require
+verified speed and preserve unreported gusts as missing. Do not repeatedly
+query rolling windows for earlier unavailable forecasts. Respect station
+polling intervals and rate limits.
+
+The model command validates the rolling index, current and retained predecessor
+manifests, exact subset byte counts and hashes across all five extents, and the
+current and previous spatial pack checksums. It records identifiers and digests
+only. It rejects a changed index or spatial pointer during the scan. This is
+a point-in-time inventory. It does not extend the rolling retention window or
+certify redistribution of an entire run. Recover earlier releases from retained
+and authenticated publication artifacts and apply the model rights checks
+before importing anything.
+
+## Signed-out sample
+
+On Dec 24, 2026 at 02:45 UTC, the Dec 21 and 22 UTC days each yielded
+240 six-minute samples per series for PVHM3 observations, USGS observations
+and tide predictions. The airport had 98 and 105 verified speed readings,
+with 20 and 28 unavailable or rejected speeds, respectively. The longest
+intervals between verified speeds were 77 and 105 minutes. No original
+forecast step for either day was present in the rolling agency response.
+
+On Dec 24, 2026 at 01:49 UTC the Dec 23 UTC day yielded 240 PVHM3 water
+observations, two valid steps from the 21:06 UTC forecast issuance, 240
+astronomical predictions, 240 USGS samples and 105 verified KPVC wind reports.
+The public index exposed six runs per dataset, 66 in total. All 330 subset
+hashes and six spatial pack hashes matched. DWD GWAM ran from Dec 21 00Z
+through Dec 23 12Z. The other ten datasets ran from Dec 22 12Z through
+Dec 23 18Z. These bounds do not imply continuous availability.
+
+## Attribution
+
+Use the [NWS policy](https://www.weather.gov/disclaimer) for NWPS and KPVC,
+the [CO-OPS notice](https://www.tidesandcurrents.noaa.gov/disclaimers.html)
+for tides and the [USGS licensing guidance](https://www.usgs.gov/data-management/data-licensing)
+with the approved station-specific record for USGS. Credit agencies, identify
+Town transformations, retain provisional status and exclude unapproved
+fields, third-party content and marks. No agency endorsement is implied.
+
+## Reviewed December 21–23 release
+
+The [agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76)
+identifies three completed UTC days. Verify its SHA-256 against the final path
+segment. Fetch each day by replacing that segment with the daily digest.
+Verify length and digest before reading. These files never enter the publication
+index. A missing day or sample is unavailable. Metadata including freshness,
+reference time and expiry describes the original retrieval window. Each daily
+file preserves the original input digest, source URLs, attribution and quality.
+The Town split the responses at UTC midnight without interpolating observations.
+No new use of the rolling model inventory is authorized here.
+
+Run `python -B -m forecast.agency_release /path/to/reviewed/files` on the
+two approved station objects to reproduce the index. Only after approval,
+supply the archive writer environment and append `--publish`. The existing
+create-only writer verifies the recovery copy before writing the primary.
+No live release pointers change. A correction requires a new reviewed digest.
+For recovery revalidate both copies and revert the consuming client to its
+previous revision without removing evidence. See the [policy](../../policy/forecast-history.md).

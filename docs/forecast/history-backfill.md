@@ -107,8 +107,23 @@ UTC to the next midnight (exclusive), setting the horizon to that end time.
 Use `forecast.history_backfill.station_report` to write one input per day.
 Later agency responses may contain revisions.
 
-The [agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/a57b69162111d4ecb972c4f55e14c63aa14237fb269d2eacc884932635901189)
-identifies ten completed UTC days. Verify its SHA-256 against the final path
+## Reviewed December 7–23 release
+
+This extension preserves the ten daily objects in the
+[December 14–23 index](https://forecast-history-reader-production.up.railway.app/v1/objects/a57b69162111d4ecb972c4f55e14c63aa14237fb269d2eacc884932635901189).
+For December 7 through 13 UTC, the Town reused the December 24 NWPS
+response above and queried USGS, CO-OPS and KPVC once each on December 24.
+Midnight December 14 was the exclusive cutoff. The USGS response had
+1,681 records and no next page at a limit of 2,000. CO-OPS returned
+1,920 predictions including December 14. Use the same daily extraction
+as above, with the retrieval time of each original response.
+
+Each new day contains 240 PVHM3 readings, 240 USGS readings and 240 tide
+predictions. The KPVC response had no airport observations for this period.
+The NWPS issuance had no forecast steps for these dates. Those gaps remain.
+
+The [agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/a323d734362fdd5a68b5060b7da03ac3aa8e0973bc83e4c248750766f3c5276e)
+identifies seventeen completed UTC days. Verify its SHA-256 against the final path
 segment. Fetch each day by replacing that segment with the daily digest.
 Verify length and digest before reading. These files never enter the publication
 index. A missing day or sample is unavailable. Metadata including freshness,
@@ -118,7 +133,7 @@ The Town split the responses at UTC midnight without interpolating observations.
 No new use of the rolling model inventory is authorized here.
 
 Run `python -B -m forecast.agency_release /path/to/reviewed/files` on the
-nine approved station objects to reproduce the index. Only after approval,
+sixteen approved station objects to reproduce the index. Only after approval,
 supply the archive writer environment and append `--publish`. The existing
 create-only writer verifies the recovery copy before writing the primary.
 No live release pointers change. A correction requires a new reviewed digest.

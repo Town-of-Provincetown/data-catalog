@@ -41,6 +41,8 @@ body.in-woodblock {
   font-size: 19px;
 }
 #discovery {
+  --catalog-gutter: 4%;
+
   a,
   button {
     color: inherit;
@@ -73,7 +75,7 @@ body.in-woodblock {
   }
   nav {
     gap: 32px;
-    padding: 0 4%;
+    padding-inline: var(--catalog-gutter);
     height: 54px;
     overflow: auto;
     border-bottom: 1px solid var(--line);
@@ -93,9 +95,7 @@ body.in-woodblock {
     font-weight: 650;
   }
   .content {
-    width: 92%;
-    max-width: 1440px;
-    margin: 26px auto 40px;
+    margin: 26px var(--catalog-gutter) 40px;
   }
   h1,
   h2,

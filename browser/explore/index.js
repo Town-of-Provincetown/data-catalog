@@ -33,6 +33,35 @@ const hasUnit = (d, code) =>
 const searchBox = (label) =>
   `<label class="finder">${lens}<input type="search" aria-label="${esc(label)}" placeholder="${esc(label)}"></label>`;
 
+// The same-origin shell sizes its switcher using the platform's fonts.
+// Measure the visible icon edge on desktop, keeping the CSS gutter elsewhere.
+function alignWithHeader(root) {
+  const frame = window.frameElement;
+  const logo = frame?.ownerDocument.querySelector(
+    '#page .tool-logo[src$="data-catalog.svg"]',
+  );
+  if (!logo) return;
+  const update = () => {
+    const box = logo.getBoundingClientRect();
+    // The mark starts at x=66 in the 360-unit data-catalog.svg viewBox.
+    const inset =
+      box.left + box.width * (66 / 360) - frame.getBoundingClientRect().left;
+    if (innerWidth > 1110 && box.width && inset > 0) {
+      root.style.setProperty("--catalog-gutter", Math.round(inset) + "px");
+    } else {
+      root.style.removeProperty("--catalog-gutter");
+    }
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(logo);
+  observer.observe(frame);
+  observer.observe(logo.closest(".location") || logo);
+  window.addEventListener("pagehide", () => observer.disconnect(), {
+    once: true,
+  });
+  update();
+}
+
 export function mount({
   state,
   getHealthStatus,
@@ -429,6 +458,7 @@ export function mount({
   css.href = new URL("./styles.css", import.meta.url);
   document.head.append(css);
   document.body.append(root, dialog);
+  alignWithHeader(root);
   dialog.append(detailContent);
   document.body.classList.add("in-woodblock");
   window.addEventListener("hashchange", () => {

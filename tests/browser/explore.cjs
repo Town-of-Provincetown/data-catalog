@@ -14,7 +14,7 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
     await p.goto(base);
     await p.locator("#catalog-list li").first().waitFor();
     assert.equal(await p.locator("#discovery").count(), 0);
-    for (const width of [1440, 390, 320]) {
+    for (const width of [2168, 1440, 390, 320]) {
       await p.setViewportSize({ width, height: 850 });
       await p.goto(base + "?embed=woodblock&layout=v1");
       const root = p.locator("#discovery");
@@ -27,6 +27,14 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
           p.url() + " overflows " + width,
         );
       await fits();
+      const tab = await root.locator("nav a").first().boundingBox();
+      for (const selector of ["h1", ".split h2", ".panel"]) {
+        const box = await root.locator(selector).first().boundingBox();
+        assert(
+          Math.abs(box.x - tab.x) < 1,
+          selector + " misaligned at " + width,
+        );
+      }
       assert.equal(await root.locator(".panel").count(), 9);
       assert.equal(await root.locator(".type-list a").count(), 9);
       const rows = root.locator("[data-record]");

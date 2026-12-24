@@ -114,4 +114,4 @@ process, tombstones for removed intervals, restoration verification and a
 retirement audit before enabling any write or deletion. Keep protected holds
 and recovery copies independent of the live publisher. The approved policy above supersedes this proposal.
 
-See [separately retrieved agency records](history-backfill.md) for December 21–23 UTC.
+See [separately retrieved agency records](history-backfill.md) for December 14–23 UTC.

@@ -83,10 +83,32 @@ with the approved station-specific record for USGS. Credit agencies, identify
 Town transformations, retain provisional status and exclude unapproved
 fields, third-party content and marks. No agency endorsement is implied.
 
-## Reviewed December 21–23 release
+## Reviewed December 14–23 release
 
-The [agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76)
-identifies three completed UTC days. Verify its SHA-256 against the final path
+The December 24 extension preserves all three daily digests in the
+[December 21–23 index](https://forecast-history-reader-production.up.railway.app/v1/objects/23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76).
+The Town retrieved December 14–20 observations in batches to limit calls.
+One USGS page returned 1,681 records with a limit of 2,000 and no next page.
+One CO-OPS query covered December 14 through 21 inclusive. Both series
+yielded 1,680 six-minute values after excluding December 21. One rolling
+NWPS response provided 1,664 PVHM3 readings. December 17 has gaps between
+19:24 and 19:42 UTC and between 19:54 and 21:24 UTC. There were no forecast
+steps for these seven days in the current issuance.
+
+KPVC returned the same 134 reports for December 14–17 and December 16–17,
+starting December 17 at 02:56 UTC. The separate December 14–15 request
+returned no reports. Winds before the first sample remain unavailable.
+The Town used the December 14–15, 16–17 and 18–20 responses, spacing calls
+at least five minutes apart. Across the seven days, the Town
+retained 430 verified speeds and left 55 unverified or missing speeds
+unavailable. For each day and each source, use the original retrieval time,
+query URL and response with `forecast.history_stations.series` from midnight
+UTC to the next midnight (exclusive), setting the horizon to that end time.
+Use `forecast.history_backfill.station_report` to write one input per day.
+Later agency responses may contain revisions.
+
+The [agency index](https://forecast-history-reader-production.up.railway.app/v1/objects/a57b69162111d4ecb972c4f55e14c63aa14237fb269d2eacc884932635901189)
+identifies ten completed UTC days. Verify its SHA-256 against the final path
 segment. Fetch each day by replacing that segment with the daily digest.
 Verify length and digest before reading. These files never enter the publication
 index. A missing day or sample is unavailable. Metadata including freshness,
@@ -96,7 +118,7 @@ The Town split the responses at UTC midnight without interpolating observations.
 No new use of the rolling model inventory is authorized here.
 
 Run `python -B -m forecast.agency_release /path/to/reviewed/files` on the
-two approved station objects to reproduce the index. Only after approval,
+nine approved station objects to reproduce the index. Only after approval,
 supply the archive writer environment and append `--publish`. The existing
 create-only writer verifies the recovery copy before writing the primary.
 No live release pointers change. A correction requires a new reviewed digest.

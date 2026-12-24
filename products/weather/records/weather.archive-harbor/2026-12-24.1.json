@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "weather.archive-harbor",
+  "edition": "2026-12-24.1",
+  "title": "Provincetown Harbor Weather Station history, June 7 to December 24, 2026 UTC",
+  "owner": "weather",
+  "steward": "Town of Provincetown Harbormaster",
+  "provider": "Town of Provincetown via Davis WeatherLink",
+  "source_key": "weatherlink-harbor-archive-snapshot",
+  "citation": "Town of Provincetown Harbormaster, Provincetown Harbor Weather Station archive, retrieved from the Davis WeatherLink v2 historic API on 2026-12-24 UTC.",
+  "vintage": "Barometer 2026-06-07T18:45:00Z to 2026-12-24T02:00:00Z. Outdoor sensors 2026-07-15T19:45:00Z to 2026-12-24T02:00:00Z.",
+  "retrieved_at": "2026-12-24T02:06:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": [
+    "weather"
+  ],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Read the archive in windows of at most 24 hours. Mapped the provider fields with environment/archive/mapper.mjs, including the WeatherLink Console field names added in pull request 257. Converted wind from mph to knots and pressure from inHg to hPa. Joined the outdoor and barometer sensors on the interval-end time. Removed indoor readings, console health, device identifiers and network details. No values were filled or corrected. This fixed file is separate from the candidate service interface weather.history-harbor.",
+  "quality": "17,735 rows. 17,735 have pressure and 15,481 have outdoor readings. No records exist between 2026-07-01T03:15:00Z and 2026-07-01T13:00:00Z, or between 2026-07-01T15:45:00Z and 2026-07-15T19:45:00Z. Two gaps of 30 minutes occur on 2026-06-24 and 2026-07-17. Most intervals are 900 seconds. Shorter intervals keep their own length. Humidity is missing from 76 outdoor rows and dew point from 78. The station has no solar or UV readings. Sea-level pressure equals absolute pressure because the station elevation is set to zero, so pressure is not reduced to sea level. Total rain of 18.86 in, December rain of 1.89 in and five spot-checked intervals match the WeatherLink dashboard. The sensor siting and calibration are not verified. Not for navigation or safety decisions.",
+  "rights": {
+    "access": "public",
+    "license": "Published by decision of the Town station steward. No separate provider license was obtained.",
+    "evidence": "Steward decision of 2026-12-24 UTC for this snapshot, recorded in policy/weatherlink-harbor.md. It follows the public access decision in issue 131.",
+    "attribution": "Town of Provincetown via Davis WeatherLink",
+    "redistribution": "permitted",
+    "cache": "Fixed file. Keep the edition and checksum with any copy.",
+    "fields": [
+      "observed_at",
+      "outdoor_interval_s",
+      "barometer_interval_s",
+      "wind_speed_kt",
+      "wind_gust_kt",
+      "wind_from_deg_true",
+      "wind_gust_from_deg_true",
+      "temp_f",
+      "temp_hi_f",
+      "temp_lo_f",
+      "rh_pct",
+      "dew_point_f",
+      "rain_rate_in_hr",
+      "rain_in",
+      "bar_sea_level_inhg",
+      "bar_sea_level_hpa",
+      "bar_absolute_inhg"
+    ],
+    "review": "approved"
+  },
+  "spatial": {
+    "native_crs": "EPSG:4326",
+    "working_crs": "EPSG:2249",
+    "axes": "longitude, latitude",
+    "horizontal_units": "degree",
+    "geometry": "Point",
+    "bbox_wgs84": [
+      -70.184,
+      42.048,
+      -70.18,
+      42.051
+    ],
+    "vertical": "none",
+    "resolution": "Single station, interval-end archive, normally 15 minutes",
+    "nodata": "Empty CSV cell",
+    "uncertainty": "General harbor extent only. The exact sensor position and height are not verified."
+  },
+  "time": {
+    "meaning": "observation",
+    "basis": "observed_at is the UTC end of each interval. Averages, highs, lows and rain cover the interval before it.",
+    "observed_at": "2026-12-24T02:00:00Z",
+    "valid_from": "2026-06-07T18:45:00Z",
+    "valid_to": "2026-12-24T02:00:00Z"
+  },
+  "distribution": {
+    "kind": "file",
+    "path": "data/harbor-weather-history-2026-12-24.csv",
+    "format": "csv",
+    "sha256": "86cc423c96653b9a0083fef44ff9c8ab49165a49cf249d3970fd18e3a1fb449e"
+  },
+  "update": {
+    "cadence": "none, fixed snapshot",
+    "checked_at": "2026-12-24T02:06:00Z",
+    "on_failure": "Keep this edition. Publish later history as a new edition."
+  }
+}

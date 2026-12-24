@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +103,17 @@ def load_supplement(path: Path) -> dict[str, Any]:
     return data
 
 
+def _publication(selected: Catalog) -> None:
+    """Check the selected records and every other edition in the checkout.
+
+    The file scan covers the whole checkout. A selection that leaves out an edition
+    must still recognise the file which that edition registers.
+    """
+    records = {identity(r): r for r in Catalog.read(selected.root).records}
+    records.update({identity(r): r for r in selected.records})
+    publication(replace(selected, records=list(records.values())))
+
+
 def _catalog_from_frozen_base(base_index: dict[str, Any], working_root: Path) -> Catalog:
     records = sorted(base_index["records"], key=identity)
     manifests = dict(base_index.get("dependencies") or {})
@@ -139,7 +151,7 @@ def build_frozen_subset(
     frozen_catalog = Catalog(working_root, frozen_records, frozen_manifests, full_catalog.expected)
     integrity(frozen_catalog)
     geospatial(frozen_catalog)
-    publication(frozen_catalog)
+    _publication(frozen_catalog)
     return frozen_catalog.outputs()
 
 
@@ -281,7 +293,7 @@ def resolve_supplements(
     )
     integrity(resolved_catalog)
     geospatial(resolved_catalog)
-    publication(resolved_catalog)
+    _publication(resolved_catalog)
 
     resolved_index = {
         "schema_version": 1,

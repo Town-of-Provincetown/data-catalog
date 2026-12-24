@@ -40,6 +40,8 @@ Run a single dataset check manually:
 python -m scripts.health.check_sources --dataset water.observed
 ```
 
+The published site includes the reviewed [harbor weather history](../releases/supplements/v6-weather-harbor-archive/2026-12-24.1.json). `scripts/verify-preview.sh` selects it.
+
 ## Scheduled Checks & Manual Rerun
 
 - **GitHub Pages Deploy**: `.github/workflows/catalog-pages.yml` builds, verifies, stages, and deploys `browser/` to GitHub Pages on push to `production` or via `workflow_dispatch`. It is the sole workflow permitted to publish to GitHub Pages.

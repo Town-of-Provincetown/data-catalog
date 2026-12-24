@@ -1,0 +1,67 @@
+# Historical evidence for Forecast #250
+
+Agency backfill can establish observations, later revisions and computed tide
+predictions. It cannot establish which files were visible to staff at the time.
+Reserve as-published playback for independently verified release artifacts with
+their own immutable indexes. An issuance time identifies the forecast version,
+while acquisition time identifies when the archive obtained it.
+
+## Local verification
+
+From a clean Catalog checkout with the station capture module installed, supply
+a staging directory outside Git. Neither invocation modifies storage services.
+
+```sh
+python -B -m forecast.history_backfill --day 2026-12-23 /tmp/forecast-review
+python -B -m forecast.history_backfill --models /tmp/forecast-review
+python -B -m unittest discover -s tests/forecast -p 'test_history*.py'
+```
+
+The date selects one completed UTC day, half-open at the next midnight.
+The station command produces two content-addressed files. Verify the original
+bytes against their SHA-256 filenames. The report identifies the station file
+and the counts of non-null values per series. Preserve source timestamps,
+station identifiers, quality, datum, attribution and corrections as separate
+revisions. The status describes freshness when captured. Use only explicit
+sample times for history. Missing or rejected values remain gaps. A missing
+series may reflect a timeout, rate limit, incomplete page or unsupported day.
+Do not publish these files as verified releases.
+
+Use the [signed-out evidence and approved fields](stations.md) and the
+[USGS reconciliation procedure](../observations/usgs-backfill.md) for
+longer imports. This bounded probe rejects a USGS next page. The full importer
+tracks provisional values, supersession and withdrawals. Historical tide
+predictions are recalculated from the requested date. They do not establish
+observed levels. NWPS supplies one current forecast issuance and rolling
+observations. Pre-issue steps are excluded. Airport wind samples require
+verified speed and preserve unreported gusts as missing. Do not repeatedly
+query rolling windows for earlier unavailable forecasts. Respect station
+polling intervals and rate limits.
+
+The model command validates the rolling index, current and retained predecessor
+manifests, exact subset byte counts and hashes across all five extents, and the
+current and previous spatial pack checksums. It records identifiers and digests
+only. It rejects a changed index or spatial pointer during the scan. This is
+a point-in-time inventory. It does not extend the rolling retention window or
+certify redistribution of an entire run. Recover earlier releases from retained
+and authenticated publication artifacts and apply the model rights checks
+before importing anything.
+
+## Signed-out sample
+
+On Dec 24, 2026 at 01:49 UTC the Dec 23 UTC day yielded 240 PVHM3 water
+observations, two valid steps from the 21:06 UTC forecast issuance, 240
+astronomical predictions, 240 USGS samples and 105 verified KPVC wind reports.
+The public index exposed six runs per dataset, 66 in total. All 330 subset
+hashes and six spatial pack hashes matched. DWD GWAM ran from Dec 21 00Z
+through Dec 23 12Z. The other ten datasets ran from Dec 22 12Z through
+Dec 23 18Z. These bounds do not imply continuous availability.
+
+## Attribution
+
+Use the [NWS policy](https://www.weather.gov/disclaimer) for NWPS and KPVC,
+the [CO-OPS notice](https://www.tidesandcurrents.noaa.gov/disclaimers.html)
+for tides and the [USGS licensing guidance](https://www.usgs.gov/data-management/data-licensing)
+with the approved station-specific record for USGS. Credit agencies, identify
+Town transformations, retain provisional status and exclude unapproved
+fields, third-party content and marks. No agency endorsement is implied.

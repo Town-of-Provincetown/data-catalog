@@ -384,13 +384,20 @@
     }
   }
 
+  let explorerDialog;
   function openDetailPane() {
+    if (explorerDialog) {
+      explorerDialog.showModal();
+      explorerDialog.scrollTop = 0;
+      explorerDialog.querySelector("button")?.focus();
+    }
     els.detailEmpty.hidden = true;
     els.detailContent.hidden = false;
     els.detailPane.classList.add("is-open-mobile");
   }
 
   function closeDetailPane() {
+    explorerDialog?.close();
     els.detailPane.classList.remove("is-open-mobile");
   }
 
@@ -942,6 +949,19 @@
     initFilterOptions();
     renderSummary();
     renderList();
+
+    const query = new URLSearchParams(location.search);
+    if (query.get("embed") === "woodblock" && query.get("layout") === "v1") {
+      try {
+        const { mount } = await import("./explore/index.js");
+        explorerDialog = mount({
+          state, getHealthStatus, selectDataset, selectTool, selectStation,
+          detailContent: els.detailContent,
+        });
+      } catch (error) {
+        console.error("Could not load Explore. Keeping the standalone catalog.", error);
+      }
+    }
   }
 
   init();

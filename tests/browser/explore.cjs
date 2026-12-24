@@ -1,0 +1,99 @@
+// Serve browser/ at TEST_ORIGIN (or set TEST_ORIGIN to its subdirectory).
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
+(async () => {
+  const b = await chromium.launch({
+    executablePath: process.env.CHROMIUM_EXECUTABLE,
+  });
+  try {
+    const p = await b.newPage();
+    const errors = [];
+    p.on("pageerror", (error) => errors.push(error.message));
+    p.setDefaultTimeout(4500);
+    await p.goto(base);
+    await p.locator("#catalog-list li").first().waitFor();
+    assert.equal(await p.locator("#discovery").count(), 0);
+    for (const width of [1440, 390, 320]) {
+      await p.setViewportSize({ width, height: 850 });
+      await p.goto(base + "?embed=woodblock&layout=v1");
+      const root = p.locator("#discovery");
+      await root.locator(".tiles").waitFor();
+      const fits = async () =>
+        assert(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          p.url() + " overflows " + width,
+        );
+      await fits();
+      assert.equal(await root.locator(".panel").count(), 9);
+      assert.equal(await root.locator(".type-list a").count(), 9);
+      const rows = root.locator("[data-record]");
+      const nav = async (name) => {
+        await root.locator("nav").getByText(name, { exact: true }).click();
+        await root
+          .locator("nav [aria-current]")
+          .filter({ hasText: name })
+          .waitFor();
+      };
+      await root.getByText("Weather & Ocean", { exact: true }).click();
+      await rows.first().waitFor();
+      await fits();
+      if (width < 801) await root.locator(".drawer>summary").click();
+      await root.locator('[value="NOAA"]').check();
+      await root.locator('[value="Observations"]').check();
+      assert.equal(await rows.count(), 2);
+      await root.locator("#clear").click();
+      await root.locator(".line a").filter({ hasText: "NOAA" }).first().click();
+      await root.locator(".hero").waitFor();
+      await fits();
+      assert.equal(await rows.count(), 8);
+      assert(!(await root.innerText()).includes("${"));
+      if (width < 801) await root.locator(".drawer>summary").click();
+      await root.locator('[data-unit="0"]').click();
+      assert.equal(await rows.count(), 4);
+      await root.locator('[data-view="1"]').click();
+      assert.equal(await root.locator(".station").count(), 3);
+      await root.locator('[data-view="2"]').click();
+      await root.locator("[data-tool]").first().click();
+      await p.locator("dialog[open]").waitFor();
+      await p.keyboard.press("Escape");
+      await root.locator('[data-view="3"]').click();
+      await fits();
+      await nav("Providers");
+      await root.locator(".directory").waitFor();
+      await root.getByText("MassGIS", { exact: false }).first().click();
+      await root.locator(".hero").waitFor();
+      await fits();
+      await nav("Tools");
+      assert.equal(await root.locator("[data-tool]").count(), 30);
+      await nav("Stations");
+      await root.locator(".station").first().waitFor();
+      await fits();
+      await nav("Explore");
+      await root.getByText("Map layers", { exact: true }).click();
+      await rows.first().waitFor();
+      assert(await root.locator('[value="Map layers"]').isChecked());
+      await nav("Datasets");
+      for (const id of ["property.buildings", "demo.bids", "demo.tide-surge"]) {
+        await root.locator("input[type=search]").fill(id);
+        await rows.first().click();
+        await p.locator("dialog figure").waitFor();
+        await p.locator("dialog .btn-secondary").first().click();
+      }
+      await nav("Explore");
+      await root.locator("input").fill("PVHM3");
+      await root.locator("form button").click();
+      await rows.first().waitFor();
+      assert.equal(await rows.count(), 3);
+      console.log("Explore passed at", width);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

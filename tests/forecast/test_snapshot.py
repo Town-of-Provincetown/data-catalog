@@ -481,6 +481,7 @@ class ForecastSnapshotTests(unittest.TestCase):
                     "PAGES_WAIT_INTERVAL": "0",
                     "PAGES_VERIFY_RETRIES": "1",
                     "PAGES_VERIFY_DELAY": "0",
+                    "PAGES_SETTLE_SECONDS": "0",
                 })
                 script = str(ROOT / "scripts" / "catalog-pages.sh")
                 try:
@@ -599,6 +600,7 @@ class ForecastSnapshotTests(unittest.TestCase):
                     "GITHUB_OUTPUT": str(out_file),
                     "PAGES_VERIFY_RETRIES": "1",
                     "PAGES_VERIFY_DELAY": "0",
+                    "PAGES_SETTLE_SECONDS": "0",
                 })
                 script = str(ROOT / "scripts" / "catalog-pages.sh")
                 try:
@@ -751,6 +753,7 @@ class ForecastSnapshotTests(unittest.TestCase):
                     "GITHUB_RUN_ATTEMPT": "1",
                     "PAGES_VERIFY_RETRIES": "1",
                     "PAGES_VERIFY_DELAY": "0",
+                    "PAGES_SETTLE_SECONDS": "0",
                 })
                 script = str(ROOT / "scripts" / "catalog-pages.sh")
                 try:
@@ -839,8 +842,8 @@ class ProductionHealthTests(unittest.TestCase):
     def run_probe(self, reports, markers=None, indexes=None, pointers=None):
         replies = {
             pages_snapshot.HEALTH: iter(reports),
-            'publication.txt': iter(markers or [b'42-production'] * 20),
-            'index.html': iter(indexes or [b'index'] * 2),
+            'publication.txt': iter(markers or [b'42-production'] * 300),
+            'index.html': iter(indexes or [b'index'] * 3),
         }
         for name, values in (pointers or {}).items():
             for root, value in [(self.root, b'new'), (self.preview, b'old')]:
@@ -850,7 +853,7 @@ class ProductionHealthTests(unittest.TestCase):
         with patch.dict(os.environ, PAGES_VERIFY_RETRIES='1'), \
                 patch.object(pages_snapshot.time, 'sleep'), \
                 patch.object(pages_snapshot, 'fetch', side_effect=lambda n: next(replies[n])):
-            pages_snapshot.verify_production(self.root, self.preview)
+            pages_snapshot.verify_settled(self.root, self.preview)
 
     def test_delayed_health_requires_complete_recheck(self):
         self.run_probe([b'old', b'old', b'new', b'new'])
@@ -858,8 +861,8 @@ class ProductionHealthTests(unittest.TestCase):
             self.run_probe([b'old', b'new', b'new'], indexes=[b'index', b'damaged'])
 
     def test_never_accept_old_unknown_or_mixed_release(self):
-        with self.assertRaisesRegex(ValueError, '90 seconds'):
-            self.run_probe([b'old'] * 19)
+        with self.assertRaisesRegex(ValueError, '1200 seconds'):
+            self.run_probe([b'old'] * 241)
         with self.assertRaisesRegex(ValueError, 'observed=' + hashlib.sha256(b'bad').hexdigest()):
             self.run_probe([b'bad'])
         with self.assertRaisesRegex(ValueError, 'Unexpected bytes'):
@@ -876,9 +879,8 @@ class ProductionHealthTests(unittest.TestCase):
         self.run_probe([b'new', b'new'], pointers=pointers)
         with self.assertRaisesRegex(ValueError, 'Unexpected bytes'):
             self.run_probe([b'new'], pointers={**pointers, spatial: [b'old', b'unknown']})
-        with self.assertRaisesRegex(ValueError, '180 seconds'):
-            self.run_probe([b'new'], pointers={**pointers, spatial: [b'old'] * 37},
-                           markers=[b'42-production'] * 37)
+        with self.assertRaisesRegex(ValueError, '1200 seconds'):
+            self.run_probe([b'new'], pointers={**pointers, spatial: [b'old'] * 241})
         with self.assertRaisesRegex(ValueError, 'index.html'):
             self.run_probe([b'new'], pointers=pointers, indexes=[b'bad'])
 
@@ -886,3 +888,26 @@ class ProductionHealthTests(unittest.TestCase):
         name = 'data/forecasts/runs/forecast.wind.hrrr/20261223T1800Z/manifest.json'
         with self.assertRaisesRegex(ValueError, 'Publication differs'):
             self.run_probe([b'new'], pointers={name: [b'old']})
+
+    def test_waits_through_a_full_cache_lifetime(self):
+        # The holds on December 27 had exact old bytes for more than 11 minutes.
+        pointer = 'data/forecasts/latest/forecast.wind.gfs.json'
+        self.run_probe([b'new'] * 2, pointers={pointer: [b'old'] * 150 + [b'new'] * 2})
+
+    def test_old_copy_from_another_edge_restarts_the_wait(self):
+        pointer = 'data/forecasts/latest/forecast.wind.gfs.json'
+        self.run_probe([b'new'] * 3, pointers={pointer: [b'old', b'new', b'old', b'new', b'new']})
+        with self.assertRaisesRegex(ValueError, 'Publication differs'):
+            self.run_probe([b'new'] * 3, pointers={pointer: [b'old', b'new', b'bad']})
+
+    def test_only_this_releases_previous_marker_may_reappear(self):
+        (self.preview / 'publication.txt').write_bytes(b'42-preview')
+        self.run_probe([b'old', b'old', b'new', b'new'],
+                       markers=[b'42-production', b'42-preview', b'42-production', b'42-production'])
+        with self.assertRaisesRegex(ValueError, 'Publication changed'):
+            self.run_probe([b'old'], markers=[b'42-production', b'41-preview'])
+
+    def test_passes_share_one_deadline(self):
+        with patch.dict(os.environ, PAGES_DEADLINE='1'):
+            with self.assertRaisesRegex(ValueError, 'after 0 seconds'):
+                self.run_probe([b'old'])

@@ -183,7 +183,7 @@ HEALTH = 'data/operational-health.json'
 
 
 def is_pointer(name):
-    return (name in (HEALTH, 'data/forecasts/index.json', 'data/forecasts/spatial/latest.json')
+    return (name in (HEALTH, 'publication.txt', 'data/forecasts/index.json', 'data/forecasts/spatial/latest.json')
             or re.fullmatch(r'data/forecasts/latest/forecast[.][a-z0-9.-]+[.]json', name) is not None)
 
 
@@ -231,38 +231,51 @@ def verify(root, *, retries=None, delay=None, preview=None):
     raise ValueError(' | '.join(message for _, message in failures[:5]))
 
 
-def verify_production(root, preview):
-    try:
-        verify(root, preview=preview)
-        return
-    except PreviewPending as exc:
-        print(exc, file=sys.stderr)
-        pending = exc.names
+def settle_seconds():
+    """Return how long exact old bytes may stay visible after a deployment.
 
-    # Only allow the exact previous bytes during propagation. Verify every
-    # file again once all pointers converge, including earlier successes.
-    marker = (root / 'publication.txt').read_bytes()
-    window = 90 if pending == [HEALTH] else 180
+    The Pages cache ignores query strings and can keep a file for 10 minutes
+    at each of two layers. One deadline covers every pass of a release job.
+    """
+    window = int(os.environ.get('PAGES_SETTLE_SECONDS', '1200'))
+    deadline = os.environ.get('PAGES_DEADLINE')
+    if deadline:
+        window = min(window, max(0, int(deadline) - int(time.time())))
+    return window
+
+
+def verify_settled(root, previous):
+    """Verify root, waiting only while the exact previous release stays cached."""
+    markers = {(d / 'publication.txt').read_bytes()
+               for d in (root, previous) if (d / 'publication.txt').is_file()}
+    window = settle_seconds()
+    polls = window // 5
     deadline = time.monotonic() + window
-    for _ in range(window // 5):
-        if time.monotonic() >= deadline:
-            break
-        time.sleep(5)
-        if fetch('publication.txt') != marker:
-            raise ValueError('Publication changed while waiting for pointers')
-        with ThreadPoolExecutor(6) as pool:
-            observed = list(pool.map(fetch, pending))
-        retry = []
-        for name, actual in zip(pending, observed):
-            if actual == (root / name).read_bytes():
-                continue
-            if actual != (preview / name).read_bytes():
-                raise ValueError(f'Unexpected bytes for {name}: {hashlib.sha256(actual).hexdigest()}')
-            retry.append(name)
-        if not retry:
-            return verify(root)
-        pending = retry
-    raise ValueError(f'Verified preview still visible after {window} seconds: {pending}')
+    while True:
+        # Check every file again after each wait. Another edge can still hold
+        # an old copy of a file that already matched.
+        try:
+            return verify(root, preview=previous)
+        except PreviewPending as exc:
+            print(exc, file=sys.stderr)
+            pending = exc.names
+        while pending:
+            if polls <= 0 or time.monotonic() >= deadline:
+                raise ValueError(f'Previous release still visible after {window} seconds: {pending}')
+            polls -= 1
+            time.sleep(5)
+            if fetch('publication.txt') not in markers:
+                raise ValueError('Publication changed while waiting for pointers')
+            with ThreadPoolExecutor(6) as pool:
+                observed = list(pool.map(fetch, pending))
+            retry = []
+            for name, actual in zip(pending, observed):
+                if actual == (root / name).read_bytes():
+                    continue
+                if actual != (previous / name).read_bytes():
+                    raise ValueError(f'Unexpected bytes for {name}: {hashlib.sha256(actual).hexdigest()}')
+                retry.append(name)
+            pending = retry
 
 
 if __name__ == '__main__':
@@ -271,7 +284,9 @@ if __name__ == '__main__':
     if action == 'capture':
         snapshot(root)
     elif action == 'verify-production':
-        verify_production(root, root.with_name('preview'))
+        verify_settled(root, root.with_name('preview'))
+    elif action == 'verify-restored':
+        verify_settled(root, root.with_name('candidate'))
     elif action == 'verify':
         verify(root)
     elif action != 'digest':

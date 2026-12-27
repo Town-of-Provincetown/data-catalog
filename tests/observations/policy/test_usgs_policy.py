@@ -22,7 +22,7 @@ class UsgsPolicyTests(unittest.TestCase):
         self.assertEqual(policy["schema_version"], 1)
         self.assertEqual(policy["issue"], 142)
         self.assertEqual(policy["status"], "approved")
-        self.assertEqual(policy["revision"], "2026-12-15.1")
+        self.assertEqual(policy["revision"], "2026-12-27.1")
         self.assertEqual(policy["reviewer_role"], "Town of Provincetown Harbormaster")
 
         src = policy["source"]
@@ -45,6 +45,11 @@ class UsgsPolicyTests(unittest.TestCase):
         exclusions_text = " ".join(policy["exclusions"]).lower()
         self.assertIn("mllw", exclusions_text)
         self.assertIn("flood threshold", exclusions_text)
+
+        conversion = policy["datum_conversion"]
+        self.assertEqual(conversion["issue"], 273)
+        self.assertEqual(conversion["offset_ft"], 5.462)
+        self.assertIn(str(conversion["offset_ft"]), POLICY_MD.read_text(encoding="utf-8"))
 
         expected_products = {
             "water.station-usgs-macmillan",

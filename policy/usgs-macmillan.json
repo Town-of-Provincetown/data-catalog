@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "policy_id": "usgs-macmillan-publication-and-reuse",
-  "revision": "2026-12-15.1",
+  "revision": "2026-12-27.1",
   "issue": 142,
   "status": "approved",
   "decided_at": "2026-12-15T05:33:27Z",
@@ -36,8 +36,18 @@
     "withdrawals": "Mark withdrawn or suppressed upstream samples explicitly in the revision log as withdrawn so they are excluded from default accepted reads and summary extrema without fabricating replacements.",
     "missing_intervals": "Preserve all telemetry and sensor gaps explicitly as missing intervals; never interpolate, coerce missing values to zero, or substitute NOAA PVHM3 or astronomical predictions."
   },
+  "datum_conversion": {
+    "issue": 273,
+    "decided_at": "2026-12-27T17:15:23Z",
+    "reviewer_role": "Town of Provincetown Harbormaster",
+    "permitted_use": "Score and draw observed water levels beside NOAA PVHM3 forecasts.",
+    "formula": "ft MLLW = ft NAVD88 + 5.462",
+    "offset_ft": 5.462,
+    "offset_source": "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3",
+    "labeling": "Name USGS as the source, state that the Town converted the reading to MLLW, and keep provisional status."
+  },
   "exclusions": [
-    "Conversion from native feet NAVD88 to NOAA MLLW (1983-2001 NTDE) is excluded from this decision and requires a separate datum-conversion review.",
+    "Conversion from native feet NAVD88 to NOAA MLLW (1983-2001 NTDE) is excluded except as approved under datum_conversion. Any other use requires a separate datum-conversion review.",
     "Application of NWS/NOAA flood thresholds (action 11.5 ft, minor 13.0 ft, moderate 14.0 ft, major 15.0 ft MLLW on PVHM3) to USGS NAVD88 readings is excluded.",
     "Internal infrastructure identifiers, database credentials, and non-public collector operational logs."
   ],
@@ -151,7 +161,8 @@
   "review_triggers": [
     "Physical gauge relocation, datum adjustment, or change in USGS SIR 2020-5048 gage zero elevation.",
     "Change in USGS copyright, credit, or provisional-data distribution terms.",
-    "Any proposal to convert USGS NAVD88 readings to NOAA MLLW or display NWS flood categories against USGS observations.",
+    "Any proposal to convert USGS NAVD88 readings to NOAA MLLW for another use, or to display NWS flood categories against USGS observations.",
+    "A change to the NAVD88 value that NWPS lists for gauge PVHM3.",
     "Addition of new parameters beyond primary gage height (00065 / 00011) or change in retention duration."
   ]
 }

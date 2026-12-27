@@ -164,6 +164,10 @@ const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3000/data-catalog/";
       await rows.first().waitFor();
       assert(await root.locator('[value="Map layers"]').isChecked());
       await nav("Datasets");
+      // The tab is already selected, so wait for the page to drop the filter.
+      await root
+        .locator('[value="Map layers"]:not(:checked)')
+        .waitFor({ state: "attached" });
       for (const id of ["property.buildings", "demo.bids", "demo.tide-surge"]) {
         await root.locator("input[type=search]").fill(id);
         await rows.first().click();

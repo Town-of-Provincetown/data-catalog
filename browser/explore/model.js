@@ -112,6 +112,10 @@ export const offices = [
     ["Tides & currents (CO-OPS)", "Office of Coast Survey"],
   ],
 ];
+export const officeCodes = [
+  ["NWPS", "NWS"],
+  ["CO-OPS", "Coast Survey"],
+];
 export const services = {
   "water.observed": ["NWPS"],
   "water.forecast": ["NWPS"],

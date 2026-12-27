@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "data-catalog",
+  "name": "Data Catalog",
+  "description": "Find public datasets",
+  "entry": "./",
+  "sections": [
+    {
+      "id": "home",
+      "name": "Explore",
+      "description": "Browse datasets by subject or data type",
+      "template": "content"
+    },
+    {
+      "id": "datasets",
+      "name": "Datasets",
+      "description": "Search and filter every dataset",
+      "keywords": [
+        "map layers",
+        "tables",
+        "documents",
+        "observations",
+        "forecasts"
+      ],
+      "template": "content"
+    },
+    {
+      "id": "stations",
+      "name": "Stations",
+      "description": "Find observation stations and station IDs",
+      "keywords": ["NOAA", "USGS", "KPVC", "PVHM3"],
+      "template": "content"
+    },
+    {
+      "id": "tools",
+      "name": "Tools",
+      "description": "See which Town tools use catalog data",
+      "template": "content"
+    },
+    {
+      "id": "providers",
+      "name": "Providers",
+      "description": "Browse organizations that supply the data",
+      "keywords": ["agencies", "sources"],
+      "template": "content"
+    }
+  ]
+}

@@ -14,6 +14,8 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from observations.contract import format_utc, make_error, parse_utc
+from observations.water_forecast.api import PREFIX as WATER_FORECAST_PREFIX
+from observations.water_forecast.api import BadRequest, WaterForecastAPI
 
 from .handlers import (
     DatasetPolicy,
@@ -67,6 +69,7 @@ class ObservationAPI:
         max_page_size: int = 500,
         max_export_rows: int = 5000,
         allow_synthetic: bool = False,
+        water_forecast: WaterForecastAPI | None = None,
     ) -> None:
         self.registry = registry or StationRegistry()
         self.store = store
@@ -75,6 +78,7 @@ class ObservationAPI:
         self.max_page_size = max_page_size
         self.max_export_rows = max_export_rows
         self.allow_synthetic = allow_synthetic
+        self.water_forecast = water_forecast
         self.audit_log: deque[dict[str, Any]] = deque(maxlen=500)
 
     def register_provider(
@@ -269,6 +273,23 @@ class ObservationAPI:
                     200,
                     {"version": 1, "stations": stations, "count": len(stations)},
                     cache_control="public, max-age=60",
+                    request_id=request_id,
+                    extra_headers=rl_headers,
+                )
+                return finish(*resp)
+
+            if self.water_forecast is not None and clean_path.startswith(WATER_FORECAST_PREFIX + "/"):
+                try:
+                    found = self.water_forecast.get(clean_path[len(WATER_FORECAST_PREFIX):], qget)
+                except BadRequest as exc:
+                    raise ApiError("invalid_query", str(exc), 400) from exc
+                if found is None:
+                    raise ApiError("not_found", f"Route {clean_path} not found", 404)
+                payload, max_age = found
+                resp = self._json_response(
+                    200,
+                    payload,
+                    cache_control=f"public, max-age={max_age}",
                     request_id=request_id,
                     extra_headers=rl_headers,
                 )
@@ -521,12 +542,14 @@ def build_default_api(
     enable_usgs: bool = True,
     enable_weatherlink: bool = False,
     rate_limiter: RateLimiter | None = None,
+    water_forecast: WaterForecastAPI | None = None,
 ) -> ObservationAPI:
     """Create ObservationAPI pre-wired with standard USGS & WeatherLink discovery metadata."""
     api = ObservationAPI(
         store=store,
         rate_limiter=rate_limiter,
         allow_synthetic=allow_synthetic,
+        water_forecast=water_forecast,
     )
     if enable_usgs:
         usgs_meta = {

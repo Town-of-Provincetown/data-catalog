@@ -29,6 +29,8 @@ class RuntimePackagingTests(unittest.TestCase):
             DEPLOY_DIR / "railway.weatherlink-current.json",
             DEPLOY_DIR / "railway.weatherlink-archive.json",
             DEPLOY_DIR / "railway.summaries-nightly.json",
+            DEPLOY_DIR / "railway.nwps-current.json",
+            DEPLOY_DIR / "railway.nwps-reconcile.json",
             ROOT / "observations" / "requirements.txt",
         ]
         for path in required_files:
@@ -44,6 +46,8 @@ class RuntimePackagingTests(unittest.TestCase):
             "railway.weatherlink-current.json": "*/5 * * * *",
             "railway.weatherlink-archive.json": "15 * * * *",
             "railway.summaries-nightly.json": "30 5 * * *",
+            "railway.nwps-current.json": "*/10 * * * *",
+            "railway.nwps-reconcile.json": "50 3 * * *",
         }
         for filename, cron in expected_crons.items():
             cfg = json.loads((DEPLOY_DIR / filename).read_text(encoding="utf-8"))

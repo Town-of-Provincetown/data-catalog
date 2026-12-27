@@ -1,7 +1,7 @@
 # USGS MacMillan Pier Publication and Reuse Policy (`#142`)
 
 - **Policy ID:** `usgs-macmillan-publication-and-reuse`
-- **Policy Revision:** `2026-12-15.1`
+- **Policy Revision:** `2026-12-27.1` (adds section 6)
 - **Reviewer Role:** Town of Provincetown Harbormaster (`@provincetown-harbormaster`)
 - **Decision Date:** `2026-12-15T05:33:27Z` ([Issue #142](https://github.com/Town-of-Provincetown/data-catalog/issues/142))
 - **Status:** Approved
@@ -34,7 +34,7 @@ All four MacMillan Pier USGS catalog products are cleared for **public** access 
 
 ## 4. Explicit Exclusions
 
-- **Datum Conversion Excluded:** Conversion from native feet `NAVD88` to NOAA `MLLW` (`1983-2001` NTDE) is excluded from this decision. NOAA `PVHM3` (`water.observed`, `water.forecast`, `water.station-pvhm3`) and CO-OPS `8446121` (`water.astronomical`) remain separate MLLW products.
+- **Datum Conversion Excluded:** Conversion from native feet `NAVD88` to NOAA `MLLW` (`1983-2001` NTDE) is excluded from this decision, except for the use in section 6. NOAA `PVHM3` (`water.observed`, `water.forecast`, `water.station-pvhm3`) and CO-OPS `8446121` (`water.astronomical`) remain separate MLLW products.
 - **Flood Thresholds Excluded:** NWS/NOAA flood categories (`action`, `minor`, `moderate`, `major` MLLW) must not be applied directly to USGS `NAVD88` readings under this decision.
 - **Private Operations Excluded:** Database credentials, private network identifiers, and unredacted operator logs remain excluded from public distribution.
 
@@ -42,5 +42,18 @@ All four MacMillan Pier USGS catalog products are cleared for **public** access 
 
 - Gauge relocation or vertical datum / gage-zero change.
 - Changes to USGS public redistribution or provisional-data policy.
-- Proposals to convert NAVD88 heights to MLLW or attach flood-threshold classifications.
+- Proposals to convert NAVD88 heights to MLLW for a use outside section 6, or to attach flood-threshold classifications.
 - Addition of new sensor parameters or reductions in retention duration.
+- A change to the NAVD88 value that NWPS lists for gauge `PVHM3`.
+
+## 6. Conversion to MLLW for Scoring Forecasts
+
+The Harbormaster approved this use on December 27, 2026 ([Issue #273](https://github.com/Town-of-Provincetown/data-catalog/issues/273)).
+
+- **Permitted use:** Score NOAA `PVHM3` water level forecasts against the pier gauge, and draw the gauge beside those forecasts.
+- **Formula:** ft `MLLW` = ft `NAVD88` + 5.462. NWPS lists this value for [gauge PVHM3](https://api.water.noaa.gov/nwps/v1/gauges/pvhm3).
+- **Check:** At 6,834 high tides from 2017 to 2026, the converted gauge and the NOAA `PVHM3` reading had a median difference of 0.00 ft. The middle 90% ran from -0.13 to +0.16 ft.
+- **Reason:** The NOAA feed stayed at exactly 12.98 ft through the high tides of November 27, December 24 and December 25, 2026. It cannot score those tides.
+- **Label:** Name USGS as the source, state that the Town converted the reading, and keep the provisional status.
+
+The stored observations stay in native feet `NAVD88`. All other exclusions in section 4 still apply.

@@ -62,7 +62,8 @@ MEASUREMENTS: dict[str, Measurement] = {
         "Measured water level at Provincetown Harbor, NOAA gauge PVHM3", "ft MLLW", "water.observed",
         "NOAA National Water Prediction Service, gauge PVHM3", "about the last 30 days",
         note="Matches the datum of the tide predictions and the NOAA water level forecast. "
-             "Use water_level for older dates."),
+             "Use water_level for older dates. This feed has stopped at 12.98 ft in recent big tides, so a high of "
+             "12.98 may have been higher. Use water_level to find the true height of a storm tide."),
 }
 
 

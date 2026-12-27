@@ -15,6 +15,11 @@ All public routes read exclusively from Town PostgreSQL storage through pluggabl
 | `GET /v1/environment/stations/{station}/history` | Bounded `(start, end]` UTC slice with stable `next_cursor`, `coverage`, `gaps`, `America/New_York` display label | `public, max-age=60, must-revalidate` |
 | `GET /v1/environment/stations/{station}/summaries` | Derived hourly/daily/monthly summaries distinct from raw observations and forecasts | `public, max-age=120` |
 | `GET /v1/environment/stations/{station}/exports` | Public CSV or JSON export (`month=YYYY-MM` or `start`/`end`) with `X-Content-SHA256` | `public, max-age=300` |
+| `GET /v1/environment/water-forecast/runs` | Every NWPS forecast run that covers a UTC `start` to `end`, with the tuned level beside each step | `public, max-age=60` |
+| `GET /v1/environment/water-forecast/highs` | Each high tide from `start` to `end`: tide table, observed level, and each run's miss | `public, max-age=60` |
+| `GET /v1/environment/water-forecast/accuracy` | Mean miss by hours ahead since January 1, 2024, and the 30 highest tides on record | `public, max-age=600` |
+
+The `water-forecast` routes are open only when `OBS_ENABLE_NWPS=true`. See [how runs are stored and scored](water-forecast.md).
 
 ## Example Queries
 

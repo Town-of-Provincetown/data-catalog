@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from observations.storage import MemoryObservationArchiveStore, PostgresObservationStore
+from observations.water_forecast.api import WaterForecastAPI
+from observations.water_forecast.store import ForecastRunStore
 
 from .app import ObservationAPI, build_default_api
 
@@ -63,6 +65,13 @@ def build_store_from_env() -> Any:
     return MemoryObservationArchiveStore(mode=store_mode)
 
 
+def build_water_forecast_from_env() -> WaterForecastAPI | None:
+    dsn = os.environ.get("OBS_DB_READ_URL") or os.environ.get("OBS_DB_MIGRATE_URL")
+    if not dsn or os.environ.get("OBS_ENABLE_NWPS", "false").lower() != "true":
+        return None
+    return WaterForecastAPI(ForecastRunStore(dsn))
+
+
 def main() -> int:
     port = int(os.environ.get("PORT", "8080"))
     host = os.environ.get("OBS_API_HOST", "0.0.0.0")
@@ -74,6 +83,7 @@ def main() -> int:
         allow_synthetic=(os.environ.get("OBS_ENV", "development").lower() != "production"),
         enable_usgs=enable_usgs,
         enable_weatherlink=enable_wl,
+        water_forecast=build_water_forecast_from_env(),
     )
     server = create_http_server(api, host=host, port=port)
     try:

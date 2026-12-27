@@ -80,3 +80,20 @@ Add these services to the `data-catalog` Railway project. Build each one from th
 5. The steward sets `OBS_WEATHERLINK_SERVICE_STATUS=approved` on `observations-api` to publish the readings. `/v1/environment/stations/harbor-weather/latest`, `/history` and `/exports` then open. Summaries stay closed.
 
 To stop publication, remove `OBS_WEATHERLINK_SERVICE_STATUS`. To stop collection, set `OBS_ENABLE_WEATHERLINK=false` on the two workers. Stored readings remain.
+
+## 7. Water level forecast runs
+
+Add these services to the `data-catalog` Railway project. Build each one from this repository on `production`. Both use `deploy/railway/observations/Dockerfile.usgs-worker`.
+
+| Service | Config file | Schedule (UTC) | Variables |
+| --- | --- | --- | --- |
+| `nwps-current` | `deploy/railway/observations/railway.nwps-current.json` | `*/10 * * * *` | `OBS_DB_WRITE_URL`, `OBS_ENABLE_NWPS=true` |
+| `nwps-reconcile` | `deploy/railway/observations/railway.nwps-reconcile.json` | `50 3 * * *` | The same as `nwps-current` |
+
+1. Check that the latest database backup is complete.
+2. Run `observations-bootstrap` to apply migration `003_water_forecast_runs`. The migration only adds tables. Then remove its owner credentials.
+3. Run `nwps-reconcile` one time with `--job nwps-backfill` in its start command. It loads and scores every run since June 2017 in about 2 minutes. It is safe to run again. Then restore the start command.
+4. Start `nwps-current` and `nwps-reconcile`.
+5. Set `OBS_ENABLE_NWPS=true` on `observations-api`. Check that `/v1/environment/water-forecast/accuracy` returns more than 7,000 stored runs.
+
+To stop, set `OBS_ENABLE_NWPS=false` on the three services. Stored runs remain. The previous `observations-api` image works with the new tables.

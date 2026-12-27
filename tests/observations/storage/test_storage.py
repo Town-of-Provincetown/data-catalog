@@ -294,7 +294,7 @@ class ObservationStorageTests(unittest.TestCase):
 
         # Bootstrap creates the login roles first, so the migration grants reach them
         applied = bootstrap(test_dsn, "read-test", "write-test")
-        self.assertEqual(applied, ["001_init", "002_roles_and_access"])
+        self.assertEqual(applied, ["001_init", "002_roles_and_access", "003_water_forecast_runs"])
         self.assertEqual(bootstrap(test_dsn, "read-test", "write-test"), [])
         with psycopg.connect(test_dsn) as conn:
             for role, can_write in (("obs_read", False), ("obs_write", True)):

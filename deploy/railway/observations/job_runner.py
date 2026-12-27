@@ -63,6 +63,27 @@ JOB_SCHEDULES: dict[str, dict[str, Any]] = {
         "default_timeout_s": 900,
         "entry": "node environment/archive/cli.mjs --backfill",
     },
+    "nwps-current": {
+        "provider": "nwps",
+        "cadence_seconds": 600,
+        "cron_utc": "*/10 * * * *",
+        "default_timeout_s": 240,
+        "entry": "python -B -m observations.water_forecast.worker --current",
+    },
+    "nwps-reconcile": {
+        "provider": "nwps",
+        "cadence_seconds": 86400,
+        "cron_utc": "50 3 * * *",
+        "default_timeout_s": 420,
+        "entry": "python -B -m observations.water_forecast.worker --reconcile",
+    },
+    "nwps-backfill": {
+        "provider": "nwps",
+        "cadence_seconds": None,
+        "cron_utc": None,
+        "default_timeout_s": 1800,
+        "entry": "python -B -m observations.water_forecast.worker --backfill",
+    },
     "summaries-nightly": {
         "provider": "shared",
         "cadence_seconds": 86400,
@@ -117,6 +138,8 @@ def is_provider_enabled(provider: str, env: dict[str, str] | None = None) -> boo
         return src.get("OBS_ENABLE_USGS", "true").lower() == "true"
     if provider == "weatherlink":
         return src.get("OBS_ENABLE_WEATHERLINK", "false").lower() == "true"
+    if provider == "nwps":
+        return src.get("OBS_ENABLE_NWPS", "false").lower() == "true"
     return True
 
 

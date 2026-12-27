@@ -1,17 +1,20 @@
 """Offline tests for the Data Catalog MCP server. Each upstream answer is a small synthetic fixture."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import threading
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from mcp import Client
+from mcp.server.mcpserver.exceptions import ToolError
 
 from town_mcp import catalog, measurements, times, web
-from town_mcp.server import Limit, server
+from town_mcp.server import Limit, server, visitor
 
 UTC = timezone.utc
 HEADER = "station,sensor,kind,observed_at,bar_sea_level_hpa,rain_in,wind_from_deg_true,wind_gust_kt\n"
@@ -46,6 +49,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def ask(self, tool: str, **arguments):
         async with Client(server) as client:
             result = await client.call_tool(tool, arguments)
+        self.assertIsNone(result.structured_content)  # A second copy would double what every answer costs.
         text = result.content[0].text
         return text if result.is_error else json.loads(text)
 
@@ -196,21 +200,85 @@ class RulesTest(unittest.IsolatedAsyncioTestCase):
     def test_newest_edition_sorts_by_number(self) -> None:
         self.assertGreater(catalog._order("2026-12-16.99"), catalog._order("2026-12-16.9"))
 
-    async def test_the_request_ceiling_answers_429_but_health_stays_up(self) -> None:
+    async def statuses(self, limit: Limit, requests: list[tuple[str, str]], at: float = 600.0) -> list[int]:
         sent: list[int] = []
-
-        async def app(scope, receive, send):
-            await send({"type": "http.response.start", "status": 200})
 
         async def send(message):
             if message["type"] == "http.response.start":
                 sent.append(message["status"])
 
-        limit = Limit(app, 1)
-        with patch("town_mcp.server.time.monotonic", return_value=600.0):
-            for path in ("/mcp", "/mcp", "/healthz"):
-                await limit({"type": "http", "path": path}, None, send)
-        self.assertEqual([200, 429, 200], sent)
+        with patch("town_mcp.server.time.monotonic", return_value=at):
+            for path, address in requests:
+                headers = [(b"x-real-ip", address.encode())]
+                await limit({"type": "http", "path": path, "headers": headers}, None, send)
+        return sent
+
+    @staticmethod
+    async def app(scope, receive, send) -> None:
+        await send({"type": "http.response.start", "status": 200})
+
+    async def test_the_request_ceiling_answers_429_but_health_stays_up(self) -> None:
+        limit = Limit(self.app, 1, 1)
+        requests = [("/mcp", "192.0.2.1"), ("/mcp", "192.0.2.2"), ("/healthz", "192.0.2.2")]
+        self.assertEqual([200, 429, 200], await self.statuses(limit, requests))
+        self.assertEqual([200], await self.statuses(limit, requests[:1], at=660.0))
+
+    async def test_one_visitor_cannot_use_up_everyones_share(self) -> None:
+        limit = Limit(self.app, 4, 2)
+        flood = [("/mcp", "192.0.2.1")] * 50
+        self.assertEqual([200, 200] + [429] * 48, await self.statuses(limit, flood))
+        self.assertEqual([200, 200], await self.statuses(limit, [("/mcp", "192.0.2.2")] * 2))
+
+    def test_visitors_are_told_apart_by_the_address_railway_saw(self) -> None:
+        def name(address: str) -> str:
+            return visitor({"headers": [(b"x-real-ip", address.encode())], "client": ("10.0.0.1", 1)})
+        self.assertNotEqual(name("192.0.2.1"), name("192.0.2.2"))
+        self.assertEqual(name("2001:db8::1"), name("2001:db8::ffff"))
+        self.assertNotEqual(name("2001:db8::1"), name("2001:db8:0:1::1"))
+        self.assertEqual("10.0.0.1", visitor({"headers": [], "client": ("10.0.0.1", 1)}))
+        self.assertEqual("unknown", name("not an address"))
+
+
+class CacheTest(unittest.TestCase):
+    def test_the_same_question_at_the_same_moment_is_fetched_once(self) -> None:
+        cache, started, release, loads = web.Cache(), threading.Event(), threading.Event(), []
+
+        def load() -> str:
+            loads.append(1)
+            started.set()
+            release.wait(5)
+            return "answer"
+
+        with ThreadPoolExecutor(10) as pool:
+            first = pool.submit(cache.get, "a", 60, load)
+            started.wait(5)
+            others = [pool.submit(cache.get, "a", 60, load) for _ in range(9)]
+            release.set()
+            self.assertEqual({"answer"}, {found.result(5) for found in [first, *others]})
+        self.assertEqual(1, len(loads))
+
+    def test_a_failed_fetch_is_not_remembered(self) -> None:
+        cache = web.Cache()
+
+        def fail() -> None:
+            raise ToolError("down")
+
+        with self.assertRaises(ToolError):
+            cache.get("a", 60, fail)
+        self.assertEqual("answer", cache.get("a", 60, lambda: "answer"))
+
+    def test_memory_stays_bounded_and_the_oldest_answer_goes_first(self) -> None:
+        cache = web.Cache(max_bytes=3500)
+        for key in "abcd":
+            cache.get(key, 60, lambda: "x" * 1000)
+        self.assertEqual(["b", "c", "d"], list(cache._items))
+        self.assertEqual(5000, len(cache.get("big", 60, lambda: "x" * 5000)))
+        self.assertNotIn("big", cache._items)
+
+    def test_a_full_server_says_it_is_busy(self) -> None:
+        cache = web.Cache(loads=1, wait=0.01)
+        with self.assertRaisesRegex(ToolError, "busy"):
+            cache.get("a", 60, lambda: cache.get("b", 60, lambda: "never"))
 
 
 if __name__ == "__main__":

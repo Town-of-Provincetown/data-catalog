@@ -1,6 +1,8 @@
 """Data Catalog MCP server. Run with: python -m town_mcp.server"""
 from __future__ import annotations
 
+from collections import Counter
+from ipaddress import ip_address, ip_network
 import os
 import threading
 import time
@@ -39,7 +41,7 @@ server = MCPServer("provincetown-data-catalog", title="Provincetown Data Catalog
                    website_url="https://town-of-provincetown.github.io/data-catalog/", version="0.1.0")
 
 
-@server.tool(title="List measurements", annotations=READ_ONLY)
+@server.tool(title="List measurements", annotations=READ_ONLY, structured_output=False)
 def list_measurements() -> dict[str, Any]:
     """List what can be asked for by name: past measurements with their start dates, and forecasts."""
     return {
@@ -53,7 +55,7 @@ def list_measurements() -> dict[str, Any]:
     }
 
 
-@server.tool(title="Get past measurements", annotations=READ_ONLY)
+@server.tool(title="Get past measurements", annotations=READ_ONLY, structured_output=False)
 def get_history(
     measurement: Annotated[str, Field(description="A name from list_measurements, such as wind_gust")],
     start: Annotated[str, Field(description="First day or time, such as 2026-12-24 or 2026-12-24T18:00")],
@@ -79,7 +81,7 @@ def get_history(
     return result
 
 
-@server.tool(title="Get the current forecast", annotations=READ_ONLY)
+@server.tool(title="Get the current forecast", annotations=READ_ONLY, structured_output=False)
 def get_forecast(
     measurement: Annotated[str, Field(description=f"One of: {', '.join(forecasts.NAMES)}")],
     hours: Annotated[int, Field(ge=1, le=72, description="How far ahead to look")] = 48,
@@ -88,7 +90,7 @@ def get_forecast(
     return forecasts.current(measurement, hours)
 
 
-@server.tool(title="Get tide predictions", annotations=READ_ONLY)
+@server.tool(title="Get tide predictions", annotations=READ_ONLY, structured_output=False)
 def get_tides(
     start: Annotated[str, Field(description="First day, past or future, such as 2027-07-04")],
     end: Annotated[str, Field(description="Last day, at most 31 days later")],
@@ -99,7 +101,7 @@ def get_tides(
             "source": "NOAA CO-OPS, station 8446121", "tides": forecasts.tides(first, last)}
 
 
-@server.tool(title="Check a past forecast", annotations=READ_ONLY)
+@server.tool(title="Check a past forecast", annotations=READ_ONLY, structured_output=False)
 def check_past_forecast(
     measurement: Annotated[str, Field(description=f"One of: {', '.join(forecasts.FIELDS)}")],
     as_of: Annotated[str, Field(description="The past time to look back to, such as 2026-12-24T06:00")],
@@ -109,7 +111,7 @@ def check_past_forecast(
     return forecasts.past(measurement, times.parse(as_of))
 
 
-@server.tool(title="Search the catalog", annotations=READ_ONLY)
+@server.tool(title="Search the catalog", annotations=READ_ONLY, structured_output=False)
 def search_catalog(
     query: Annotated[str, Field(max_length=200, description="Words to look for. Leave empty to list all")] = "",
     limit: Annotated[int, Field(ge=1, le=150)] = 25,
@@ -118,7 +120,7 @@ def search_catalog(
     return catalog.search(query, limit)
 
 
-@server.tool(title="Get one dataset", annotations=READ_ONLY)
+@server.tool(title="Get one dataset", annotations=READ_ONLY, structured_output=False)
 def get_dataset(
     dataset_id: Annotated[str, Field(description="An id from search_catalog, such as flood.exposure")],
     rows: Annotated[int, Field(ge=0, le=catalog.MAX_ROWS, description="Rows to read from the public file")] = 0,
@@ -134,27 +136,46 @@ async def healthz(_: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "datasets": len(catalog.records())})
 
 
-class Limit:
-    """A ceiling on requests for the whole server. Many staff arrive from the same AI provider address,
-    so a limit for each address would block them all together."""
+def visitor(scope: dict) -> str:
+    """The address a request came from. Railway's edge sets X-Real-IP itself, so a caller cannot choose it.
+    One IPv6 customer holds a whole /64 network, so that network counts as one visitor."""
+    given = dict(scope.get("headers") or []).get(b"x-real-ip", b"").decode("latin-1").strip()
+    try:
+        address = ip_address(given or (scope.get("client") or ("",))[0])
+    except ValueError:
+        return "unknown"
+    return str(ip_network((address, 64), strict=False)) if address.version == 6 else str(address)
 
-    def __init__(self, app: Any, per_minute: int) -> None:
-        self.app, self.per_minute = app, per_minute
+
+class Limit:
+    """A ceiling on requests each minute for one visitor, and another for the whole server.
+
+    Many staff arrive from the same AI provider address, so the visitor ceiling is generous. A refused request
+    does not count toward the server ceiling, so one visitor can never use up everyone's share."""
+
+    def __init__(self, app: Any, per_minute: int, per_visitor: int) -> None:
+        self.app, self.per_minute, self.per_visitor = app, per_minute, per_visitor
         self._lock = threading.Lock()
         self._minute, self._count = 0, 0
+        self._visitors: Counter[str] = Counter()
+
+    def _over(self, name: str) -> bool:
+        minute = int(time.monotonic() // 60)
+        with self._lock:
+            if minute != self._minute:
+                self._minute, self._count = minute, 0
+                self._visitors.clear()
+            if self._count >= self.per_minute or self._visitors[name] >= self.per_visitor:
+                return True
+            self._count += 1
+            self._visitors[name] += 1
+            return False
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
-        if scope["type"] == "http" and scope["path"] != "/healthz":
-            minute = int(time.monotonic() // 60)
-            with self._lock:
-                if minute != self._minute:
-                    self._minute, self._count = minute, 0
-                self._count += 1
-                over = self._count > self.per_minute
-            if over:
-                response = JSONResponse({"error": "Too many requests. Try again in a minute."}, 429,
-                                        headers={"Retry-After": "60"})
-                return await response(scope, receive, send)
+        if scope["type"] == "http" and scope["path"] != "/healthz" and self._over(visitor(scope)):
+            response = JSONResponse({"error": "Too many requests. Try again in a minute."}, 429,
+                                    headers={"Retry-After": "60"})
+            return await response(scope, receive, send)
         await self.app(scope, receive, send)
 
 
@@ -162,7 +183,8 @@ def build_app() -> Any:
     # Binding to all addresses turns off the localhost-only Host check, which a public host name would fail.
     app = server.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0",
                                      max_request_body_size=65536)
-    return Limit(app, int(os.environ.get("MCP_REQUESTS_PER_MINUTE", "300")))
+    return Limit(app, int(os.environ.get("MCP_REQUESTS_PER_MINUTE", "300")),
+                 int(os.environ.get("MCP_REQUESTS_PER_VISITOR", "100")))
 
 
 def main() -> None:

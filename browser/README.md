@@ -61,7 +61,9 @@ The published site includes the reviewed [harbor weather history](../releases/su
 
 ## Woodblock preview
 
-Serve the browser folder and open `/?embed=woodblock&layout=v1` to use Explore. At the normal URL the standalone browser keeps its existing interface. To test inside Woodblock, mount this folder at `/data-catalog/` on the same origin as Woodblock and visit `/woodblock/#/data-catalog`. The host opens a single screen. Internal links and filters are local to the frame.
+Serve the browser folder and open `/?embed=woodblock&layout=v1` to use Explore. At the normal URL the standalone browser keeps its existing interface. To test inside Woodblock, mount this folder at `/data-catalog/` on the same origin as Woodblock and visit `/woodblock/#/data-catalog`. `woodblock.json` lists the five tabs as WoodBlock sections. `explore/routes.js` turns each tab, subject, data type and provider into an address such as `#/data-catalog/datasets/weather` or `#/data-catalog/providers/town-of-provincetown/harbor-tools`. WoodBlock keeps the history through the Design System's [tool connection](https://github.com/Town-of-Provincetown/design-system/blob/production/kit/v1/tool.js). Search text, sorting and the Datasets checkboxes stay local to the frame. A WoodBlock release that lists no catalog sections opens the frame without a hash, and links then keep their own history inside it.
+
+Addresses come from display names. Renaming a provider or data type changes its links, and an old link then opens the tab. `node --test tests/browser/test_routes.mjs` checks that every view has a distinct address.
 
 `explore/model.js` maps release records to discovery labels. A dataset may appear under several subjects, providers or services. Provider totals count distinct editions in the result set. Only NOAA has an office tree in this iteration. Other providers group records by subject. Station identifiers linked from NOAA records are separate from observation stations loaded from supplements. Surveyed dependencies do not establish verified adoption. The source health date comes from the local snapshot.
 

@@ -21,7 +21,7 @@ for suite in tests/consumer tests/reference tests/browser tests/observations/pol
   python -B -m unittest discover -s "$suite"
 done
 python -B -m unittest discover -s tests/maps -p 'test_*spatial*.py'
-node --test tests/forecast/*.mjs tests/maps/test_spatial_weather_client.mjs
+node --test tests/browser/*.mjs tests/forecast/*.mjs tests/maps/test_spatial_weather_client.mjs
 
 python -B -m browser.build \
   --supplement releases/supplements/v6-weather-harbor-archive/2026-12-24.1.json \

@@ -1,6 +1,7 @@
 import { createBrowse, browseLayout, searchBox } from "./vendor/browse.js";
 import { preview } from "./preview.js";
-import { subjects, types, offices, describe } from "./model.js";
+import { subjects, types, offices, officeCodes, describe } from "./model.js";
+import { createRoutes, connectShell } from "./routes.js";
 
 const esc = (value) =>
   String(value ?? "").replace(
@@ -25,35 +26,37 @@ const stationNames = {
   8446121: "Provincetown tide predictions",
   KPVC: "Provincetown Municipal Airport",
 };
-const officeCodes = [
-  ["NWPS", "NWS"],
-  ["CO-OPS", "Coast Survey"],
-];
 const hasUnit = (d, code) =>
   d.units.some((u) => code === u || officeCodes[code]?.includes(u));
 // The same-origin shell sizes its switcher using the platform's fonts.
 // Measure the visible icon edge on desktop, keeping the CSS gutter elsewhere.
 function alignWithHeader(root) {
   const frame = window.frameElement;
-  const logo = frame?.ownerDocument.querySelector(
-    '#page .tool-logo[src$="data-catalog.svg"]',
-  );
-  if (!logo) return;
+  const header = frame?.ownerDocument.querySelector(".location");
+  if (!header) return;
+  let logo;
   const update = () => {
-    const box = logo.getBoundingClientRect();
+    // The shell draws a new mark each time the section changes.
+    const current = header.querySelector('.tool-logo[src$="data-catalog.svg"]');
+    if (current && current !== logo) {
+      if (logo) observer.unobserve(logo);
+      logo = current;
+      observer.observe(logo);
+    }
+    const box = logo?.getBoundingClientRect();
     // The mark starts at x=66 in the 360-unit data-catalog.svg viewBox.
     const inset =
+      box &&
       box.left + box.width * (66 / 360) - frame.getBoundingClientRect().left;
-    if (innerWidth > 1110 && box.width && inset > 0) {
+    if (innerWidth > 1110 && box?.width && inset > 0) {
       root.style.setProperty("--browse-gutter", Math.round(inset) + "px");
     } else {
       root.style.removeProperty("--browse-gutter");
     }
   };
   const observer = new ResizeObserver(update);
-  observer.observe(logo);
   observer.observe(frame);
-  observer.observe(logo.closest(".location") || logo);
+  observer.observe(header);
   window.addEventListener("pagehide", () => observer.disconnect(), {
     once: true,
   });
@@ -381,6 +384,10 @@ export function mount({
     query = (params.get("q") || "").trim().toLowerCase();
     view = page === "Stations" ? 1 : page === "Tools" ? 2 : 0;
     unit = sort = "";
+    if (provider) {
+      view = Number(params.get("view")) || 0;
+      unit = params.get("unit") || "";
+    }
     filters = {};
     if (types.some(([n]) => n === params.get("type")))
       filters.type = [params.get("type")];
@@ -403,9 +410,19 @@ export function mount({
     }
     window.scrollTo(0, 0);
   }
+  // Keep the provider's selected list and rail choice in the address.
+  function saveChoice() {
+    const choice = { name: provider };
+    if (unit) choice.unit = unit;
+    if (view) choice.view = view;
+    history.replaceState(history.state, "", href("providers", choice));
+    shell?.update();
+  }
   root.onsubmit = (e) => {
     e.preventDefault();
-    location.hash = href("datasets", { q: find("input").value.trim() });
+    const hash = href("datasets", { q: find("input").value.trim() });
+    if (shell) shell.open(hash.slice(1));
+    else location.hash = hash;
   };
   root.oninput = ({ target: t }) => {
     if (page === "Explore") return;
@@ -443,10 +460,12 @@ export function mount({
       view = Number(key.view);
       query = "";
       find("input[type=search]").value = "";
+      saveChoice();
     } else if (key.unit !== undefined) {
       unit = key.unit;
       browse.collapseRail();
       find(".facets").innerHTML = facets();
+      saveChoice();
     } else if (key.record !== undefined) {
       const r = records[key.record].record;
       selectDataset(r);
@@ -462,6 +481,13 @@ export function mount({
     else return;
     results();
   };
+  // WoodBlock names a section in the hash once it can carry catalog addresses.
+  // Without one, links keep their own history inside the frame.
+  const routes = createRoutes([...providers.keys()]);
+  const named = location.hash.slice(1);
+  if (named && !named.includes("?"))
+    history.replaceState(history.state, "", "#" + routes.toHash(named));
+  const shell = named ? connectShell(routes) : null;
   render();
   const css = document.createElement("link");
   css.rel = "stylesheet";

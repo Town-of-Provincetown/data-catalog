@@ -7,8 +7,11 @@ run="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
 sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
 remote="${CATALOG_GIT_REMOTE:-origin}"
 hold="refs/tags/production-hold"
-wait_attempts="${PAGES_WAIT_ATTEMPTS:-36}"
+# The Pages cache ignores query strings and can keep an old copy for 10 minutes
+# at each of two layers. Allow both before treating a release as failed.
+settle_seconds="${PAGES_SETTLE_SECONDS:-1200}"
 wait_interval="${PAGES_WAIT_INTERVAL:-5}"
+wait_attempts="${PAGES_WAIT_ATTEMPTS:-$((settle_seconds / 5))}"
 artifact_wait_attempts="${ARTIFACT_WAIT_ATTEMPTS:-30}"
 artifact_wait_interval="${ARTIFACT_WAIT_INTERVAL:-2}"
 
@@ -20,16 +23,16 @@ marker() { curl -fsS --max-time 15 "$url/publication.txt?run=$run-$RANDOM"; }
 # Never wait through a different publication or accept an unreadable marker.
 confirm_marker() {
   local attempt current
-  for attempt in 1 2 3; do
+  for ((attempt = 1; ; attempt++)); do
     current="$(marker)" || { echo "Production marker fetch failed" >&2; return 1; }
     case "$current" in
       "$run-production") return 0 ;;
-      "$run-preview") echo "Still seeing this run's preview after verification ($attempt/3)" >&2 ;;
+      "$run-preview") echo "Still seeing this run's preview after verification ($attempt)" >&2 ;;
       *) echo "Unexpected publication marker after verification" >&2; return 1 ;;
     esac
-    if ((attempt < 3)); then sleep "$wait_interval"; fi
+    if ((attempt >= 3 && $(date +%s) >= ${PAGES_DEADLINE:-0})); then return 1; fi
+    sleep "$wait_interval"
   done
-  return 1
 }
 
 wait_for() {
@@ -40,6 +43,7 @@ wait_for() {
     if [[ "$current" == "$expected" ]]; then
       return 0
     fi
+    if [[ -n "${PAGES_DEADLINE:-}" ]] && (($(date +%s) >= PAGES_DEADLINE)); then break; fi
     if ((attempt < wait_attempts)); then
       sleep "$wait_interval"
     fi
@@ -255,6 +259,8 @@ case "${1:-}" in
   confirm)
     # Stay inside the job that checked the approved preview and downloaded digest.
     # Retry only verification, never the deployment or data import.
+    # Both passes share one deadline so that the job can still set a hold.
+    export PAGES_DEADLINE="$(($(date +%s) + settle_seconds))"
     for pass in 1 2; do
       check_head_and_hold
       test "$(python -B -m scripts.pages_snapshot digest candidate)" = "${DIGEST:?Missing approved digest}"
@@ -299,9 +305,7 @@ case "${1:-}" in
 
   restored)
     wait_for "$run-preview"
-    python -B -m scripts.pages_snapshot verify preview
-    current_marker="$(marker)"
-    test "$current_marker" = "$run-preview"
+    python -B -m scripts.pages_snapshot verify-restored preview
     ;;
 
   *)

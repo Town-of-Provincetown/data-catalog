@@ -98,7 +98,7 @@ jobs:
     needs: build
     if: needs.build.outputs.changed != 'false'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       digest: ${{ needs.build.outputs.digest }}
     environment:
@@ -152,7 +152,8 @@ jobs:
   publish:
     needs: [preview, approve]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Longer than the whole cache wait, restore included. A canceled job sets no hold.
+    timeout-minutes: 75
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

@@ -16,6 +16,10 @@ Request the original from Provincetown Harbormaster GIS using the filename, deli
 | Original CCS project and retired QField archive | Original survey representation. Keep the archive inactive. |
 | MacMillan terrain and marine | Retain the existing pier crop. Use the original grid as the authority for future elevation checks. |
 
+## Published decision · 2026-12-29.1
+
+The Harbormaster confirmed on December 29, 2026 that the original survey is public data. Edition `2026-12-29.1` of `terrain.bathymetry-survey` shows it as public in the catalog. The record stays a `candidate` because its parent, the full delivery, is still controlled and the raster has no public download yet.
+
 ## Frozen v1.0.0 inventory
 
 | Catalog ID | Edition | Role / Dist | Status | Consumers | Notes |

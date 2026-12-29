@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "supplement_id": "v10-bathymetry-survey",
+  "edition": "2026-12-29.1",
+  "base_release": "v1.0.0",
+  "base_index_path": "releases/v1/index.json",
+  "base_index_sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+  "previous_version": null,
+  "publisher_revision": 7,
+  "reviewed_by": "Town of Provincetown Harbormaster, owner decision of 2026-12-14 recorded in issue 14 and confirmed 2026-12-29",
+  "status": "approved",
+  "notes": "Lists the original 2025 harbor depth survey as public. The raster is supplied on request.",
+  "selected_records": [
+    {
+      "id": "terrain.bathymetry-survey",
+      "edition": "2026-12-29.1",
+      "owner": "bathy",
+      "status": "candidate",
+      "sha256": "dfab9bc22ec2203b145048fa9ef8d596bb97dcabf3986e0f454ca50f2fa51f7d"
+    }
+  ]
+}

@@ -469,6 +469,7 @@
       open.href = dist.url;
       open.target = "_blank";
       open.rel = "noopener";
+      open.style.cssText = "display:inline-block;margin-top:12px";
       secOverview.appendChild(open);
     }
     els.detailContent.appendChild(secOverview);

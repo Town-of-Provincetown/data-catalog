@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -14,6 +15,22 @@ BROWSER_DIR = REPO_ROOT / "browser"
 
 
 class BrowserBuildAndUiTests(unittest.TestCase):
+    def test_every_drawing_matches_its_record(self) -> None:
+        site = "https://town-of-provincetown.github.io/data-catalog/drawings/"
+        registered = {}
+        for path in REPO_ROOT.glob("products/*/records/drawings.*/*.json"):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            dist = record["distribution"]
+            name = f"{record['id'].removeprefix('drawings.')}.{record['edition']}.pdf"
+            self.assertEqual((dist["url"], dist["format"]), (site + name, "pdf"))
+            registered[name] = dist["sha256"]
+        stored = {
+            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (BROWSER_DIR / "drawings").iterdir()
+        }
+        self.assertTrue(stored)
+        self.assertEqual(stored, registered)
+
     def test_build_bundle_counts_and_deferred_preservation(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             out = Path(tmpdir)

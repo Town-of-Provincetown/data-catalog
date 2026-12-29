@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "drawings.macmillan-pier-2003",
+  "edition": "2026-12-29.1",
+  "title": "MacMillan Pier drawings, 2003 as-built",
+  "owner": "pier",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown Marine Department (TP-090, Fay, Spofford & Thorndike, 1999, revised 2003)",
+  "source_key": "tp-090-structural-and-site-sheets",
+  "citation": "TP-090 MacMillan Pier Reconstruction, Fay, Spofford & Thorndike, December 1999, as-built revision October 2003. Sheets 1, 10, 11, 11A, 12, 13, 14, 16, 26, 31, 32, 36, 62, 63, 65 and 66.",
+  "vintage": "Designed December 1999; as-built October 2003; soundings July 1998",
+  "retrieved_at": "2026-12-29T22:40:49Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": [
+    "pier"
+  ],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Sixteen sheets selected from the Town scan of the set, in sheet order with a bookmark for each. The sheet images are unchanged.",
+  "quality": "The as-built revision is based on information from the general contractor. It does not show later repairs or changes. Sheet 62 shows July 1998 soundings and sheet 63 shows planned dredging, not present depths. Elevations are in feet from mean low water. Sheet 1 indexes the whole set, but only these 16 sheets are here. Sheet 35 is in drawings.ferry-barge.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public engineering reference",
+    "evidence": "Harbormaster decision of 2026-12-29 recorded in policy/engineering-drawings.md (issue #281).",
+    "attribution": "Town of Provincetown Marine Department; Fay, Spofford & Thorndike, Inc.",
+    "redistribution": "permitted",
+    "cache": "May be stored with a tool that pins this edition and digest.",
+    "fields": [],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "Dates written on the sheets: December 1999 and October 2003; July 1998 on sheet 62"
+  },
+  "distribution": {
+    "kind": "download",
+    "url": "https://town-of-provincetown.github.io/data-catalog/drawings/macmillan-pier-2003.2026-12-29.1.pdf",
+    "format": "pdf",
+    "sha256": "d11e2c588a36b04382feb9a16d0aa299cd656ca8e98264c2f1ec8b59f57d3a78"
+  },
+  "update": {
+    "cadence": "When a sheet is added, rescanned or replaced by newer as-built drawings",
+    "checked_at": "2026-12-29T22:40:49Z",
+    "on_failure": "Keep this edition. Publish a new sheet as a new edition with a new file name."
+  }
+}

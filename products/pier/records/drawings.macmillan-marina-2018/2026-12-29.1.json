@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "drawings.macmillan-marina-2018",
+  "edition": "2026-12-29.1",
+  "title": "MacMillan Marina drawings, 2018 design",
+  "owner": "pier",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown Marine Department (33925-01, Bourne Consulting Engineering, 2018)",
+  "source_key": "33925-01-marina-design-sheets",
+  "citation": "33925-01 MacMillan Pier Marina Reconstruction, Bourne Consulting Engineering, September 2018, stamped December 3, 2018. Sheets 1, 2 and 7 through 13 of 16.",
+  "vintage": "Design September 2018",
+  "retrieved_at": "2026-12-29T22:40:49Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": [
+    "pier"
+  ],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "Nine sheets selected from the stamped set, in sheet order with a bookmark for each. Markup author details were removed. The drawn content is unchanged.",
+  "quality": "Shows proposed conditions, not what was built. No as-built set for the 2019 construction has been found. Parts crossed out and marked Not In This Contract were not in the 2018 contract. Only these nine of the 16 sheets are here.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public engineering reference",
+    "evidence": "Harbormaster decision of 2026-12-29 recorded in policy/engineering-drawings.md (issue #281).",
+    "attribution": "Town of Provincetown Marine Department; Bourne Consulting Engineering, a division of GEI Consultants",
+    "redistribution": "permitted",
+    "cache": "May be stored with a tool that pins this edition and digest.",
+    "fields": [],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "Date written on the sheets: September 2018"
+  },
+  "distribution": {
+    "kind": "download",
+    "url": "https://town-of-provincetown.github.io/data-catalog/drawings/macmillan-marina-2018.2026-12-29.1.pdf",
+    "format": "pdf",
+    "sha256": "235ccad44c86eccb5a733dd203c43166565c34ef8b00f1b7567c96c2f5a139cc"
+  },
+  "update": {
+    "cadence": "When as-built drawings are found or the marina is altered",
+    "checked_at": "2026-12-29T22:40:49Z",
+    "on_failure": "Keep this edition. Publish a new sheet as a new edition with a new file name."
+  }
+}

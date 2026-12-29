@@ -26,7 +26,8 @@ node --test tests/browser/*.mjs tests/forecast/*.mjs tests/maps/test_spatial_wea
 python -B -m browser.build \
   --supplement releases/supplements/v6-weather-harbor-archive/2026-12-24.1.json \
   --supplement releases/supplements/v7-weather-harbor-live/2026-12-24.1.json \
-  --supplement releases/supplements/v8-drawings-ferry-barge/2026-12-29.1.json
+  --supplement releases/supplements/v8-drawings-ferry-barge/2026-12-29.1.json \
+  --supplement releases/supplements/v9-drawings-macmillan/2026-12-29.1.json
 python -B -m scripts.forecast_candidate apply
 printf '%s\n' "$REV" > browser/revision.txt
 

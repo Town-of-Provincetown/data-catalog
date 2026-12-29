@@ -16,7 +16,7 @@ export const subjects = [
     "harbor",
     "Harbor & Marine",
     "Moorings, piers and navigation",
-    /^(harbor|marine|survey|water|projects)\.|^drawings.ferry-barge|^(coast.access|infrastructure.pier|terrain.bathymetry|basemap.nautical|chart|law.regs-harbor|views.harbor|weather.*harbor|demo.shellfish)/,
+    /^(harbor|marine|survey|water|projects)\.|^drawings\.(ferry-barge|macmillan)|^(coast.access|infrastructure.pier|terrain.bathymetry|basemap.nautical|chart|law.regs-harbor|views.harbor|weather.*harbor|demo.shellfish)/,
   ],
   [
     "environment",

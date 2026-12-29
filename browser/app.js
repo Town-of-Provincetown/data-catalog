@@ -463,6 +463,15 @@
     addKv(dlOver, "Synthetic Data", rec.synthetic ? "Yes (demonstration/synthetic)" : "No");
     addKv(dlOver, "Distribution", (rec.distribution || {}).kind || "Unknown");
     secOverview.appendChild(dlOver);
+    const dist = rec.distribution || {};
+    if (dist.kind === "download" && dist.format === "pdf" && /^https:\/\//.test(dist.url || "")) {
+      const open = el("a", "btn-secondary", "Open the PDF");
+      open.href = dist.url;
+      open.target = "_blank";
+      open.rel = "noopener";
+      open.style.cssText = "display:inline-block;margin-top:12px";
+      secOverview.appendChild(open);
+    }
     els.detailContent.appendChild(secOverview);
 
     // Coverage & Quality

@@ -16,7 +16,7 @@ export const subjects = [
     "harbor",
     "Harbor & Marine",
     "Moorings, piers and navigation",
-    /^(harbor|marine|survey|water|projects)\.|^(coast.access|infrastructure.pier|terrain.bathymetry|basemap.nautical|chart|law.regs-harbor|views.harbor|weather.*harbor|demo.shellfish)/,
+    /^(harbor|marine|survey|water|projects)\.|^drawings.ferry-barge|^(coast.access|infrastructure.pier|terrain.bathymetry|basemap.nautical|chart|law.regs-harbor|views.harbor|weather.*harbor|demo.shellfish)/,
   ],
   [
     "environment",
@@ -34,7 +34,7 @@ export const subjects = [
     "infrastructure",
     "Infrastructure",
     "Roads, utilities and facilities",
-    /^(infrastructure|operations)\.|coast.structures/,
+    /^(infrastructure|operations|drawings)\.|coast.structures/,
   ],
   [
     "law",
@@ -85,6 +85,11 @@ export const types = [
     "Documents",
     "M5 2H14L20 8V22H5ZM14 2V8H20M9 12H16M9 16H16",
     /^law\.(?!reader|source)|^projects|^views.meeting|^survey.harbor/,
+  ],
+  [
+    "Drawings",
+    "M3 4H21V20H3ZM6 7H13V13H6ZM13 10H18M15 16H21M15 16V20",
+    /^drawings\./,
   ],
   [
     "3D models",

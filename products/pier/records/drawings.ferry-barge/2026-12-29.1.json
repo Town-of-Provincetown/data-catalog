@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "drawings.ferry-barge",
+  "edition": "2026-12-29.1",
+  "title": "Steel Ferry Barge drawings, MacMillan Pier",
+  "owner": "pier",
+  "steward": "Town of Provincetown Harbormaster Office",
+  "provider": "Town of Provincetown Marine Department (TP-090 sheet 35, 2003; Bourne Consulting Engineering Exhibit E1, 2016)",
+  "source_key": "tp-090-sheet-35-and-bce-e1",
+  "citation": "TP-090 MacMillan Pier, sheet 35, as-built, October 2003. Bourne Consulting Engineering, Exhibit E1, June 2016.",
+  "vintage": "As-built October 2003; inspection June 2016",
+  "retrieved_at": "2026-12-29T15:00:00Z",
+  "role": "source",
+  "synthetic": false,
+  "consumers": [
+    "pier"
+  ],
+  "parents": [],
+  "supersedes": null,
+  "status": "approved",
+  "transformation": "None. The two sheets are published as delivered in one PDF.",
+  "quality": "Sheet 35 shows the barge as built in 2003 and does not write the hull depth or number the six containers. Elevations A-A and B-B scale to about 8 ft and 7 ft of hull. Exhibit E1 records conditions seen in June 2016, not present condition. Its deck hatches differ from sheet 35.",
+  "rights": {
+    "access": "public",
+    "license": "Town of Provincetown public engineering reference",
+    "evidence": "Harbormaster decision of 2026-12-29 recorded in policy/engineering-drawings.md (issue #279).",
+    "attribution": "Town of Provincetown Marine Department; TP-090 as-built drawings; Bourne Consulting Engineering",
+    "redistribution": "permitted",
+    "cache": "May be stored with a tool that pins this edition and digest.",
+    "fields": [],
+    "review": "approved"
+  },
+  "spatial": "non-spatial",
+  "time": {
+    "meaning": "static",
+    "basis": "Dates written on the sheets: October 2003 and June 2016"
+  },
+  "distribution": {
+    "kind": "download",
+    "url": "https://town-of-provincetown.github.io/data-catalog/drawings/ferry-barge.2026-12-29.1.pdf",
+    "format": "pdf",
+    "sha256": "98da49c2e7d9e5226d960523dc1ac00a620150b9e49428d2946f93282c226495"
+  },
+  "update": {
+    "cadence": "When the barge is resurveyed, altered or replaced",
+    "checked_at": "2026-12-29T15:00:00Z",
+    "on_failure": "Keep this edition. Publish a new sheet as a new edition with a new file name."
+  }
+}

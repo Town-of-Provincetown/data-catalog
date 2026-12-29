@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "supplement_id": "v8-drawings-ferry-barge",
+  "edition": "2026-12-29.1",
+  "base_release": "v1.0.0",
+  "base_index_path": "releases/v1/index.json",
+  "base_index_sha256": "b271f083aa2c37adfce920764b4778e31dab6a93579ea6a2851fc96fdcf99633",
+  "previous_version": null,
+  "publisher_revision": 5,
+  "reviewed_by": "Town of Provincetown Harbormaster, steward decision of 2026-12-29 recorded in policy/engineering-drawings.md",
+  "status": "approved",
+  "notes": "Adds the first engineering drawing set.",
+  "selected_records": [
+    {
+      "id": "drawings.ferry-barge",
+      "edition": "2026-12-29.1",
+      "owner": "pier",
+      "status": "approved",
+      "sha256": "d0c258a529c4d70f80524cdb129b117d7fb68b7e4a64c48da336f4f078bdaae6"
+    }
+  ]
+}
